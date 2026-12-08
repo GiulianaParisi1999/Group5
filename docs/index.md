@@ -2,6 +2,8 @@
 
 ## Mission or project
 
+Element:Air; Technological Area: Artifical Intelligence
+
 <!-- One paragraph: what the team builds, for whom, and when it is done. -->
 
 ## Pages
