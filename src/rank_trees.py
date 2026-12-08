@@ -8,16 +8,19 @@ from tempfile import NamedTemporaryFile
 
 import geopandas as gpd
 from pandas.api.types import is_bool_dtype, is_float_dtype, is_integer_dtype
+from pyproj import CRS
 from shapely import prepare
 from shapely.errors import GEOSException
 from shapely.geometry import Point, Polygon
 from shapely.geometry.base import BaseGeometry
 
 
-RD_NEW = 28992
+RD_NEW_CRS = CRS.from_epsg(28992)
 EXCLUSION_CLEARANCE_M = 2
 STEM_SPACING_M = 6
 CROWN_RADIUS_M = 4
+# Absolute tolerance in weighted m² for floating-point roundoff in RD New overlays.
+SCORE_TIE_TOLERANCE = 1e-8
 POLYGON_TYPES = ("Polygon", "MultiPolygon")
 CANDIDATE_FIELDS = ("site_id", "heat_priority", "near_sensitive", "near_road")
 CSV_FIELDS = (
@@ -42,8 +45,8 @@ class Placement:
 
 
 def _validate_geometry(layer: gpd.GeoDataFrame, name: str, types: tuple[str, ...]) -> None:
-    if layer.crs is None or layer.crs.to_epsg() != RD_NEW:
-        raise ValueError(f"{name}: expected EPSG:{RD_NEW} (RD New); got {layer.crs or 'no CRS'}.")
+    if layer.crs is None or not layer.crs.equals(RD_NEW_CRS):
+        raise ValueError(f"{name}: expected {RD_NEW_CRS} (RD New); got {layer.crs or 'no CRS'}.")
     geometry = layer.geometry
     if (
         not geometry.geom_type.isin(types).all()
@@ -118,24 +121,31 @@ def rank_sites(
     placements: list[Placement] = []
     for _ in range(limit):
         prepare(covered)
-        best_score = 0.0
-        best = None
+        scored = []
         for site, crown in remaining:
-            area = crown.difference(covered).area if covered.intersects(crown) else full_crown_area
+            area = full_crown_area
+            if covered.intersects(crown) and not covered.touches(crown):
+                area = crown.difference(covered).area
+            if area <= 0:
+                continue
             score = area * (1 + site.heat_priority + 0.25 * site.near_sensitive)
-            if score > best_score:
-                best_score = score
-                best = (Placement(site, area), crown)
+            scored.append((score, site, crown, area))
 
-        if best is None:
+        if not scored:
             break
-        placement, crown = best
-        placements.append(placement)
+        best_score = max(score for score, _, _, _ in scored)
+        # Candidates are in site_id order. Measure each tie against the actual maximum.
+        selected, crown, area = next(
+            (site, crown, area)
+            for score, site, crown, area in scored
+            if best_score - score <= SCORE_TIE_TOLERANCE
+        )
+        placements.append(Placement(selected, area))
         covered = covered.union(crown)
         remaining = [
             (site, crown)
             for site, crown in remaining
-            if placement.site.point.distance(site.point) >= STEM_SPACING_M
+            if selected.point.distance(site.point) >= STEM_SPACING_M
         ]
     return placements
 

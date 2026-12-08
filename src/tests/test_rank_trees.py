@@ -52,6 +52,17 @@ def test_reject_non_metric_inputs(layer, wrong_crs):
         eligible_sites(**layers)
 
 
+def test_reject_rd_like_projection_with_unspecified_datum():
+    rd_like = (
+        "+proj=sterea +lat_0=52.1561605555556 +lon_0=5.38763888888889 "
+        "+k=0.9999079 +x_0=155000 +y_0=463000 +ellps=bessel +units=m +type=crs"
+    )
+    candidates = points(["A"], [(5, 5)]).set_crs(rd_like, allow_override=True)
+
+    with pytest.raises(ValueError, match="candidates.*EPSG:28992"):
+        eligible_sites(candidates, polygons(box(0, 0, 30, 30)), polygons())
+
+
 def test_exclude_unsafe_candidates():
     candidates = points(
         ["inside exclusion", "near exclusion", "off green", "safe", "exact clearance", "green edge"],
@@ -96,6 +107,31 @@ def test_ties_are_stable_and_coverage_is_unique():
         assert first.marginal_crown_m2 + second.marginal_crown_m2 == pytest.approx(
             union_area, abs=1e-6
         )
+
+
+def test_crown_touching_canopy_keeps_full_area_and_ties_by_site_id():
+    a = Site("A", Point(92000, 435000), 0.5, False, False)
+    b = Site("B", Point(92020, 435000), 0.5, False, False)
+    canopy = box(92024, 434995, 92026, 435005)
+    full_area = Point(0, 0).buffer(4).area
+
+    first, second = rank_sites([b, a], canopy)
+
+    assert [first.site, second.site] == [a, b]
+    assert first.marginal_crown_m2 == second.marginal_crown_m2 == full_area
+
+
+def test_roundoff_in_equal_partial_crowns_preserves_id_order_and_area():
+    a = Site("A", Point(92000, 435000), 0.5, False, False)
+    b = Site("B", Point(280000, 600000), 0.5, False, False)
+    canopy = box(92000, 434995, 92006, 435005).union(box(280000, 599995, 280006, 600005))
+
+    first, second = rank_sites([b, a], canopy)
+
+    assert [first.site, second.site] == [a, b]
+    for placement in (first, second):
+        half_crown_area = placement.site.point.buffer(4).area / 2
+        assert placement.marginal_crown_m2 == pytest.approx(half_crown_area, rel=0, abs=1e-12)
 
 
 def test_limits_do_not_fill_with_infeasible_sites():
