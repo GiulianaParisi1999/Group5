@@ -1,4 +1,30 @@
-# Hackathon template
+# Rotterdam Air and Heat Triage
+
+**Open [the offline jury demo](data/pilot/briefing.html)** in a local browser. Compare the baseline, 10-tree and 20-tree budgets, expand a ranked site, and switch between mapped low green cover and annual NO₂ background. Backup: [baseline snapshot](data/pilot/baseline.png) and [20-tree snapshot](data/pilot/proposal.png).
+
+### Five-minute walkthrough
+
+1. **0:00–1:15:** Open the baseline and show Afrikaanderplein. The coloured grid reflects a lack of mapped green cover. The KNMI air temperature is a single station observation; the NO₂ layer is a modelled annual background on 1 km cells.
+2. **1:15–2:45:** Switch from 10 to 20 trees and expand one site. Show how exclusions and spacing narrow the field. The area metric is illustrated crown coverage, with existing canopy unassessed.
+3. **2:45–3:45:** Show the [SimStadt reference case](data/pilot/scenario.md). It found lower cooling and higher heating demand for its own planting scenario, separately from this recommendation map.
+4. **3:45–4:30:** Explain what the planner would check next: utilities, soil, permission and roadside ventilation. Hold the final 30 seconds for questions.
+
+See the [pilot sources](data/pilot/sources.md), [specification](Specs.md) and [implementation plan](.scratch/air-heat-triage/plan.md).
+
+### Regenerate the demo
+
+From the project directory with Python 3.12 and `uv` available in PowerShell:
+
+```powershell
+uv run --python 3.12 --no-project --with-requirements src/requirements.txt python src/rank_trees.py --input data/pilot/pilot.gpkg --output data/pilot/proposed_trees.csv
+uv run --python 3.12 --no-project --with-requirements src/requirements.txt python src/render_demo.py --input data/pilot/pilot.gpkg --sites data/pilot/proposed_trees.csv --evidence data/pilot/evidence.json --output data/pilot/briefing.html
+```
+
+In QGIS, add the GeoPackage layers from `data/pilot/pilot.gpkg`. Import `proposed_trees.csv` as delimited text, with X `x_rd`, Y `y_rd` and geometry CRS `EPSG:28992`. Use the numeric `rank` field to filter the first ten rows. `data/pilot/no2.tif` retains the 1 km source grid. A native QGIS project and a new SimStadt run are not part of this preview.
+
+---
+
+## Hackathon template
 
 A starting point for a team hackathon project with people and coding agents, with the [agent-harness](https://github.com/luca-bettermann/agent-harness) skills installed and set up. hello
 
