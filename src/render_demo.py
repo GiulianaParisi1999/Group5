@@ -4,6 +4,8 @@ import argparse
 import csv
 import json
 from html import escape
+from math import isfinite
+from numbers import Real
 from pathlib import Path
 from string import Template
 
@@ -15,11 +17,11 @@ from shapely.geometry.base import BaseGeometry
 RD_NEW = CRS.from_epsg(28992)
 
 
-def _polygon_path(geometry: BaseGeometry, west: float, north: float) -> str:
-    if geometry.is_empty:
+def _polygon_path(geometry: BaseGeometry | None, west: float, north: float) -> str:
+    if geometry is None or geometry.is_empty:
         return ""
     if geometry.geom_type in {"GeometryCollection", "MultiPolygon"}:
-        return " ".join(_polygon_path(part, west, north) for part in geometry.geoms)
+        return " ".join(_polygon_path(part, west, north) for part in geometry.geoms).strip()
     if not isinstance(geometry, Polygon):
         return ""
     rings = [geometry.exterior, *geometry.interiors]
@@ -40,6 +42,7 @@ def render_demo(geopackage: Path, recommendations: Path, evidence_path: Path) ->
         raise ValueError("The pilot boundary must use EPSG:28992.")
 
     map_layers = {}
+    no2_cells = []
     for layer in ("boundary", "heat_cells", "green_cover", "water", "roads", "buildings", "no2_cells"):
         source_layer = "green_ground" if layer == "green_cover" and layer not in layers else layer
         features = gpd.read_file(geopackage, layer=source_layer) if source_layer in layers else None
@@ -47,23 +50,17 @@ def render_demo(geopackage: Path, recommendations: Path, evidence_path: Path) ->
         if features is not None:
             if features.crs != RD_NEW:
                 raise ValueError(f"{layer} must use EPSG:28992.")
-            if layer == "no2_cells" and not features.empty:
-                low_no2 = features["no2_ug_m3"].min()
-                high_no2 = features["no2_ug_m3"].max()
             for feature in features.itertuples():
                 path = _polygon_path(feature.geometry, west, north)
-                if layer == "heat_cells":
+                if layer == "no2_cells":
+                    value = getattr(feature, "no2_ug_m3", None)
+                    if path and isinstance(value, Real) and isfinite(value) and value >= 0:
+                        no2_cells.append((float(value), path))
+                elif layer == "heat_cells":
                     score = float(feature.heat_priority)
                     if not 0 <= score <= 1:
                         continue
                     paths.append(f'<path class="heat-{min(4, int(score * 5))}" d="{path}"/>')
-                elif layer == "no2_cells" and path:
-                    value = float(feature.no2_ug_m3)
-                    shade = 2 if low_no2 == high_no2 else round(4 * (value - low_no2) / (high_no2 - low_no2))
-                    paths.append(
-                        f'<path class="no2-{shade}" d="{path}">'
-                        f'<title>{value:.2f} µg/m³ NO₂ · Modelled annual background · 1 km</title></path>'
-                    )
                 elif path:
                     paths.append(f'<path d="{path}"/>')
         map_layers[layer] = "".join(paths)
@@ -93,7 +90,6 @@ def render_demo(geopackage: Path, recommendations: Path, evidence_path: Path) ->
     values = {key: escape(evidence[key]) for key in ("area", "scope_note", "sources")}
     for key, fallback in (
         ("weather", "Station weather unavailable"),
-        ("pollution", "NO₂ data unavailable"),
         ("simulation", "No energy comparison available"),
     ):
         entry = evidence.get(key, {})
@@ -104,11 +100,26 @@ def render_demo(geopackage: Path, recommendations: Path, evidence_path: Path) ->
         if "canopy" in layers
         else "Proposed crown coverage; existing canopy not assessed."
     )
-    values["no2_toggle"] = (
-        '<label class="fine"><input id="toggle-no2" type="checkbox"> Show annual NO₂ background</label>'
-        if map_layers["no2_cells"]
-        else ""
-    )
+    values.update(pollution_value="NO₂ data unavailable", pollution_detail="", no2_toggle="")
+    if no2_cells:
+        low_no2 = min(value for value, _ in no2_cells)
+        high_no2 = max(value for value, _ in no2_cells)
+        concentration = f"{low_no2:.2f}"
+        if low_no2 != high_no2:
+            concentration += f"–{high_no2:.2f}"
+        values["pollution_value"] = f"{concentration} µg/m³ NO₂"
+        values["pollution_detail"] = escape(evidence.get("pollution", {}).get("detail", ""))
+        values["no2_toggle"] = (
+            '<label class="fine"><input id="toggle-no2" type="checkbox"> Show annual NO₂ background</label>'
+        )
+        paths = []
+        for value, path in no2_cells:
+            shade = 2 if low_no2 == high_no2 else round((value - low_no2) / (high_no2 - low_no2) * 4)
+            paths.append(
+                f'<path class="no2-{shade}" d="{path}">'
+                f'<title>{value:.2f} µg/m³ NO₂ · Modelled annual background · 1 km</title></path>'
+            )
+        map_layers["no2_cells"] = "".join(paths)
     template = Template(Path(__file__).with_name("briefing.html").read_text(encoding="utf-8"))
     return template.substitute(
         **values,

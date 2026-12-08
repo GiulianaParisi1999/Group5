@@ -178,7 +178,7 @@ def _write_csv(path: Path, placements: list[Placement]) -> None:
                 site = placement.site
                 nearby = (
                     "near a mapped sensitive use" if site.near_sensitive
-                    else "no mapped sensitive use nearby"
+                    else "sensitive-use proximity unconfirmed"
                 )
                 reason = f"Heat-screening priority {site.heat_priority:g}; {nearby}."
                 site_checks = "Utilities, soil and planting permissions unverified"

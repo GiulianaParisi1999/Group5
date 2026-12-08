@@ -2,7 +2,8 @@ import csv
 import json
 
 import geopandas as gpd
-from shapely.geometry import box
+import pytest
+from shapely.geometry import Point, box
 
 from src.render_demo import render_demo
 
@@ -49,10 +50,63 @@ def test_offline_preview_keeps_evidence_and_ranked_sites_separate(tmp_path):
     assert "data-area=\"42.24\"" in html
     assert "<script src=" not in html
 
-    gpd.GeoDataFrame({"no2_ug_m3": [19.25]}, geometry=[area], crs=28992).to_file(
-        gpkg, layer="no2_cells"
+
+@pytest.mark.parametrize(
+    ("cell_types", "expected_value", "expected_paths"),
+    [
+        pytest.param(None, "NO₂ data unavailable", 0, id="absent"),
+        pytest.param(("point",), "NO₂ data unavailable", 0, id="no-polygon-cells"),
+        pytest.param(
+            ("missing-value", "infinite-value", "no-geometry"),
+            "NO₂ data unavailable", 0, id="unusable-cells",
+        ),
+        pytest.param(("low", "point"), "19.25 µg/m³ NO₂", 1, id="single-usable-cell"),
+        pytest.param(("low", "high", "point"), "19.25–23.50 µg/m³ NO₂", 2, id="usable-range"),
+    ],
+)
+def test_no2_card_and_toggle_follow_usable_cells(tmp_path, cell_types, expected_value, expected_paths):
+    gpkg = tmp_path / "pilot.gpkg"
+    area = box(90_000, 435_000, 90_100, 435_100)
+    gpd.GeoDataFrame(geometry=[area], crs=28992).to_file(gpkg, layer="boundary")
+    if cell_types is not None:
+        cells = {
+            "low": (19.25, box(90_000, 435_000, 90_050, 435_100)),
+            "high": (23.50, box(90_050, 435_000, 90_100, 435_100)),
+            "point": (99.25, Point(90_010, 435_030)),
+            "missing-value": (None, area),
+            "infinite-value": (float("inf"), area),
+            "no-geometry": (98.25, None),
+        }
+        values, geometries = zip(*(cells[cell_type] for cell_type in cell_types))
+        gpd.GeoDataFrame({"no2_ug_m3": values}, geometry=list(geometries), crs=28992).to_file(
+            gpkg, layer="no2_cells"
+        )
+
+    sites = tmp_path / "sites.csv"
+    sites.write_text("rank,site_id,x_rd,y_rd,marginal_crown_m2,reason,site_checks\n", encoding="utf-8")
+    evidence = tmp_path / "evidence.json"
+    provenance = "RIVM GCN modelled annual background, 2025."
+    evidence.write_text(
+        json.dumps({
+            "area": "Example",
+            "scope_note": "Illustrative",
+            "sources": "Test provenance",
+            "pollution": {
+                "value": "77.77–88.88 µg/m³ NO₂",
+                "detail": f"{provenance} Toggle the map layer to see the cell footprints.",
+            },
+        }),
+        encoding="utf-8",
     )
-    with_pollution_layer = render_demo(gpkg, sites, evidence)
-    assert "19.25 µg/m³ NO₂" in with_pollution_layer
-    assert 'id="toggle-no2"' in with_pollution_layer
-    assert "Modelled annual background" in with_pollution_layer
+
+    html = render_demo(gpkg, sites, evidence)
+
+    assert f"03 / Air quality</p><strong>{expected_value}</strong>" in html
+    assert "77.77–88.88" not in html
+    assert html.count('<path class="no2-') == expected_paths
+    assert ('id="toggle-no2"' in html) == bool(expected_paths)
+    assert (provenance in html) == bool(expected_paths)
+    if expected_paths:
+        assert "<title>19.25 µg/m³ NO₂ · Modelled annual background" in html
+    else:
+        assert "Toggle the map layer" not in html

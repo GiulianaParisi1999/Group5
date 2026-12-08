@@ -234,8 +234,10 @@ def test_cli_writes_repeatable_utf8_csv(pilot, tmp_path):
     )
     assert float(first["marginal_crown_m2"]) == pytest.approx(Point(0, 0).buffer(4).area)
     assert "heat" in first["reason"].lower()
-    assert "sensitive" in first["reason"].lower()
-    assert "no mapped" in second["reason"].lower()
+    assert "near a mapped sensitive use" in first["reason"].lower()
+    assert second["near_sensitive"] == "0"
+    assert "sensitive-use proximity unconfirmed" in second["reason"].lower()
+    assert "no mapped sensitive use nearby" not in second["reason"].lower()
     assert "ventilation review" in first["site_checks"].lower()
     assert "ventilation review" not in second["site_checks"].lower()
     for row in (first, second):

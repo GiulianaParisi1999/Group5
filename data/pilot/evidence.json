@@ -6,8 +6,7 @@
     "detail": "Station 344, 1 July 2025, 16:00 CEST. Wind from 170° at 4.0 m/s. Station context for one hour, not a local temperature surface."
   },
   "pollution": {
-    "value": "20.27–24.15 µg/m³ NO₂",
-    "detail": "RIVM GCN modelled annual background, 2025. Four native 1 km grid cells intersect the pilot. Toggle the map layer to see their footprints."
+    "detail": "RIVM GCN modelled annual background, 2025. Native 1 km grid cells clipped to the pilot."
   },
   "simulation": {
     "value": "6,207 → 6,019 MWh/yr cooling",
