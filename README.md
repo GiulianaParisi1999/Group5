@@ -11,6 +11,8 @@
 
 See the [pilot sources](data/pilot/sources.md), [specification](Specs.md) and [implementation plan](.scratch/air-heat-triage/plan.md).
 
+The automated ranking is a transparent search: it favours each tree's additional crown area and locations with low surrounding green cover, subject to known exclusions and minimum spacing. You can trace every recommendation to a score and the remaining field checks.
+
 ### Regenerate the demo
 
 From the project directory with Python 3.12 and `uv` available in PowerShell:
