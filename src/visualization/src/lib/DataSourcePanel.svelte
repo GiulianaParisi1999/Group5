@@ -2,7 +2,7 @@
     import { dataMode, observedTime, isStale } from './data-source.js';
     import { fetchDataContext } from './windsim/api.js';
 
-    let { district = 'waalhaven', inventoryYear = null, ondata = (data) => {} } = $props();
+    let { district = 'waalhaven', inventoryYear = null, windOnly = false, ondata = (data) => {} } = $props();
     let context = $state(null);
     let loading = $state(false);
     let error = $state('');
@@ -39,15 +39,19 @@
         <label class:selected={$dataMode === 'live'}><input type="radio" name="data-mode" value="live" bind:group={$dataMode} /><span>Live APIs</span></label>
     </fieldset>
     {#if $dataMode === 'dataset'}
-        <p class="source-note">Repeatable scenarios using local files. {inventoryYear ? `Reported emissions and population: ${inventoryYear}.` : 'Local wind fields are illustrative, with saved 3DBAG buildings.'} No live observations requested.</p>
+        <p class="source-note">{windOnly ? 'Start with the preset wind and adjust its direction or speed below.' : `Repeatable scenarios using local files. ${inventoryYear ? `Reported emissions and population: ${inventoryYear}.` : 'Local wind fields are illustrative, with saved 3DBAG buildings.'} No live observations requested.`}</p>
     {:else}
         <div class="source-status" role="status" aria-live="polite">
-            <span class="status-dot" class:ready={context?.status === 'ready'}></span>
-            <span>{loading ? 'Fetching wind and chemical readings…' : error ? 'Service unavailable' : context?.status === 'ready' ? 'API readings loaded' : context?.status === 'partial' ? 'Partial coverage' : 'Providers unavailable'}</span>
+            <span class="status-dot" class:ready={windOnly ? Boolean(context?.weather) : context?.status === 'ready'}></span>
+            <span>{#if windOnly}{loading ? 'Fetching wind forecast…' : context?.weather ? 'Wind forecast loaded' : 'Wind forecast unavailable'}{:else}{loading ? 'Fetching wind and chemical readings…' : error ? 'Service unavailable' : context?.status === 'ready' ? 'API readings loaded' : context?.status === 'partial' ? 'Partial coverage' : 'Providers unavailable'}{/if}</span>
             <button class="text-button" onclick={() => revision++} disabled={loading}>{loading ? 'Loading' : 'Refresh'}</button>
         </div>
         {#if error}<p class="source-error" role="alert">{error}</p>{/if}
-        {#each context?.errors ?? [] as message}<p class="source-error">{message}</p>{/each}
+        {#if windOnly}
+            {#if context && !context.weather}<p class="source-error">Retry or choose Saved datasets to use the preset wind.</p>{/if}
+        {:else}
+            {#each context?.errors ?? [] as message}<p class="source-error">{message}</p>{/each}
+        {/if}
         {#if context?.weather}
             <div class="weather-reading">
                 <span>Forecast wind · {isStale(context.weather.current.time) ? 'Older forecast' : 'Current forecast'}</span>
@@ -55,7 +59,7 @@
                 <small>{observedTime(context.weather.current.time)} (Amsterdam) · HARMONIE, 2 km</small>
             </div>
         {/if}
-        {#if context?.air_stations}
+        {#if !windOnly && context?.air_stations}
             <div class="observations">
                 <label class="chemical-select">Measured chemical
                     <select bind:value={chemical}>{#each Object.entries(CHEMICALS) as [id, value]}<option value={id}>{value.label}</option>{/each}</select>
@@ -71,7 +75,7 @@
                 <p class="source-note">Hourly station observations, separate from the modelled plume. Retrieved {observedTime(context.air_stations.fetched_at_utc)} (Amsterdam).</p>
             </div>
         {/if}
-        <p class="source-note">{inventoryYear ? `Industrial emissions remain the ${inventoryYear} reported inventory.` : 'Local industrial emissions remain illustrative scenarios.'} Live wind does not turn model estimates into measurements.</p>
+        {#if !windOnly}<p class="source-note">{inventoryYear ? `Industrial emissions remain the ${inventoryYear} reported inventory.` : 'Local industrial emissions remain illustrative scenarios.'} Live wind does not turn model estimates into measurements.</p>{/if}
     {/if}
 </section>
 

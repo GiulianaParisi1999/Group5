@@ -5,8 +5,6 @@
 	import { dataMode } from '#lib/data-source.js';
 	import { loadRegional } from '#lib/plume/regional.js';
 
-	let { citywide = false } = $props();
-
 	// Regional industrial plumes: where the port's stacks blow, and who lives, learns or is cared
 	// for there. A screening model (gaussian.js) on the dataset from scripts/plume-data.js.
 	// (Generated, so it may not exist yet when the types are checked.)
@@ -41,8 +39,8 @@
 	{#await loading}
 		<p class="msg">Loading wind and emissions data…</p>
 	{:then dataset}
-		<PlumeMap {ps} {dataset} {observations} fitStudyArea={citywide} />
-		<PlumePanel {ps} {dataset} {citywide} ondata={receiveData} />
+		<PlumeMap {ps} {dataset} {observations} />
+		<PlumePanel {ps} {dataset} ondata={receiveData} />
 	{:catch err}
 		<p class="msg err">{err.message}</p>
 	{/await}
