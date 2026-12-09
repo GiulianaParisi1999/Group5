@@ -1,5 +1,7 @@
 <script>
 	import favicon from '#lib/assets/favicon.svg';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 
 	// The frame around every page: a header on top, the page takes the rest of the window.
 	let { children } = $props();
@@ -14,6 +16,10 @@
 	<header>
 		<strong class="title">Air and tree triage · Rotterdam</strong>
 		<span class="sub">4TU Hackathon · Group 5</span>
+		<nav>
+			<a href={resolve('/')} class:active={page.url.pathname === resolve('/')}>Map</a>
+			<a href={resolve('/windsim')} class:active={page.url.pathname.startsWith(resolve('/windsim'))}>Wind (prototype)</a>
+		</nav>
 	</header>
 
 	<main>
@@ -49,5 +55,20 @@
 	.sub {
 		font-size: 0.85rem;
 		opacity: 0.75;
+	}
+	nav {
+		margin-left: auto;
+		display: flex;
+		gap: 0.75rem;
+		font-size: 0.85rem;
+	}
+	nav a {
+		color: #fff;
+		opacity: 0.7;
+		text-decoration: none;
+	}
+	nav a.active {
+		opacity: 1;
+		text-decoration: underline;
 	}
 </style>

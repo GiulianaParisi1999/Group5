@@ -8,7 +8,10 @@
 		"#lib/*": "./src/lib/*"
 	},
 	"scripts": {
+		"windsim:fake": "node scripts/windsim-fake.js",
+		"predev": "node scripts/windsim-fake.js",
 		"dev": "vite dev",
+		"prebuild": "node scripts/windsim-fake.js",
 		"build": "vite build",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''"
