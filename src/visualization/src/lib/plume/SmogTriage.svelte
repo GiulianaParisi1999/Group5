@@ -5,7 +5,7 @@
 	// Right panel of the smog episode: who to warn first (sensitive sites by hours above the
 	// level, with when it starts), the situation this hour, and a check of the model against
 	// what the Luchtmeetnet stations measured.
-	let { ps, dataset, episode, before, samples } = $props();
+	let { ps, dataset, episode, before, samples, traced } = $props();
 	let open = $state(true);
 
 	const n = episode.hours.length;
@@ -45,6 +45,7 @@
 			const model = Array.from({ length: n }, (_, k) => samples.sta[0][k * ns + i] + samples.sta[1][k * ns + i]);
 			const vals = m.filter((/** @type {number | null} */ v) => v !== null);
 			rows.push({
+				id: st.id,
 				name: st.name.replace(/^Rotterdam-/, ''),
 				measured: vals.reduce((/** @type {number} */ a, /** @type {number} */ b) => a + b, 0) / (vals.length || 1),
 				model: model.reduce((a, b) => a + b, 0) / n,
@@ -74,7 +75,7 @@
 
 		{#if before}
 			<p class="small">
-				Over the episode, {triage.length} of {dataset.sites.length} sites are above the level at least once:
+				{episode.forecast ? `In the next ${n} hours` : "Over the episode"}, {triage.length} of {dataset.sites.length} sites are above the level at least once:
 				{Object.entries(warned)
 					.map(([t, k]) => `${k} ${(SITE_TYPES[t]?.plural ?? t).toLowerCase()}`)
 					.join(', ')}. Ranked by hours above, {ps.pollutant}, no action:
@@ -94,6 +95,16 @@
 			<p class="small">Working out the episode…</p>
 		{/if}
 
+		{#if episode.forecast}
+			<h3>Trace a station</h3>
+			<p class="small">A forecast has no measurements yet. Pick a station to see which facilities its air would come from in this hour.</p>
+			<p class="stations">
+				{#each episode.stations as st (st.id)}
+					<button class="st" class:on={ps.trace === st.id} onclick={() => (ps.trace = ps.trace === st.id ? null : st.id)}>{st.name.replace(/^Rotterdam-/, '')}</button>
+				{/each}
+			</p>
+			{@render traceBox()}
+		{:else}
 		<h3>Check against measurements</h3>
 		{#if !species}
 			<p class="small">{ps.pollutant} is not measured at the stations in the area. Choose SO2 (the industrial tracer), NOx or PM10.</p>
@@ -102,10 +113,11 @@
 				<thead><tr><th>Station</th><th>Measured {species}</th><th>Model {ps.pollutant}</th><th>r hourly</th></tr></thead>
 				<tbody>
 					{#each check.rows as r (r.name)}
-						<tr><td>{r.name}</td><td>{r.measured.toFixed(1)}</td><td>{conc(r.model)}</td><td>{Number.isFinite(r.r) ? r.r.toFixed(2) : '–'}</td></tr>
+						<tr class:on={ps.trace === r.id}><td><button class="st" onclick={() => (ps.trace = ps.trace === r.id ? null : r.id)} title="Trace this station back to its sources">{r.name}</button></td><td>{r.measured.toFixed(1)}</td><td>{conc(r.model)}</td><td>{Number.isFinite(r.r) ? r.r.toFixed(2) : '–'}</td></tr>
 					{/each}
 				</tbody>
 			</table>
+			{@render traceBox()}
 			<p class="small">
 				Episode means in µg/m³. Ranking the stations by mean: Spearman ρ = <b>{Number.isFinite(check.rho) ? check.rho.toFixed(2) : '–'}</b> ({check.rows.length} stations).
 				{#if species === 'SO2'}
@@ -118,13 +130,77 @@
 			</p>
 			{#if species === 'SO2'}
 				<p class="spike">
-					Measured: at Geulhaven, SO₂ reached <b>326 µg/m³</b> at noon on Sat 21 Jan, close to the EU hourly limit of 350, while the morning lid lifted to about 335 m. Plumes
+					Measured: at Geulhaven, SO₂ reached <b>326 µg/m³</b> at 13:00 on Sat 21 Jan, close to the EU hourly limit of 350, while the morning lid lifted to about 335 m. Plumes
 					trapped aloft were mixed down to the ground: the mechanism this page models, but the hour's single wind puts the Pernis plume about 40° off.
+					<button
+						class="go"
+						onclick={() => {
+							ps.trace = 'NL01484';
+							ps.hour = 36;
+						}}>Trace that spike</button
+					>
 				</p>
 			{/if}
 		{/if}
+		{/if}
 	{/if}
 </section>
+
+{#snippet traceBox()}
+	{#if traced}
+		<div class="trace">
+			<div class="trace-head">
+				<b>Trace: {traced.station.name.replace(/^Rotterdam-/, '')}, {localTime(traced.hour.t)}</b>
+				<button class="x" onclick={() => (ps.trace = null)} aria-label="Close the trace">×</button>
+			</div>
+			{#if traced.measured !== null}
+				<p class="small">
+					Measured {traced.species} <b>{traced.measured.toFixed(0)} µg/m³</b>; episode median {traced.background.toFixed(0)}: <b
+						>{Math.max(0, traced.measured - traced.background).toFixed(0)} µg/m³</b
+					> above it to explain.
+				</p>
+			{:else}
+				<p class="small">{episode.forecast ? 'Forecast: nothing measured yet.' : 'No measurement this hour.'}</p>
+			{/if}
+			{#if traced.peakHour >= 0 && traced.peakHour !== ps.hour}
+				<button class="go" onclick={() => (ps.hour = traced.peakHour)}>Go to its highest hour ({localTime(episode.hours[traced.peakHour].t)})</button>
+			{/if}
+			{#if traced.ranked.length}
+				<ol class="ranked">
+					{#each traced.ranked as s, k (s.id)}
+						<li>
+							<i class="dot" style:background={dataset.sectorById[s.sector].css}></i>
+							<span>{s.name}</span>
+							<small
+								>{dataset.sectorById[s.sector].label} · {s.km.toFixed(1)} km at {Math.round(s.bearing)}° · could add <b>{conc(s.best)}</b> µg/m³ {s.offset === 0
+									? `with the ${episode.forecast ? 'forecast' : 'measured'} wind`
+									: `if the wind were ${Math.abs(s.offset)}° ${s.offset > 0 ? 'clockwise' : 'anticlockwise'}`}{k === 0 && traced.ranked[1] && s.best > 5 * traced.ranked[1].best
+									? `, ${Math.round(s.best / traced.ranked[1].best)}× the next`
+									: ''}</small
+							>
+						</li>
+					{/each}
+				</ol>
+				{#if traced.measured !== null && traced.measured - traced.background > 0}
+					{@const share = traced.ranked[0].best / (traced.measured - traced.background)}
+					<p class="small">
+						The first could explain about <b>{share >= 0.995 ? 'all' : `${Math.max(1, Math.round(share * 100))}%`}</b> of the excess{share < 0.05
+							? ': too little to be the cause. Look at traffic, ships or background first.'
+							: '. Emissions are yearly averages, so a burst (a flare, a start-up) is not in them.'}
+					</p>
+				{/if}
+			{:else}
+				<p class="small">No listed facility reaches the station this hour within ±{traced.cone}° of the {episode.forecast ? 'forecast' : 'measured'} wind: the excess is local, traffic, ships or background.</p>
+			{/if}
+			<p class="note">
+				Inspection trigger, not attribution: each facility's plume is tried for winds within ±{traced.cone}°{traced.hour.calm ? ' (calm hour: all directions)' : ''} of the {episode.forecast ? 'forecast' : 'airport'}
+				wind, with yearly-average emissions (2024) and assumed stack heights. It ranks whom to ask first.
+			</p>
+		</div>
+	{:else}
+		<p class="small hint">Click a station to trace what it measured this hour back to the facilities upwind.</p>
+	{/if}
+{/snippet}
 
 <style>
 	.panel {
@@ -219,6 +295,82 @@
 	td:first-child {
 		text-align: left;
 		padding-left: 0;
+	}
+	.st {
+		padding: 0;
+		border: 0;
+		background: none;
+		font: inherit;
+		color: #c2185b;
+		text-decoration: underline dotted;
+		cursor: pointer;
+		text-align: left;
+	}
+	tr.on td {
+		background: #fde7ef;
+	}
+	.stations {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.2rem 0.6rem;
+		margin: 0.2rem 0;
+		font-size: 0.76rem;
+	}
+	.st.on {
+		font-weight: 700;
+	}
+	.trace {
+		margin-top: 0.45rem;
+		padding: 0.4rem 0.45rem;
+		border: 1px solid #f3b6cb;
+		border-radius: 5px;
+		background: #fff8fa;
+	}
+	.trace-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 0.4rem;
+		font-size: 0.8rem;
+	}
+	.x {
+		border: 0;
+		background: none;
+		font-size: 1.1rem;
+		line-height: 1;
+		cursor: pointer;
+	}
+	.go {
+		display: block;
+		margin-top: 0.3rem;
+		padding: 0.2rem 0.45rem;
+		border: 1px solid #c2185b;
+		border-radius: 4px;
+		background: #fff;
+		color: #c2185b;
+		font-size: 0.74rem;
+		cursor: pointer;
+	}
+	.ranked {
+		margin: 0.35rem 0 0;
+		padding-left: 1.2rem;
+		font-size: 0.78rem;
+	}
+	.ranked li {
+		margin-bottom: 0.2rem;
+	}
+	.ranked small {
+		display: block;
+		color: #555;
+		font-size: 0.71rem;
+	}
+	.note {
+		margin: 0.35rem 0 0;
+		font-size: 0.7rem;
+		color: #a15c00;
+	}
+	.hint {
+		color: #c2185b;
 	}
 	.spike {
 		margin: 0.45rem 0 0;

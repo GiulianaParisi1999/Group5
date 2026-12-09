@@ -3,6 +3,7 @@
 	import SmogView from '#lib/plume/SmogView.svelte';
 	import { loadRegional } from '#lib/plume/regional.js';
 	import { loadEpisode } from '#lib/plume/episode.js';
+	import { loadForecast } from '#lib/plume/forecast.js';
 
 	// Smog episode triage for Rotterdam: the January 2017 winter smog, hour by hour, with today's
 	// industrial emissions. Datasets from scripts/plume-data.js and scripts/plume-episode.js.
@@ -31,10 +32,35 @@
 		progress: 0,
 		after: false,
 		share: 0.5,
+		trace: /** @type {string | null} */ (null), // Luchtmeetnet station traced back to its sources
 		// Low stacks: under a smog lid they, not the tall stacks, reach the ground.
 		curtail: /** @type {Record<string, boolean>} */ ({ logistics: true, metals: true, other: true })
 	});
 	const loading = Promise.all([loadRegional(DATASET), loadEpisode(EPISODE)]);
+
+	// Replay of January 2017, or the same triage on the weather forecast (forecast.js), fetched
+	// the first time it is chosen.
+	let source = $state(/** @type {'replay' | 'forecast'} */ ('replay'));
+	/** @type {Promise<any> | null} */
+	let forecast = null;
+	/** @param {any} replay */
+	function episodeFor(replay) {
+		if (source === 'replay') return Promise.resolve(replay);
+		forecast ??= loadForecast(replay).catch((e) => {
+			forecast = null;
+			throw e;
+		});
+		return forecast;
+	}
+	/** @param {'replay' | 'forecast'} to */
+	function choose(to) {
+		if (to === source) return;
+		source = to;
+		ps.hour = to === 'replay' ? 47 : 0;
+		ps.trace = null;
+		ps.after = false;
+		ps.stepping = false;
+	}
 </script>
 
 <svelte:head>
@@ -44,8 +70,20 @@
 <div class="page">
 	{#await loading}
 		<p class="msg">Loading the regional dataset and the episode…</p>
-	{:then [dataset, episode]}
-		<SmogView {ps} {dataset} {episode} />
+	{:then [dataset, replay]}
+		<div class="switch" role="group" aria-label="Which weather">
+			<button class:on={source === 'replay'} onclick={() => choose('replay')}>Replay January 2017</button>
+			<button class:on={source === 'forecast'} onclick={() => choose('forecast')}>Forecast, next 72 h</button>
+		</div>
+		{#key source}
+			{#await episodeFor(replay)}
+				<p class="msg">Fetching the forecast…</p>
+			{:then episode}
+				<SmogView {ps} {dataset} {episode} />
+			{:catch err}
+				<p class="msg err">{err.message}. The replay still works: switch back above.</p>
+			{/await}
+		{/key}
 	{:catch err}
 		<p class="msg err">{err.message}</p>
 	{/await}
@@ -55,6 +93,31 @@
 	.page {
 		position: relative;
 		height: 100%;
+	}
+	.switch {
+		position: absolute;
+		z-index: 3;
+		top: 10px;
+		left: 50%;
+		transform: translateX(-50%);
+		display: flex;
+		border: 1px solid #4e3496;
+		border-radius: 6px;
+		overflow: hidden;
+		box-shadow: 0 1px 4px rgb(0 0 0 / 0.2);
+	}
+	.switch button {
+		padding: 0.3rem 0.8rem;
+		border: 0;
+		background: #fff;
+		color: #4e3496;
+		font: inherit;
+		font-size: 0.82rem;
+		cursor: pointer;
+	}
+	.switch button.on {
+		background: #4e3496;
+		color: #fff;
 	}
 	.msg {
 		padding: 1rem;

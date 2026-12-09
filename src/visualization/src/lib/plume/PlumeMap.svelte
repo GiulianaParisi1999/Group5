@@ -19,7 +19,8 @@
 	// With `episode` (episode.js) and ps.mode 'episode', the hour ps.hour drives the map: its
 	// fields come in `epFields` ([hour][group], group 1 being the sectors the action curtails),
 	// and with ps.after the action is applied in stagnant hours (ps.share of their emission cut).
-	let { ps, dataset, city3d = false, view = { center: [4.3, 51.9], zoom: 10.3, pitch: 45, bearing: 0 }, episode = null, epFields = null } = $props();
+	// With `trace` (SmogView), the upwind cone from the traced station and its ranked sources.
+	let { ps, dataset, city3d = false, view = { center: [4.3, 51.9], zoom: 10.3, pitch: 45, bearing: 0 }, episode = null, epFields = null, trace = null } = $props();
 	/** @type {((visible: Record<string, boolean>) => void) | null} */
 	let showCity = $state(null);
 
@@ -145,8 +146,27 @@
 		particles = new PlumeParticleLayer({ id: 'pl-particles', origin });
 		m.addLayer(particles);
 
-		// Air-quality stations of the episode, for the comparison in the panel.
+		// Air-quality stations of the episode, for the comparison in the panel, and the source
+		// tracing from one of them: the upwind cone and the ranked sources (filled by an effect).
 		if (episode) {
+			const empty = { type: /** @type {const} */ ('FeatureCollection'), features: [] };
+			m.addSource('pl-trace-cone', { type: 'geojson', data: empty });
+			m.addLayer({ id: 'pl-trace-cone', type: 'fill', source: 'pl-trace-cone', paint: { 'fill-color': '#ff5c8a', 'fill-opacity': 0.12 } }, underLabels);
+			m.addLayer({ id: 'pl-trace-cone-line', type: 'line', source: 'pl-trace-cone', paint: { 'line-color': '#c2185b', 'line-width': 1.5, 'line-dasharray': [2, 2] } });
+			m.addSource('pl-trace-hits', { type: 'geojson', data: empty });
+			m.addLayer({
+				id: 'pl-trace-hits',
+				type: 'circle',
+				source: 'pl-trace-hits',
+				paint: { 'circle-radius': ['get', 'r'], 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': '#c2185b', 'circle-stroke-width': 2.5 }
+			});
+			m.addLayer({
+				id: 'pl-trace-hits-label',
+				type: 'symbol',
+				source: 'pl-trace-hits',
+				layout: { 'text-field': ['get', 'rank'], 'text-size': 12, 'text-font': ['Noto Sans Bold'], 'text-offset': [0, -1.4] },
+				paint: { 'text-color': '#c2185b', 'text-halo-color': '#fff', 'text-halo-width': 2 }
+			});
 			m.addSource('pl-stations', {
 				type: 'geojson',
 				data: {
@@ -163,7 +183,7 @@
 				id: 'pl-stations-label',
 				type: 'symbol',
 				source: 'pl-stations',
-				layout: { 'text-field': ['get', 'name'], 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top' },
+				layout: { 'text-field': ['get', 'name'], 'text-size': 11, 'text-font': ['Noto Sans Regular'], 'text-offset': [0, 1.1], 'text-anchor': 'top' },
 				paint: { 'text-color': '#17324a', 'text-halo-color': '#fff', 'text-halo-width': 1.5 }
 			});
 		}
@@ -186,6 +206,39 @@
 		if (!showCity) return;
 		showCity({ rotterdamBuildings: city === 'rotterdam', bagBuildings: city === 'bag', rotterdamTrees: city === 'rotterdam' && ps.trees });
 		if (m.getLayer('pl-particles')) m.moveLayer('pl-particles');
+	});
+
+	// Source tracing: the cone of wind directions tried, pointing upwind from the station (sources
+	// lie where the wind comes from), as far as the plume travels; the ranked sources ringed.
+	$effect(() => {
+		const t = trace;
+		const m = map;
+		if (!m || !m.getSource('pl-trace-cone')) return;
+		const { origin } = dataset;
+		/** @type {any[]} */
+		let cone = [];
+		/** @type {any[]} */
+		let hits = [];
+		if (t) {
+			const { x, y } = t.station;
+			const ring = [];
+			const steps = 36;
+			const from = t.hour.direction - t.cone;
+			for (let i = 0; i <= steps; i++) {
+				const b = ((from + (2 * t.cone * i) / steps) * Math.PI) / 180;
+				ring.push(toLngLat(origin, x + t.reach * Math.sin(b), y + t.reach * Math.cos(b)));
+			}
+			const coords = t.cone >= 180 ? [...ring, ring[0]] : [toLngLat(origin, x, y), ...ring, toLngLat(origin, x, y)];
+			cone = [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [coords] } }];
+			const top = t.ranked[0]?.best ?? 1;
+			hits = t.ranked.map((/** @type {any} */ s, /** @type {number} */ k) => ({
+				type: 'Feature',
+				properties: { rank: String(k + 1), r: 7 + 9 * Math.sqrt(s.best / top) },
+				geometry: { type: 'Point', coordinates: [s.lon, s.lat] }
+			}));
+		}
+		/** @type {maplibregl.GeoJSONSource} */ (m.getSource('pl-trace-cone')).setData({ type: 'FeatureCollection', features: cone });
+		/** @type {maplibregl.GeoJSONSource} */ (m.getSource('pl-trace-hits')).setData({ type: 'FeatureCollection', features: hits });
 	});
 
 	// Typical year: per-stack yearly fields for 1 g/s, computed once in a worker the first time

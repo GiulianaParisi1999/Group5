@@ -50,6 +50,9 @@
 		ps.hour = Math.min(n - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * n)));
 	}
 	const stagnantHours = episode.hours.filter(isStagnant).length;
+	// Forecast: the first stagnant hour ahead, and the stagnant hours as runs (spells).
+	const firstStagnant = episode.hours.find(isStagnant) ?? null;
+	const spells = episode.hours.filter((/** @type {any} */ h, /** @type {number} */ k) => isStagnant(h) && (k === 0 || !isStagnant(episode.hours[k - 1]))).length;
 </script>
 
 <section class="panel">
@@ -58,7 +61,19 @@
 	</button>
 
 	{#if open}
-		<p class="event">{episode.title}, replayed with today's (2024) industrial emissions over Rotterdam.</p>
+		{#if episode.forecast}
+			<p class="event">{episode.title} (Open-Meteo, fetched {localTime(episode.fetched)}), with today's (2024) industrial emissions over Rotterdam.</p>
+			{#if firstStagnant}
+				<button class="alert" onclick={() => (ps.hour = firstStagnant.k)}>
+					⚠ <b>{stagnantHours} stagnant hour{stagnantHours === 1 ? '' : 's'}</b> ahead in {spells} spell{spells === 1 ? '' : 's'}, the first from <b>{localTime(firstStagnant.t)}</b>.
+					Go there.
+				</button>
+			{:else}
+				<p class="clear">No stagnant hours forecast: the wind or a high lid keeps the plumes mixing. No smog action needed.</p>
+			{/if}
+		{:else}
+			<p class="event">{episode.title}, replayed with today's (2024) industrial emissions over Rotterdam.</p>
+		{/if}
 
 		<div class="clock">
 			<b>{localTime(hour.t)}</b>
@@ -149,7 +164,7 @@
 
 		{#if before && after}
 			<table class="impact">
-				<thead><tr><th>Over the episode, above the level</th><th>No action</th><th>Action</th><th>Avoided</th></tr></thead>
+				<thead><tr><th>{episode.forecast ? `Next ${n} hours` : "Over the episode"}, above the level</th><th>No action</th><th>Action</th><th>Avoided</th></tr></thead>
 				<tbody>
 					<tr><td>Person-hours</td><td>{compact.format(before.personHours)}</td><td>{compact.format(after.personHours)}</td><td>{pct(after.personHours, before.personHours)}</td></tr>
 					<tr><td>· children under 15</td><td>{compact.format(before.youngHours)}</td><td>{compact.format(after.youngHours)}</td><td>{pct(after.youngHours, before.youngHours)}</td></tr>
@@ -200,6 +215,28 @@
 		font: inherit;
 		font-weight: 700;
 		cursor: pointer;
+	}
+	.alert {
+		display: block;
+		width: 100%;
+		margin: 0.3rem 0;
+		padding: 0.35rem 0.45rem;
+		border: 1px solid #e0a040;
+		border-radius: 5px;
+		background: #fff4e0;
+		color: #7a4a00;
+		font: inherit;
+		font-size: 0.78rem;
+		text-align: left;
+		cursor: pointer;
+	}
+	.clear {
+		margin: 0.3rem 0;
+		padding: 0.35rem 0.45rem;
+		border-radius: 5px;
+		background: #e8f5e9;
+		color: #1b5e20;
+		font-size: 0.78rem;
 	}
 	.event {
 		margin: 0.25rem 0 0;
