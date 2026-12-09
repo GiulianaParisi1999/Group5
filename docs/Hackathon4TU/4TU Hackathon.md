@@ -10,14 +10,14 @@ Start with the [[Citywide Air and Tree Triage Specification|current specificatio
 |---|---|
 | Offline prototype | On the viewer branch, `data/pilot/viewer.html` and `data/pilot/briefing.html` are the saved offline Afrikaanderplein demo. The 3DBAG extract contains 665 buildings and 665 building parts. The saved shortlist has 20 sites, starting with `RD-93720-435145`. |
 | Research checks | The municipal-tree screening trial produced a revised shortlist and different crown-area totals. These are trial figures, separate from the checked-in CSV. Bounded Amsterdam and weather API requests returned sample data; those checks do not establish full coverage or a working citywide pipeline. |
-| Planned | Integrated city browsing and runtime area selection, heat and pollution ranking, wind and cloud controls, station refresh, and tree CityJSON export. The scenario matrix compares modelled shade, planting and maintenance costs, and field checks. |
+| Planned | Integrated city browsing and runtime area selection, heat and pollution ranking, wind and cloud controls, station refresh, and tree CityJSON export. The scenario matrix compares modelled shade and field checks and introduces rows for future planting and maintenance estimates. |
 | Environmental evidence | KNMI readings are observations, forecast wind/cloud are model outputs, and annual NO₂ is modelled background. Illustrated crown area is a geometric metric. The published SimStadt result describes another planting layout. |
 
 This project folder is shared between the repository and the local Obsidian vault. Edit either view of a note; both paths point to the same Markdown file.
 
 ## Implementation plan
 
-**Goal: autonomous air and tree-planting triage for Rotterdam and Amsterdam.** The planner selects an area in the integrated 3DBAG Viewer, sees why heat and pollution gave sites priority, then compares shade and costs before deciding where to inspect first.
+**Goal: autonomous air and tree-planting triage for Rotterdam and Amsterdam.** The planner selects an area in the integrated 3DBAG Viewer, sees why heat and pollution gave sites priority, then compares shade and field checks before deciding where to inspect first.
 
 Afrikaanderplein is the saved demo dataset. The first online milestone uses a new area in Rotterdam; the two-city release also verifies the workflow in Amsterdam.
 

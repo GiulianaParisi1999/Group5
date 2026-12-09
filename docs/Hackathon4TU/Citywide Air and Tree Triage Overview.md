@@ -1,6 +1,6 @@
 # Citywide air and tree triage: software overview
 
-In the planned online workflow, browse Rotterdam or Amsterdam in the integrated 3DBAG Viewer and draw or import an area. The twin uses heat and pollution evidence to rank planting sites and compares modelled shade, planting and maintenance costs, and field checks across scenarios. Afrikaanderplein is the saved example for the five-minute demo and offline use.
+In the planned online workflow, browse Rotterdam or Amsterdam in the integrated 3DBAG Viewer and draw or import an area. The twin uses heat and pollution evidence to rank planting sites and compares modelled shade and field checks across scenarios. The matrix introduces planting and maintenance cost rows for later estimates. Afrikaanderplein is the saved example for the five-minute demo and offline use.
 
 [[Citywide Air and Tree Triage Specification|What the citywide version must do]] · [[Citywide Air and Tree Triage Implementation Plan|How to build and test it]]
 
@@ -20,7 +20,7 @@ flowchart LR
     triage --- screen["Find priority areas and rule out unsuitable mapped sites"]
     triage --- shortlist["Rank remaining sites and explain why"]
     app --- review["Support field decisions"]
-    review --- compare["Compare shade, planting costs and maintenance"]
+    review --- compare["Compare added shade across scenarios"]
     review --- handoff["Show site checks and provide a tree model download"]
 
     classDef root fill:#dcecff,stroke:#42668b,color:#153353
@@ -31,7 +31,7 @@ flowchart LR
 
 ### Data flow
 
-Heat and pollution evidence helps rank sites after screening for mapped exclusions and existing stems. Station weather and forecasts appear as evidence layers. The comparison matrix brings together the shade simulation, cost estimates and field checks.
+Heat and pollution evidence helps rank sites after screening for mapped exclusions and existing stems. Station weather and forecasts appear as evidence layers. The comparison matrix brings together the shade simulation and field checks, with rows for future cost estimates.
 
 ```mermaid
 flowchart TD
@@ -50,7 +50,6 @@ flowchart TD
     shortlist --> shade
     shade --> matrix["Baseline, 10-tree and 20-tree comparison"]
     shortlist --> matrix
-    rates["Dated planting and maintenance rates"] --> matrix
     matrix --> views
     knmi["KNMI observations"] --> refresh["Validate weather on refresh"]
     refresh --> snapshot[("Last valid weather snapshot")]
@@ -75,8 +74,7 @@ flowchart TD
     viewer -->|"Selected analysis area"| service["Area analysis service"]
     mapped["National map and municipal tree sources"] --> service
     evidence["Heat, air quality and station observations"] --> service
-    rates["Planting and maintenance cost sources"] --> service
-    service --> results["Evidence, ranked sites, shade and cost comparison"]
+    service --> results["Evidence, ranked sites and scenario comparison"]
     results --> viewer
     results --> field["Planner checks sites before planting"]
     viewer -->|"Settled camera when enabled"| forecast["Wind and cloud-cover forecast"]
@@ -95,9 +93,9 @@ flowchart TD
 |---|---|---|
 | Prepare the baseline | Load the buildings, land cover and municipal trees for the selected area. Keep source IDs and dates. Use nearby trees outside the selection when checking spacing. | A dated map of existing conditions. |
 | Find and screen sites | Use mapped plantable ground. Remove sites too close to mapped exclusions or within 6 m of existing mapped stems. Withhold the shortlist when required screening inputs are incomplete. | Eligible candidates, or a reason screening could not run. |
-| Rank and explain sites | Use heat and pollution priorities and marginal crown area. Space proposed stems at least 6 m apart, count overlapping crowns once, and flag roadside ventilation. | An ordered inspection list with coordinates, reasons and remaining field checks. |
+| Rank and explain sites | Give heat more weight than pollution when both are usable. Explain when the shortlist relies on a single layer. Space proposed stems at least 6 m apart, count overlapping crowns once, and flag roadside ventilation. | An ordered inspection list with coordinates, reasons and remaining field checks. |
 | Build tree models | Sample AHN ground height for each proposed stem. Export a point (LoD0) and a simple trunk and crown (LoD1) under the same site ID. | A downloadable CityJSON file. |
-| Show and compare scenarios | Draw the same sites in 2D and 3D. Compare shade at a stated date and time, and show sourced planting and maintenance estimates where available. | A shadow map, site details and a baseline/10/20 comparison matrix. |
+| Show and compare scenarios | Draw the same sites in 2D and 3D. Compare shade for the fixed shortlist at a stated date and time. Include planting and maintenance rows marked **Estimate unavailable** until estimates are added. | A shadow map, site details and a baseline/10/20 comparison matrix. |
 | Assess conditions and control layers | Show heat and annual modelled NO₂ for the selection and nearby observations where available. Let the user toggle wind and cloud cover as the view moves. | Dated layers with their source, spatial scale and availability. |
 
 Running triage on the same area and inputs gives the same list. The 10-tree scenario uses the first 10 sites in the 20-tree list. Annual modelled NO₂ can inform priority at its native scale. The 2 km forecast provides weather context, and the shade simulation estimates changes to shade only.
@@ -106,7 +104,7 @@ Running triage on the same area and inputs gives the same list. The 10-tree scen
 
 | When | What to check |
 |---|---|
-| At the demo | Follow one archived recommendation from its ranking reason to its field checks. The saved demo shows illustrated crown area; the [[Citywide Air and Tree Triage Specification#Read-only Afrikaanderplein trial|municipal inventory trial]] is a separate result. The citywide workflow adds a shade simulation and cost comparison for the selected area. |
+| At the demo | Follow one archived recommendation from its ranking reason to its field checks. The saved demo shows illustrated crown area; the [[Citywide Air and Tree Triage Specification#Read-only Afrikaanderplein trial|municipal inventory trial]] is a separate result. The citywide workflow adds a shade simulation and scenario comparison for the selected area. |
 | Before planting | Visit the sites in rank order. Record which pass utility, soil, permission and ventilation checks, and why any fail. Use that result to judge whether the shortlist helps target field visits. |
 | After planting | If the municipality proceeds, track trees planted, survival and canopy growth. Measure shade or local thermal conditions separately if the team wants to claim a cooling effect. |
 
@@ -116,7 +114,7 @@ Running triage on the same area and inputs gives the same list. The 10-tree scen
 
 1. In the integrated 3DBAG Viewer, draw a non-pilot Rotterdam area and generate a shortlist. Change the selection in the same session to check that it works at runtime.
 2. Add Amsterdam to the same viewer and verify its inventory and shortlist on a new area. Check heat, pollution and weather controls in both cities.
-3. Match tree IDs in 2D, 3D and CityJSON. Verify the shade simulation on a real non-pilot area and add the cost and maintenance comparison.
+3. Match tree IDs in 2D, 3D and CityJSON. Verify the shade simulation on a real non-pilot area and show the comparison matrix with the planned cost rows.
 4. Rehearse with the saved Afrikaanderplein dataset so the pitch can run from disk even if the network is unavailable.
 
 ## Research that affects the design
@@ -132,6 +130,6 @@ Running triage on the same area and inputs gives the same list. The 10-tree scen
 
 - **Edit a planting plan.** Let users add, move or remove trees and draw green patches in a separate scenario. Reuse the spacing checks, then preview shade for one date and time. See [[4TU Hackathon#5. Interactive Green-Area Builder & Simulator Implementation Plan|the builder notes]].
 - **Study thermal comfort beyond shade.** [SOLWEIG](https://umep-docs.readthedocs.io/en/latest/processor/Outdoor%20Thermal%20Comfort%20SOLWEIG.html) models mean radiant temperature using surface geometry and weather inputs. A MATLAB street-airflow study and a SimStadt energy run also need their own inputs and validation.
-- **Refine upkeep and procurement.** Explore species-specific maintenance, lifecycle costs and contractor options. See [[Hackathon 4TU]].
+- **Estimate planting and upkeep costs.** Source comparable local rates or quotes for the matrix. Later, explore species-specific maintenance, lifecycle costs and contractor options. See [[Hackathon 4TU]].
 - **Cross-check an individual building.** A link to the public 3DBAG Viewer can complement the [[Citywide Air and Tree Triage Implementation Plan#3DBAG Viewer integration|integrated citywide viewer]].
 - **Add satellite cloud motion.** Explore a separate timestamped imagery layer after the forecast wind and cloud-cover controls. See [[Citywide Air and Tree Triage Weather Layers]].

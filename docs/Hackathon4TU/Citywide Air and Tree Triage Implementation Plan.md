@@ -4,7 +4,7 @@
 
 **Status:** Citywide implementation is planned. The saved Afrikaanderplein demo is available now; its detailed checklist below includes planned upgrades.
 
-**Goal:** Let a planner choose an area in the integrated 3DBAG Viewer, get an explained tree shortlist based on heat and pollution evidence, and compare shade, planting costs and maintenance across scenarios.
+**Goal:** Let a planner choose an area in the integrated 3DBAG Viewer, get an explained tree shortlist based on heat and pollution evidence, and compare simulated shade and field checks across scenarios. Introduce planting and maintenance cost rows for future estimates.
 
 **Architecture:** Stream city buildings in the online 3DBAG Viewer. The analysis service takes the chosen polygon, loads the relevant data, and runs shared screening, ranking and scenario comparison. It returns layers and results keyed to that selection. Keep the existing 2D/3D files as the offline Afrikaanderplein fallback.
 
@@ -24,11 +24,11 @@ The first online milestone is a real shortlist for a user-drawn, non-pilot Rotte
 
 - [ ] **Integrate the viewer and boundary controls (CITY-1).** Use an adapted or self-hosted 3DBAG Viewer. Start with Rotterdam, then add Amsterdam as a city choice in the same viewer. Support draw, redraw and GeoJSON import at runtime. Check the previewed boundary and a picked BAG ID, and reject invalid selections with a reason.
 - [ ] **Prepare inputs for the selected area (CITY-2).** Use one area request and municipal adapters for Rotterdam Bomen and Amsterdam `app:stamgegevens`. Verify access, reuse terms, present-stem semantics and completeness. Test incomplete and verified-empty inventories, stale responses when switching selections, and screening context beyond the polygon.
-- [ ] **Generate the shortlist (CITY-4).** Reuse the pilot clearance and overlap rules. Add separately traceable heat and pollution priorities to the citywide ranking once the inputs and priority rule are settled. Confirm repeatability, geometry and spacing, explanations, and actual counts when the 10- or 20-tree scenario cannot be filled.
+- [ ] **Generate the shortlist (CITY-4).** Reuse the pilot clearance and overlap rules. Apply the [[Citywide Air and Tree Triage Specification#Placement proposal|heat-first ranking and coverage rules]]. Verify both single-layer modes and the withheld state. Confirm repeatability, geometry and spacing, explanations, and actual counts when the 10- or 20-tree scenario cannot be filled.
 - [ ] **Show the evidence and layer controls (CITY-3).** Show the chosen area's heat evidence and RIVM backgrounds with relevant KNMI and, where available, Luchtmeetnet station data. Implement the [[Citywide Air and Tree Triage Weather Layers|weather overlay plan]] with independent wind and cloud switches. Test camera-following forecasts after import and preserve the selected area, shortlist and budget.
-- [ ] **Simulate added shade (CITY-5).** Compare shadows on the same mapped pedestrian surfaces at a stated local date/time. Check simple geometry, zero proposed trees, overlapping shadows and missing inputs. Verify a numeric result on a real non-pilot area, with the assumptions and baseline type visible.
-- [ ] **Compare scenarios and costs (CITY-7).** Add the Baseline/10/20 matrix defined in the spec, using the shade result and the actual stems. Verify dated planting and maintenance inputs, like-for-like cost periods, and unavailable or unmodelled states.
-- [ ] **Verify both cities and the exchange (CITY-2, CITY-8).** Run the full flow on a new area in each city. Check the same site details in 2D and 3D, separate building and tree LoD controls, and CityJSON validation and coordinate parity.
+- [ ] **Simulate added shade (CITY-5).** Compare shadows for the fixed ranked layouts on the same mapped pedestrian surfaces at a stated local date/time. Check simple geometry, zero proposed trees, overlapping shadows and missing inputs. Verify a numeric result on a real non-pilot area, with the assumptions and baseline type visible.
+- [ ] **Compare scenarios (CITY-7).** Add the Baseline/10/20 matrix using the shade result and the actual stems. Include planting and maintenance rows with their unavailable state and keep other environmental changes labelled unmodelled. Add rate sourcing and estimate calculations later.
+- [ ] **Verify both cities and the exchange (CITY-2, CITY-8).** Run the full flow on a new area in each city with both priority layers covering every eligible site. Check the same site details in 2D and 3D, separate building and tree LoD controls, and CityJSON validation and coordinate parity.
 - [ ] **Keep the saved demo (CITY-6).** Recheck archived Afrikaanderplein from disk with no network, including the 2D fallback. Use this snapshot for the five-minute pitch.
 
 ## Afrikaanderplein reference scope

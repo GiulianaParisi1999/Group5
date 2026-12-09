@@ -2,7 +2,7 @@
 
 ## Mission or project
 
-**Citywide Air and Tree Triage** is a planned digital twin for municipal planners. Select an area in the integrated 3DBAG Viewer, use heat and pollution evidence to rank tree sites for inspection, and compare simulated shade, planting costs and maintenance. Rotterdam is the first online milestone, followed by Amsterdam. The saved Afrikaanderplein demo is the [offline prototype](https://github.com/GiulianaParisi1999/Group5/pull/1).
+**Citywide Air and Tree Triage** is a planned digital twin for municipal planners. Select an area in the integrated 3DBAG Viewer, use heat and pollution evidence to rank tree sites for inspection, and compare simulated shade. The first release introduces planting and maintenance cost rows for future estimates. Rotterdam is the first online milestone, followed by Amsterdam. The saved Afrikaanderplein demo is the [offline prototype](https://github.com/GiulianaParisi1999/Group5/pull/1).
 
 ## Pages
 

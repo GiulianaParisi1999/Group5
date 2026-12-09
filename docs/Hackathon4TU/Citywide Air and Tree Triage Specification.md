@@ -6,7 +6,7 @@ Base: [Offline viewer PR #1](https://github.com/GiulianaParisi1999/Group5/pull/1
 
 ## Goal and scope
 
-A municipal planner can browse **Rotterdam or Amsterdam** in an integrated **3DBAG Viewer**, select an area, and get an explained shortlist of planting sites based on heat and pollution evidence. A shade simulation and a scenario comparison matrix show the expected benefit, estimated costs and remaining field checks so the planner can decide where to inspect first.
+A municipal planner can browse **Rotterdam or Amsterdam** in an integrated **3DBAG Viewer**, select an area, and get an explained shortlist of planting sites based on heat and pollution evidence. A shade simulation and scenario comparison matrix help the planner compare added pedestrian shade and remaining field checks. The first release introduces planting and maintenance cost rows for future estimates.
 
 - **Area selection:** choose or switch city in the viewer, then draw, redraw or load a GeoJSON Polygon or MultiPolygon without rebuilding the demo. Show the exact selection before **Analyse area**. Panning updates enabled [[Citywide Air and Tree Triage Weather Layers|weather layers]] while the analysis boundary and results stay fixed.
 - **Citywide coverage:** stream 3DBAG building tiles as the user navigates. Fetch analysis data for the selected area and the surrounding context required for spacing and shade calculations. Show a clear limit if a selection is too large to analyse in one run.
@@ -35,9 +35,11 @@ Use a **Layers** panel to toggle buildings, roads, water, mapped green ground, e
 
 Start with the **10-site field shortlist** and keep 20 as the expansion scenario. Extend the existing ranker to keep proposed stems at least **6 m** from recorded present municipal stems, in addition to the current **≥6 m** spacing between proposed stems, **>2 m** clearance from mapped exclusions, and **4 m** illustrative crown radius. Use priority-weighted marginal crown area as the starting point for the citywide ranker. Retain the roadside ventilation flag and record the nearest mapped existing stem distance.
 
-**Citywide ranking inputs:** Heat and pollution must each be able to influence the order of eligible sites. Show the values and sources used and which signals affected each rank, alongside marginal crown area and the field checks. Use a versioned rule shared by both cities. Label low green cover as a heat-screening proxy if used; a weather station reading does not describe street-level heat. Annual modelled NO₂ is a background pollution indicator at its native 1 km scale. It can flag an area for inspection but cannot distinguish sites within the same cell or establish that added trees will improve its air quality. Keep the roadside ventilation check even in high-priority areas. Weather overlays do not change the ranking.
+**Citywide ranking inputs:** Use a versioned rule shared by both cities. With both layers available, give heat more weight than annual modelled NO₂ on comparable priority scales. Added shade is the benefit the first release can simulate. Higher background NO₂ can move an eligible site up when heat priority is similar. Show the values and sources used and which signals affected each rank, alongside marginal crown area and field checks. Label low green cover as a heat-screening proxy if used; a weather station reading does not describe street-level heat. Annual modelled NO₂ has a native 1 km resolution: sites in the same cell receive the same pollution input. Retain the roadside ventilation check even in high-priority areas. Weather, shade results and costs do not change the ranking.
 
 **Incomplete screening data:** If required data such as the present-tree inventory, plantable ground or mapped exclusions are missing, truncated or cannot be validated, explain the problem and keep independent evidence visible. Withhold the shortlist and its tree export. A verified empty inventory is a valid input; zero eligible sites after a completed screen is a separate outcome.
+
+**Incomplete priority coverage:** If screening yields eligible sites, check usable heat and NO₂ coverage across them. If both layers cover every eligible site, use both. If only one layer does, show a **Heat-only** or **NO₂-only** shortlist and explain the gap. Apply the same signal to every eligible site in that run. If neither layer covers them all, keep the available evidence visible and withhold the shortlist and its export. Partial layers are never filled with zero or mixed site by site. The two-city release checks require a real run with both signals in each city.
 
 ### Read-only Afrikaanderplein trial
 
@@ -52,7 +54,7 @@ The trial yielded **0 / 502 / 1,001 m²** of illustrated crown area, rounded to 
 
 ## Impact estimate and follow-up
 
-For the first simulation, show baseline and scenario shadows on the same mapped pedestrian surfaces at one stated local date and time. Measure the scenario's shaded pedestrian area inside the selection, subtracting ground already shaded by the baseline and counting overlaps once. Include buildings and crowns outside the selection when their shadows reach it. Show the sun position, building geometry and crown assumptions. Include mapped existing crowns when reliable; otherwise label the result as a comparison against a buildings-only shadow baseline. Show **Unavailable** when required inputs are missing. A numeric result for at least one planting scenario in a real non-pilot area is required to verify the feature.
+Added pedestrian shade is the first release's only quantified environmental change. Show baseline and scenario shadows on the same mapped pedestrian surfaces at one stated local date and time. Simulate the already-ranked layouts without reordering or moving their trees. Measure the scenario's shaded pedestrian area inside the selection, subtracting ground already shaded by the baseline and counting overlaps once. Include buildings and crowns outside the selection when their shadows reach it. Show the sun position, building geometry and crown assumptions. Include mapped existing crowns when reliable; otherwise label the result as a comparison against a buildings-only shadow baseline. Show **Unavailable** when required inputs are missing. A numeric result for at least one planting scenario in a real non-pilot area is required to verify the feature.
 
 Show a **scenario comparison matrix** with columns for **Baseline**, **10 trees** and **20 trees**. Each scenario uses the same area, date, time and model assumptions.
 
@@ -61,12 +63,12 @@ Show a **scenario comparison matrix** with columns for **Baseline**, **10 trees*
 | Proposed stems | Requested and actual counts; link to the sites in each scenario. |
 | Crown area | Illustrated added crown coverage (m²), separate from shade. |
 | Pedestrian shade | Modelled shaded area (m²) and the added area versus baseline, or the reason the estimate is unavailable. |
-| Planting cost | Incremental one-time estimate or range in euros, with a dated rate or quote and what's included. Baseline adds no new planting cost. |
-| Maintenance | Incremental estimate or range in euros, with the maintenance interval and cost period stated. Label the source and assumptions so scenarios can be compared. Baseline adds no upkeep for proposed trees. |
+| Planting cost | Introduce an incremental planting cost row. For layouts with proposed trees, show **Estimate unavailable** and note that estimates are planned. Baseline adds no new planting cost. |
+| Maintenance | Introduce a maintenance cost row with the same planned state. Baseline adds no upkeep for proposed trees. |
 | Field checks | Sites needing ventilation review and unresolved utilities, soil or permissions checks. |
 | Other environmental changes | Changes in air temperature, NO₂, CO₂ and building energy are **Not modelled** until there is separate validated evidence. Show measured station observations, modelled background pollution and the published SimStadt case as separate evidence. |
 
-Base costs on the actual proposed layout and use the same cost period across scenarios. If comparable data are missing, show **Estimate unavailable** and say why. A missing estimate never becomes zero. Whether costs also change the ranking remains open. If planting goes ahead, track sites that passed inspection, trees planted, survival and canopy growth.
+Numeric costs are follow-up work and are not required to release. When estimates are added, use the actual proposed layouts, dated rates or quotes, and comparable assumptions. Show one-time planting costs in euros and upkeep in euros over a stated period, with the maintenance interval and what's included. If planting goes ahead, track sites that passed inspection, trees planted, survival and canopy growth.
 
 ## Approaches
 
@@ -96,9 +98,7 @@ Base costs on the actual proposed layout and use the same cost period across sce
 
 ## Open decisions
 
-- **Priority rule:** choose a heat dataset that covers both cities, decide how to balance heat and NO₂ when they point to different sites, and specify what a partial-coverage result can recommend. Record the input versions, coverage rules and weights before comparing ranks between cities. Confirm whether the shade simulation compares the ranked layouts or also changes their order.
-- **Costs:** verify comparable planting and maintenance sources, the cost period and what's included. Agree whether numeric estimates are a release gate and whether costs only appear in the matrix or also change the ranking.
-- **Simulation beyond shade:** decide whether a quantitative cooling or air-quality effect is needed for the first release. Added pedestrian shade is the agreed numeric simulation. Any further effect needs its own model, inputs and verification.
+- **Priority inputs:** verify a heat dataset for both cities. Document dataset versions, usable coverage, normalization, weights and tie-breaking for the shared heat-first rule.
 - **Selection and shade defaults:** document tested area and geometry limits, the mapped pedestrian surface definition and the default solar date/time before verifying the relevant checks.
 
 ## Citywide acceptance criteria
@@ -106,12 +106,12 @@ Base costs on the actual proposed layout and use the same cost period across sce
 | ID | The team can demonstrate |
 |---|---|
 | CITY-1 · Viewer and selection | Browse both municipalities in the integrated 3DBAG Viewer. Draw a non-pilot Rotterdam area and redraw it in the same session. Verify draw and GeoJSON import in both cities, including an imported MultiPolygon with a hole. The preview matches the area used for analysis. Invalid, out-of-bounds or oversized selections get a clear message. |
-| CITY-2 · Reuse across cities | Run the same pipeline on one non-pilot Rotterdam area and one Amsterdam area. Each shows its own buildings, trees and dates; a delayed result for the previous city or selection cannot overwrite the current one. A truncated tree inventory withholds the shortlist and export while independent evidence stays visible. A verified empty inventory can be analysed. |
+| CITY-2 · Reuse across cities | Run the same pipeline on one non-pilot Rotterdam area and one Amsterdam area, with usable heat and NO₂ for every eligible site in both examples. Each shows its own buildings, trees and dates; a delayed result for the previous city or selection cannot overwrite the current one. A truncated tree inventory withholds the shortlist and export while independent evidence stays visible. A verified empty inventory can be analysed. |
 | CITY-3 · Evidence and layer controls | Show heat evidence, annual modelled NO₂ and relevant station observations with dates, units and spatial limits. Toggle context layers independently and verify the thematic fill can be turned off. Enable wind and cloud cover separately. Pan after importing an area; the forecasts follow the view without changing the polygon, budget or results, or starting a new analysis. Label stale or unavailable forecasts. Verify authenticated KNMI refresh before displaying a live label. |
-| CITY-4 · Autonomous shortlist | Generate explained, reproducible rankings without hand-picking. With otherwise equivalent feasible candidates in controlled tests, changing only heat priority or only NO₂ priority can change the order, and the reasons show the input responsible. All proposed stems are inside the selected area and respect exclusions and spacing. Where fewer than 10 or 20 qualify, report the actual count. |
-| CITY-5 · Shade simulation | Show a numeric added pedestrian shade result for at least one real non-pilot area at a stated date/time, with a shadow map and assumptions. In controlled checks, zero proposed trees adds zero shade, overlapping shadows count once, and missing required inputs produce an unavailable estimate. |
+| CITY-4 · Autonomous shortlist | Generate the same explained ranking on repeat runs. With otherwise equivalent feasible candidates, verify that heat has the greater influence for equal changes on the documented priority scales and that NO₂ can change the order at equal heat priority. Verify both labelled single-layer modes and that complementary partial coverage, with neither layer complete, produces no shortlist or export. Check stem placement, exclusions, spacing and actual counts when fewer than 10 or 20 qualify. |
+| CITY-5 · Shade simulation | Show a numeric added pedestrian shade result for at least one planting scenario in a real non-pilot area at a stated local date/time, with a shadow map and assumptions. Confirm both budgets use the same ranked site IDs before and after simulation. In controlled checks, zero proposed trees adds zero shade, overlapping shadows count once, and missing required inputs produce an unavailable estimate. |
 | CITY-6 · Offline demo | Reopen the archived Afrikaanderplein results offline, with source dates and the 2D fallback intact. |
-| CITY-7 · Scenario comparison matrix | Compare the three scenarios for the same area and time. Confirm shade and crown area are separate, costs use comparable dated inputs and periods, missing rates show as unavailable, and unmodelled environmental changes have no numeric prediction. |
+| CITY-7 · Scenario comparison matrix | Compare the three scenarios for the same area and time. Confirm shade and crown area are separate and actual stem counts and field checks are visible. For layouts with proposed trees, both cost rows show **Estimate unavailable** and say estimates are planned. The baseline shows no new costs. Unmodelled environmental changes have no numeric prediction. |
 | CITY-8 · Matching 2D, 3D and export | In both cities, select the same site in 2D and 3D and verify its ID, coordinates, rank, reasons and field checks agree. Toggle tree LoD independently from building LoD. Validate the tree-only CityJSON and confirm its stems and ranks match the sites it represents. |
 
 ## Afrikaanderplein regression criteria
