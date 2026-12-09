@@ -8,11 +8,16 @@
 	import { combine, unitFieldsInWorker } from './climate.js';
 	import { PlumeParticleLayer } from './PlumeParticles.js';
 	import { concColor, SITE_TYPES, toLngLat } from './regional.js';
+	import { addCity3D, addOsmBuildings } from '#lib/city3d.js';
 
 	// The regional view: stacks, their plumes as particles and a ground-level concentration
 	// overlay, CBS squares and sensitive sites. `ps` holds the controls and receives the results
 	// (see PlumePanel.svelte); `dataset` is the regional dataset (see regional.js).
-	let { ps, dataset } = $props();
+	// With `city3d`, the 3D city models are drawn too (choice in `ps.city`), and `view` sets the
+	// starting camera.
+	let { ps, dataset, city3d = false, view = { center: [4.3, 51.9], zoom: 10.3, pitch: 45, bearing: 0 } } = $props();
+	/** @type {((visible: Record<string, boolean>) => void) | null} */
+	let showCity = $state(null);
 
 	/** @type {HTMLDivElement} */
 	let container;
@@ -26,10 +31,10 @@
 		const m = new maplibregl.Map({
 			container,
 			style: 'https://tiles.openfreemap.org/styles/positron',
-			center: [4.3, 51.9],
-			zoom: 10.3,
-			pitch: 45,
-			bearing: 0,
+			center: view.center,
+			zoom: view.zoom,
+			pitch: view.pitch,
+			bearing: view.bearing,
 			maxPitch: 70
 		});
 		m.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
@@ -135,7 +140,26 @@
 
 		particles = new PlumeParticleLayer({ id: 'pl-particles', origin });
 		m.addLayer(particles);
+
+		if (city3d) {
+			addOsmBuildings(m, underLabels);
+			addCity3D(m).then((f) => (showCity = f));
+		}
 	}
+
+	// 3D city: which model is on. The particles go back on top afterwards, so they are drawn after
+	// the buildings and the buildings hide only the particles behind them.
+	$effect(() => {
+		const city = ps.city;
+		if (!map || !city3d) return;
+		const m = map;
+		const osm = city === 'osm';
+		m.setLayoutProperty('buildings-3d', 'visibility', osm ? 'visible' : 'none');
+		if (m.getLayer('building')) m.setLayoutProperty('building', 'visibility', city === 'none' ? 'visible' : 'none');
+		if (!showCity) return;
+		showCity({ rotterdamBuildings: city === 'rotterdam', bagBuildings: city === 'bag', rotterdamTrees: city === 'rotterdam' && ps.trees });
+		if (m.getLayer('pl-particles')) m.moveLayer('pl-particles');
+	});
 
 	// Typical year: per-stack yearly fields for 1 g/s, computed once in a worker the first time
 	// the year is asked for (about 8 s).

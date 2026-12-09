@@ -101,10 +101,13 @@ uniform mat4 u_matrix;   // local metres → clip space
 uniform vec2 u_viewport; // CSS pixels
 uniform float u_trail;   // streak length, in seconds of travel
 uniform float u_width;   // pixels
-uniform int u_colorBy;   // 0: speed, 1: concentration
+uniform int u_colorBy;   // 0: speed, 1: concentration (precomputed, 2D), 2: age, 3: live 3D concentration
 uniform float u_speedMax;
 uniform sampler2D u_conc;
 uniform vec2 u_concRange;
+uniform sampler3D u_conc3; // live: A (regional), B (traffic at the reference speed), µg/m³
+uniform vec2 u_concW;      // weights for A and B
+uniform int u_isWind;
 
 vec3 ramp(float t) {
 	t = clamp(t, 0.0, 1.0);
@@ -144,6 +147,12 @@ void main() {
 		rgb = ramp(length(vel.xy) / u_speedMax);
 	} else if (u_colorBy == 2) {
 		rgb = plumeRamp(1.0 - age / 60.0);
+	} else if (u_colorBy == 3) {
+		float c = dot(texture(u_conc3, p / u_size).rg, u_concW);
+		float t = clamp(c / u_concRange.y, 0.0, 1.0);
+		rgb = plumeRamp(t);
+		// Clean air fades out, so the pollution stands out in 3D.
+		if (u_isWind == 1) alpha *= mix(0.12, 1.0, smoothstep(0.03, 0.3, t));
 	} else {
 		float c = texture(u_conc, p.xy / u_size.xy).r;
 		rgb = plumeRamp((c - u_concRange.x) / (u_concRange.y - u_concRange.x));
@@ -158,6 +167,8 @@ in vec4 v_color;
 out vec4 o;
 void main() { o = v_color; }
 `;
+
+/** @typedef {{ u: Float32Array, v: Float32Array, conc: { a: Float32Array, b: Float32Array } | null }} Slice */
 
 /**
  * @typedef {object} ParticleSet
@@ -192,12 +203,12 @@ export class WindParticleLayer {
 		this.map = null;
 		/** @type {WebGL2RenderingContext | null} */
 		this.gl = null;
-		this.params = { speedScale: 1, playing: true, windCount: 60000, plumeCount: 0, mix: 0, trail: 2.5, width: 1.3, live: false, liveSteps: 12, settled: false };
+		this.params = { speedScale: 1, playing: true, windCount: 60000, plumeCount: 0, mix: 0, trail: 2.5, width: 1.3, live: false, liveSteps: 12, settled: false, pollution: false, concW: [1, 1], liveRange: [0, 40] };
 		this.frameMs = 16.7; // smoothed frame interval, for the solver's step budget
 		this.steps = 8;
 		/** @type {import('./lbm.js').LbmSolver | null} the live solver, set by the page */
 		this.solver = null;
-		/** @type {((s: { u: Float32Array, v: Float32Array } | null) => void) | null} */
+		/** @type {((s: Slice | null) => void) | null} */
 		this.sliceRequest = null;
 		this.sliceHeight = 1.75;
 		/** @type {number | undefined} */
@@ -238,7 +249,7 @@ export class WindParticleLayer {
 		this.map?.triggerRepaint();
 	}
 
-	/** Read the live solver's wind at `height` m on the next frame. @param {number} height @param {(s: { u: Float32Array, v: Float32Array } | null) => void} done */
+	/** Read the live solver's wind and pollutants at `height` m on the next frame. @param {number} height @param {(s: Slice | null) => void} done */
 	requestSlice(height, done) {
 		this.sliceHeight = height;
 		this.sliceRequest = done;
@@ -304,7 +315,10 @@ export class WindParticleLayer {
 			if (this.sliceRequest) {
 				const done = this.sliceRequest;
 				this.sliceRequest = null;
-				done(this.solver.readSlice(gl, this.sliceHeight));
+				const slice = this.solver.readSlice(gl, this.sliceHeight);
+				// The pollutants at the same height, from the solver layer that holds it.
+				const k = Math.min(this.solver.grid.nz - 1, Math.floor(this.sliceHeight / this.solver.grid.dz));
+				done(slice && { ...slice, conc: this.solver.readConc(gl, k) });
 			}
 		}
 		if (!a || !b) return;
@@ -334,6 +348,8 @@ export class WindParticleLayer {
 		gl.bindTexture(gl.TEXTURE_3D, b);
 		gl.activeTexture(gl.TEXTURE2);
 		gl.bindTexture(gl.TEXTURE_2D, this.concTex ?? null);
+		gl.activeTexture(gl.TEXTURE3);
+		gl.bindTexture(gl.TEXTURE_3D, (live && this.solver?.concTex) || null);
 
 		// MapLibre 6: mainMatrix takes Web Mercator units (modelViewProjectionMatrix does not).
 		const matrix = this.localMatrix(options.defaultProjectionData.mainMatrix);
@@ -412,10 +428,15 @@ export class WindParticleLayer {
 		gl.uniform1f(prog.u('u_trail'), plume ? 0.8 : this.params.trail);
 		gl.uniform1f(prog.u('u_width'), plume ? 2.2 : this.params.width);
 		// The live solver has no concentration yet: colour the plume by age instead.
-		gl.uniform1i(prog.u('u_colorBy'), plume ? (this.liveNow ? 2 : 1) : 0);
+		const pollution = this.liveNow && this.params.pollution && this.solver?.concTex;
+		gl.uniform1i(prog.u('u_colorBy'), pollution ? 3 : plume ? (this.liveNow ? 2 : 1) : 0);
+		gl.uniform1i(prog.u('u_isWind'), plume ? 0 : 1);
+		gl.uniform1i(prog.u('u_conc3'), 3);
+		gl.uniform2f(prog.u('u_concW'), this.params.concW[0], this.params.concW[1]);
 		gl.uniform1f(prog.u('u_speedMax'), 10);
 		gl.uniform1i(prog.u('u_conc'), 2);
-		gl.uniform2f(prog.u('u_concRange'), this.concRange[0], this.concRange[1]);
+		const range = pollution ? this.params.liveRange : this.concRange;
+		gl.uniform2f(prog.u('u_concRange'), range[0], range[1]);
 
 		gl.enable(gl.BLEND);
 		gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);

@@ -1,5 +1,6 @@
 <script>
 	import { LAWSON, HEAT_RANGE, heatColor, plumeColor } from './overlays.js';
+	import { TRAFFIC } from './pollution.js';
 
 	// Floats over the map: the wind controls, overlay toggles and their legends.
 	let { ws, info, onreset } = $props();
@@ -87,9 +88,31 @@
 			</div>
 		{/if}
 
-		<label class="check"><input type="checkbox" bind:checked={ws.plume} /> Traffic plume, Paul Krugerstraat</label>
+		<label class="check"><input type="checkbox" bind:checked={ws.plume} /> {live ? 'NOx in the streets' : 'Traffic plume, Paul Krugerstraat'}</label>
 		{#if ws.plume && live}
-			<p class="note">Live: particles released along the street, coloured by age (no concentration yet).</p>
+			<div class="sub">
+				<label class="check"><input type="checkbox" bind:checked={ws.pollution.regional} /> Port industry, blown in</label>
+				<label class="check"><input type="checkbox" bind:checked={ws.pollution.traffic} /> Traffic, Paul Krugerstraat</label>
+				{#if ws.pollution.traffic}
+					<label class="row">
+						<span>Vehicles a day <b>{ws.pollution.vehicles.toLocaleString('en')}</b></span>
+						<input type="range" min="0" max="40000" step="1000" bind:value={ws.pollution.vehicles} />
+					</label>
+				{/if}
+			</div>
+			<div class="legend">
+				<div class="bar" style:background={gradient(plumeColor)}></div>
+				<div class="ticks"><span>0</span><span>{ws.liveRange[1] / 2}</span><span>{ws.liveRange[1]} µg/m³ NOx</span></div>
+			</div>
+			<p class="note">
+				At 1.75 m: highest {ws.pollutionInfo.peak.toFixed(1)}, mean {ws.pollutionInfo.mean.toFixed(1)} µg/m³.
+				{#if ws.pollution.regional}Industry arriving at the upwind edge: {ws.pollutionInfo.inflow.toFixed(1)} µg/m³ at ground level.{/if}
+				Particles in 3D are coloured by the NOx they're in.
+			</p>
+			<p class="fake live">
+				Screening only: the industry is the regional Gaussian model in neutral air; the traffic is
+				carried by the coarse solver. Background, shipping and other streets are left out. {TRAFFIC.note}
+			</p>
 		{:else if ws.plume}
 			<div class="legend">
 				<div class="bar" style:background={gradient(plumeColor)}></div>
@@ -175,6 +198,9 @@
 	.fake.live {
 		background: #fff3e0;
 		color: #a15c00;
+	}
+	.sub {
+		margin: 0.1rem 0 0.3rem 1.4rem;
 	}
 	.row {
 		display: block;

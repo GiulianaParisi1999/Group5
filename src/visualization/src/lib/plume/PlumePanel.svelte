@@ -110,6 +110,20 @@
 			{#if !year}<button class="play" onclick={() => (ps.playing = !ps.playing)}>{ps.playing ? '❚❚ Pause' : '▶ Play'}</button>{/if}
 			<label class="check"><input type="checkbox" bind:checked={ps.sites} /> Show sensitive sites</label>
 		</div>
+		{#if ps.city !== undefined}
+			<label class="city">
+				3D buildings
+				<select bind:value={ps.city}>
+					<option value="rotterdam">3D Rotterdam (municipality, LoD2)</option>
+					<option value="bag">3DBAG (all of the Netherlands)</option>
+					<option value="osm">OpenStreetMap (light)</option>
+					<option value="none">None</option>
+				</select>
+			</label>
+			{#if ps.city === 'rotterdam'}
+				<label class="check"><input type="checkbox" bind:checked={ps.trees} /> Trees (3D Rotterdam)</label>
+			{/if}
+		{/if}
 
 		<label class="row">
 			<span>"Exposed" from <b>{LEVELS[levelIndex]} µg/m³</b></span>
@@ -351,5 +365,11 @@
 	.sources ul {
 		margin: 0.2rem 0 0;
 		padding-left: 1.1rem;
+	}
+	.city {
+		display: flex;
+		flex-direction: column;
+		gap: 0.2rem;
+		margin-top: 0.5rem;
 	}
 </style>

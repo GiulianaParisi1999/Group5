@@ -86,10 +86,47 @@ inflow. Not compared with measurements or another model.
 Caveats (why the banner says *not validated*): 5 m cells resolve blocks and streets, not the
 flow along walls, and the lowest cell spans 0–5 m, so "pedestrian level" is that cell's mean;
 buildings are staircased to 5 m in height; no wall functions or surface roughness; the inflow
-has no turbulence; no buoyancy, temperature or pollutant transport yet (the plume particles
-are coloured by age). Next steps: a passive scalar for the plume, finer cells (2.5 m cubes are
-4× the cells and memory), a sponge layer at the outflow, and a comparison with a PALM-4U run of
-the same area.
+has no turbulence; no buoyancy or temperature. Next steps: finer cells (2.5 m cubes are 4× the
+cells and memory), a sponge layer at the outflow, and a comparison with a PALM-4U run of the
+same area.
+
+### NOx in the streets (live)
+
+With **NOx in the streets** on, the live solver also carries two pollutants on the resolved
+flow (ticket 03):
+
+- **Port industry, blown in:** the regional screening model of `/plume` (industrial stacks
+  only, neutral air, the same wind) gives the NOx arriving at each height. It's averaged
+  along the sides the wind blows in through, and enters the tile there.
+- **Traffic, Paul Krugerstraat:** a line source along the street in the lowest cell.
+  Assumed: 10,000 vehicles a day (slider) and NOx 0.29 g per vehicle-km (about 95% light
+  vehicles at 0.2 and 5% heavy at 2 g/km, city traffic). These are orders of magnitude, not a
+  Rotterdam traffic count: the official Dutch factors are in TNO 2024 R11049 (SRM factors).
+
+How: `src/lib/windsim/lbm.js` adds a D3Q7 advection–diffusion lattice for each pollutant, in
+four more RGBA32F textures, stepped right after the flow. Diffusivity is 0.015 lattice units,
+about 7.5 m²/s at 5 m/s, plus the LES eddy viscosity over a turbulent Schmidt number of 0.7.
+Lower values give negative concentrations near the source. Buildings and ground don't let
+pollution through; the upwind sides let the inflow in; the other sides and the top are zero
+gradient. Traffic is solved at the reference speed and scaled by 1/U for the slider.
+`src/lib/windsim/pollution.js` holds the inflow and the line source (tests in
+`pollution.test.js`). The ground map is the lowest cell (0–5 m), read back once a second.
+Particles in 3D are coloured by the NOx at their position; clean air fades.
+
+Checks:
+
+- **Mass balance:** `verify/regional-plume-03/mass-balance.js`, run in the browser. In an empty
+  domain with a west wind and a line source across the width, the exact flux through planes
+  downwind is 1.004–1.027 of the source. The first version lost 18%: for a wind from exactly
+  270°, `cos` gives 1.8e-16, so both sides parallel to the wind counted as upwind and let clean
+  air in.
+- **Browser pane:** with a wind from 255° at 5 m/s the industry brings 4.0 µg/m³ to the upwind
+  side. At 1.75 m the mean is 4.3 and the highest 8.1 µg/m³, by Paul Krugerstraat; traffic
+  alone peaks at 4.1. From 225° (south-west) almost nothing arrives from the port, which lies
+  to the west. 120 fps; the solver runs about 360 steps/s with the pollutants, against 950
+  without.
+- Not compared with a Luchtmeetnet station yet. The level is too low by design: no
+  background, shipping or other streets.
 
 ### Precomputed placeholder field
 
@@ -235,6 +272,19 @@ first thing to add.
 - Everything outside the dashed area is left out, even where the particles carry on, for
   example towards The Hague.
 - Still to come: NO₂ instead of NOx.
+
+### Plumes in 3D (`/plume3d`)
+
+The same model and controls as `/plume`, among the 3D city. It starts low over Pernis, looking
+west towards the Botlek. Building choice:
+- 3D Rotterdam LoD2, with optional trees: municipality only, which includes the port;
+- 3DBAG: all of the Netherlands, so Schiedam and Vlaardingen too, with the approximate 43 m
+  height shift;
+- OpenStreetMap extrusions;
+- none.
+
+The 3D Tiles code is shared with the main map in `src/lib/city3d.js`. The plume particles are
+moved above deck.gl's layers, so buildings hide only the particles behind them.
 
 ### Typical year
 

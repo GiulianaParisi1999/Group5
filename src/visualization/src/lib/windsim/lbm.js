@@ -15,6 +15,15 @@
 // A last pass writes the velocity in m/s and the building mask into an RGBA16F 3D texture,
 // which the particle layer samples like a precomputed case.
 //
+// Pollutants: two passive scalars ride on the flow, each with a D3Q7 advection–diffusion
+// lattice (7 populations per cell) in four more RGBA32F textures:
+//   A, "background": enters through the upwind boundary with a given profile (the regional plume);
+//   B, "local": released inside the domain from a source texture (traffic on a street).
+// Their diffusivity is a small base value plus the eddy viscosity of the flow over a turbulent
+// Schmidt number (0.7); the flow step stores its relaxation time in its spare channel for this.
+// Buildings and ground are zero-flux walls. The same pass writes both concentrations into an
+// RGBA16F 3D texture (A, B in µg/m³) for drawing and read-back.
+//
 // Units: the inflow is u0 (lattice units) at 10 m. The flow at these Reynolds numbers is
 // taken as Reynolds-independent, so the field is solved once per direction and scaled to the
 // reference speed: 1 lattice unit = refSpeed / u0 m/s.
@@ -84,12 +93,13 @@ vec3 inflow(float z) {
 	return vec3(u_dir * u_u0 * pow(max(z, 1.0) / 10.0, 0.3), 0.0);
 }
 
-void writeOut(float f[19]) {
+// The spare channel keeps the cell's relaxation time, for the pollutants' eddy diffusivity.
+void writeOut(float f[19], float tau) {
 	o0 = vec4(f[0], f[1], f[2], f[3]);
 	o1 = vec4(f[4], f[5], f[6], f[7]);
 	o2 = vec4(f[8], f[9], f[10], f[11]);
 	o3 = vec4(f[12], f[13], f[14], f[15]);
-	o4 = vec4(f[16], f[17], f[18], 0.0);
+	o4 = vec4(f[16], f[17], f[18], tau);
 }
 
 void main() {
@@ -99,7 +109,7 @@ void main() {
 	if (u_init == 1 || solidAt(p)) {
 		vec3 u = solidAt(p) ? vec3(0.0) : inflow(z);
 		for (int i = 0; i < 19; i++) f[i] = feq(i, 1.0, u);
-		writeOut(f);
+		writeOut(f, u_tau0);
 		return;
 	}
 
@@ -132,7 +142,7 @@ void main() {
 	if (!(rho > 0.3 && rho < 3.0) || any(isnan(u)) || length(u) > 0.35) {
 		// Blown up locally: reset the cell rather than let it spread.
 		for (int i = 0; i < 19; i++) f[i] = feq(i, 1.0, 0.5 * inflow(z));
-		writeOut(f);
+		writeOut(f, u_tau0);
 		return;
 	}
 
@@ -149,7 +159,117 @@ void main() {
 	float q = sqrt(pxx * pxx + pyy * pyy + pzz * pzz + 2.0 * (pxy * pxy + pxz * pxz + pyz * pyz));
 	float tau = 0.5 * (u_tau0 + sqrt(u_tau0 * u_tau0 + 18.0 * 1.41421356 * u_cs2 * q / rho));
 	for (int i = 0; i < 19; i++) f[i] += (fe[i] - f[i]) / tau;
-	writeOut(f);
+	writeOut(f, tau);
+}`;
+
+const SCALAR_FS = /* glsl */ `${HEADER}
+uniform sampler3D u_g0;
+uniform sampler3D u_g1;
+uniform sampler3D u_g2;
+uniform sampler3D u_g3;
+uniform sampler3D u_src;  // R: local source, added per step (lattice concentration units)
+uniform ivec3 u_n;
+uniform int u_init;
+uniform vec2 u_dir;
+uniform float u_u0;
+uniform float u_dz;
+uniform float u_tau0;
+uniform float u_d0;       // base diffusivity, lattice units
+uniform float u_sct;      // turbulent Schmidt number
+uniform float u_cin[16];  // background entering at each layer, µg/m³
+uniform float u_ctop;     // and through the top
+layout(location = 0) out vec4 o0;
+layout(location = 1) out vec4 o1;
+layout(location = 2) out vec4 o2;
+layout(location = 3) out vec4 o3;
+layout(location = 4) out vec4 oc;  // A, B concentrations
+
+const ivec3 E[7] = ivec3[7](ivec3(0, 0, 0), ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 1, 0), ivec3(0, -1, 0), ivec3(0, 0, 1), ivec3(0, 0, -1));
+const int EOPP[7] = int[7](0, 2, 1, 4, 3, 6, 5);
+
+float getG(int i, ivec3 p) {
+	int s = i / 4;
+	vec4 v = s == 0 ? texelFetch(u_g0, p, 0) : s == 1 ? texelFetch(u_g1, p, 0) : s == 2 ? texelFetch(u_g2, p, 0) : texelFetch(u_g3, p, 0);
+	return v[i - s * 4];
+}
+// D3Q7 equilibrium, sound speed² 1/4: w0 = 1/4, others 1/8.
+float geq(int i, float c, vec3 u) {
+	return (i == 0 ? 0.25 : 0.125) * c * (1.0 + 4.0 * dot(vec3(E[i]), u));
+}
+vec3 inflow(float z) {
+	return vec3(u_dir * u_u0 * pow(max(z, 1.0) / 10.0, 0.3), 0.0);
+}
+void writeOut(float g[14], float ca, float cb) {
+	o0 = vec4(g[0], g[1], g[2], g[3]);
+	o1 = vec4(g[4], g[5], g[6], g[7]);
+	o2 = vec4(g[8], g[9], g[10], g[11]);
+	o3 = vec4(g[12], g[13], ca, cb);
+	oc = vec4(max(ca, 0.0), max(cb, 0.0), 0.0, 0.0);
+}
+
+void main() {
+	ivec3 p = ivec3(ivec2(gl_FragCoord.xy), u_layer);
+	float z = (float(p.z) + 0.5) * u_dz;
+	float g[14];
+	if (solidAt(p) || u_init == 1) {
+		vec3 u = inflow(z);
+		float ca = solidAt(p) ? 0.0 : u_cin[p.z];
+		for (int i = 0; i < 7; i++) {
+			g[i] = geq(i, ca, u);
+			g[7 + i] = 0.0;
+		}
+		writeOut(g, ca, 0.0);
+		return;
+	}
+	// The flow here, from the flow populations of this step.
+	float rho = 0.0;
+	vec3 m = vec3(0.0);
+	for (int i = 0; i < 19; i++) {
+		float fi = getF(i, p);
+		rho += fi;
+		m += fi * vec3(C[i]);
+	}
+	vec3 u = m / rho;
+	float tau = texelFetch(u_f4, p, 0).w;
+	float D = u_d0 + max(tau - u_tau0, 0.0) / 3.0 / u_sct;
+	float tg = 0.5 + 4.0 * D;
+	float src = texelFetch(u_src, p, 0).r;
+
+	float c2[2];
+	for (int s = 0; s < 2; s++) {
+		float c = 0.0;
+		for (int i = 0; i < 7; i++) {
+			ivec3 q = p - E[i];
+			int k = s * 7 + i;
+			float gi;
+			if (q.z < 0) {
+				gi = getG(s * 7 + EOPP[i], p); // ground: no flux
+			} else if (q.z >= u_n.z) {
+				// Top: the background aloft for A; zero gradient for the local B.
+				gi = s == 0 ? geq(i, u_ctop, inflow(z + u_dz)) : geq(i, getG(15, p), u);
+			} else if (q.x < 0 || q.y < 0 || q.x >= u_n.x || q.y >= u_n.y) {
+				vec2 inward = vec2(q.x < 0 ? 1.0 : q.x >= u_n.x ? -1.0 : 0.0, q.y < 0 ? 1.0 : q.y >= u_n.y ? -1.0 : 0.0);
+				// Upwind side: the background profile comes in. Elsewhere zero gradient: what
+				// enters is the equilibrium of this edge cell's own concentration (kept from the
+				// last step in the spare channels), so the edge neither soaks up nor feeds in.
+				// (A side parallel to the wind is not upwind: cos 270° is 1.8e-16, not 0.)
+				gi = dot(inward, u_dir) > 0.02 ? geq(i, s == 0 ? u_cin[p.z] : 0.0, inflow(z)) : geq(i, getG(14 + s, p), u);
+			} else if (solidAt(q)) {
+				gi = getG(s * 7 + EOPP[i], p); // wall: no flux
+			} else {
+				gi = getG(k, q);
+			}
+			g[k] = gi;
+			c += gi;
+		}
+		for (int i = 0; i < 7; i++) {
+			int k = s * 7 + i;
+			g[k] += (geq(i, c, u) - g[k]) / tg;
+			if (s == 1) g[k] += (i == 0 ? 0.25 : 0.125) * src;
+		}
+		c2[s] = c + (s == 1 ? src : 0.0);
+	}
+	writeOut(g, c2[0], c2[1]);
 }`;
 
 const MACRO_FS = /* glsl */ `${HEADER}
@@ -196,6 +316,13 @@ export class LbmSolver {
 		this.u0 = 0.05; // inflow at 10 m, lattice units (Mach ≈ 0.09)
 		this.tau0 = 0.5 + 3 * 0.0015; // a small molecular viscosity, for stability
 		this.cs = 0.17;
+		this.d0 = 0.015; // base pollutant diffusivity, lattice units (≈ 7.5 m²/s at 5 m/s)
+		this.sct = 0.7;
+		/** background entering per layer (µg/m³), and through the top */
+		this.cin = new Float32Array(16);
+		this.ctop = 0;
+		/** @type {Float32Array | null} local source per cell, µg/s, pending upload */
+		this.pendingSource = new Float32Array(this.grid.nx * this.grid.ny * nz);
 		this.direction = 225;
 		this.needsInit = true;
 		this.steps = 0;
@@ -215,6 +342,31 @@ export class LbmSolver {
 		this.steps = 0;
 	}
 
+	/** Seconds per lattice step at the reference speed. */
+	get dt() {
+		return (this.u0 * this.grid.dx) / this.refSpeed;
+	}
+
+	/**
+	 * Background concentration entering through the upwind side, per solver layer, and through
+	 * the top (µg/m³). It is carried as given: scale it to the wind outside before passing it.
+	 * @param {ArrayLike<number>} layers @param {number} top
+	 */
+	setInflow(layers, top) {
+		this.cin.fill(0);
+		for (let k = 0; k < Math.min(layers.length, 16); k++) this.cin[k] = layers[k];
+		this.ctop = top;
+	}
+
+	/**
+	 * Local source, µg/s per solver cell, [z][y][x]. The concentration it gives is for the
+	 * reference wind speed; at another speed U it scales by refSpeed / U.
+	 * @param {Float32Array} rate
+	 */
+	setSource(rate) {
+		this.pendingSource = rate;
+	}
+
 	/** @param {WebGL2RenderingContext} gl */
 	init(gl) {
 		if (this.ready || this.error) return;
@@ -227,8 +379,13 @@ export class LbmSolver {
 			return;
 		}
 		const { nx, ny, nz } = this.grid;
+		if (gl.getParameter(gl.MAX_DRAW_BUFFERS) < 5 || gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS) < 11) {
+			this.error = 'This GPU has too few render targets or texture units for the pollutant transport.';
+			return;
+		}
 		this.stepProg = link(gl, VS, STEP_FS);
 		this.macroProg = link(gl, VS, MACRO_FS);
+		this.scalarProg = link(gl, VS, SCALAR_FS);
 
 		const tex3d = (/** @type {number} */ internal, /** @type {number} */ format, /** @type {number} */ type, /** @type {number} */ filter, /** @type {ArrayBufferView | null} */ data) => {
 			const t = /** @type {WebGLTexture} */ (gl.createTexture());
@@ -244,6 +401,9 @@ export class LbmSolver {
 		this.maskTex = tex3d(gl.R8, gl.RED, gl.UNSIGNED_BYTE, gl.NEAREST, mask);
 		this.fTex = [0, 1].map(() => [0, 1, 2, 3, 4].map(() => tex3d(gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST, null)));
 		this.macroTex = tex3d(gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.LINEAR, null);
+		this.gTex = [0, 1].map(() => [0, 1, 2, 3].map(() => tex3d(gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST, null)));
+		this.concTex = tex3d(gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.LINEAR, null);
+		this.srcTex = tex3d(gl.R32F, gl.RED, gl.FLOAT, gl.NEAREST, null);
 
 		const attachments = [0, 1, 2, 3, 4].map((n) => gl.COLOR_ATTACHMENT0 + n);
 		this.stepFbos = this.fTex.map((set) =>
@@ -255,6 +415,22 @@ export class LbmSolver {
 				return fb;
 			})
 		);
+		this.scalarFbos = /** @type {WebGLTexture[][]} */ (this.gTex).map((set) =>
+			Array.from({ length: nz }, (_, k) => {
+				const fb = /** @type {WebGLFramebuffer} */ (gl.createFramebuffer());
+				gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+				set.forEach((t, n) => gl.framebufferTextureLayer(gl.FRAMEBUFFER, attachments[n], t, 0, k));
+				gl.framebufferTextureLayer(gl.FRAMEBUFFER, attachments[4], this.concTex ?? null, 0, k);
+				gl.drawBuffers(attachments);
+				return fb;
+			})
+		);
+		this.concFbos = Array.from({ length: nz }, (_, k) => {
+			const fb = /** @type {WebGLFramebuffer} */ (gl.createFramebuffer());
+			gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+			gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, this.concTex ?? null, 0, k);
+			return fb;
+		});
 		this.macroFbos = Array.from({ length: nz }, (_, k) => {
 			const fb = /** @type {WebGLFramebuffer} */ (gl.createFramebuffer());
 			gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
@@ -279,7 +455,17 @@ export class LbmSolver {
 	 */
 	update(gl, steps) {
 		this.init(gl);
-		if (!this.ready || !this.stepProg || !this.macroProg) return null;
+		if (!this.ready || !this.stepProg || !this.macroProg || !this.scalarProg) return null;
+		if (this.pendingSource) {
+			// µg/s per cell → lattice concentration added per step: rate · dt / cell volume.
+			const { nx, ny, nz, dx } = this.grid;
+			const per = this.dt / dx ** 3;
+			const data = new Float32Array(this.pendingSource.length);
+			for (let n = 0; n < data.length; n++) data[n] = this.pendingSource[n] * per;
+			gl.bindTexture(gl.TEXTURE_3D, this.srcTex ?? null);
+			gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, nx, ny, nz, gl.RED, gl.FLOAT, data);
+			this.pendingSource = null;
+		}
 		const fbo = gl.getParameter(gl.FRAMEBUFFER_BINDING);
 		const viewport = gl.getParameter(gl.VIEWPORT);
 		const { nx, ny, nz, dz } = this.grid;
@@ -304,15 +490,39 @@ export class LbmSolver {
 		gl.uniform1f(sp.u('u_tau0'), this.tau0);
 		gl.uniform1f(sp.u('u_cs2'), this.cs * this.cs);
 
+		const qp = this.scalarProg;
+		gl.useProgram(qp.program);
+		gl.uniform3i(qp.u('u_n'), nx, ny, nz);
+		gl.uniform2f(qp.u('u_dir'), -Math.sin(rad), -Math.cos(rad));
+		gl.uniform1f(qp.u('u_u0'), this.u0);
+		gl.uniform1f(qp.u('u_dz'), dz);
+		gl.uniform1f(qp.u('u_tau0'), this.tau0);
+		gl.uniform1f(qp.u('u_d0'), this.d0);
+		gl.uniform1f(qp.u('u_sct'), this.sct);
+		gl.uniform1fv(qp.u('u_cin'), this.cin);
+		gl.uniform1f(qp.u('u_ctop'), this.ctop);
+
 		const runs = this.needsInit ? Math.max(steps, 1) : steps;
 		for (let s = 0; s < runs; s++) {
 			const init = this.needsInit && s === 0;
+			const next = 1 - this.current;
+			// The flow…
+			gl.useProgram(sp.program);
 			gl.uniform1i(sp.u('u_init'), init ? 1 : 0);
 			this.bindSources(gl, sp, this.current);
-			const next = 1 - this.current;
 			for (let k = 0; k < nz; k++) {
 				gl.bindFramebuffer(gl.FRAMEBUFFER, /** @type {WebGLFramebuffer[][]} */ (this.stepFbos)[next][k]);
 				gl.uniform1i(sp.u('u_layer'), k);
+				gl.drawArrays(gl.TRIANGLES, 0, 3);
+			}
+			// …then the pollutants, carried by the flow just computed.
+			gl.useProgram(qp.program);
+			gl.uniform1i(qp.u('u_init'), init ? 1 : 0);
+			this.bindSources(gl, qp, next);
+			this.bindScalars(gl, qp, this.current);
+			for (let k = 0; k < nz; k++) {
+				gl.bindFramebuffer(gl.FRAMEBUFFER, /** @type {WebGLFramebuffer[][]} */ (this.scalarFbos)[next][k]);
+				gl.uniform1i(qp.u('u_layer'), k);
 				gl.drawArrays(gl.TRIANGLES, 0, 3);
 			}
 			this.current = next;
@@ -330,7 +540,7 @@ export class LbmSolver {
 			gl.drawArrays(gl.TRIANGLES, 0, 3);
 		}
 
-		for (let n = 0; n < 6; n++) {
+		for (let n = 0; n < 11; n++) {
 			gl.activeTexture(gl.TEXTURE0 + n);
 			gl.bindTexture(gl.TEXTURE_3D, null);
 		}
@@ -352,6 +562,42 @@ export class LbmSolver {
 		gl.activeTexture(gl.TEXTURE5);
 		gl.bindTexture(gl.TEXTURE_3D, this.maskTex ?? null);
 		gl.uniform1i(prog.u('u_mask'), 5);
+	}
+
+	/** @param {WebGL2RenderingContext} gl @param {Program} prog @param {number} set */
+	bindScalars(gl, prog, set) {
+		const tex = /** @type {WebGLTexture[][]} */ (this.gTex)[set];
+		for (let n = 0; n < 4; n++) {
+			gl.activeTexture(gl.TEXTURE6 + n);
+			gl.bindTexture(gl.TEXTURE_3D, tex[n]);
+			gl.uniform1i(prog.u(`u_g${n}`), 6 + n);
+		}
+		gl.activeTexture(gl.TEXTURE10);
+		gl.bindTexture(gl.TEXTURE_3D, this.srcTex ?? null);
+		gl.uniform1i(prog.u('u_src'), 10);
+	}
+
+	/**
+	 * Concentrations of one solver layer, read back from the GPU: A (background) and B (local,
+	 * at the reference speed), µg/m³, [y][x].
+	 * @param {WebGL2RenderingContext} gl @param {number} k
+	 * @returns {{ a: Float32Array, b: Float32Array } | null}
+	 */
+	readConc(gl, k) {
+		if (!this.ready || !this.concFbos) return null;
+		const { nx, ny } = this.grid;
+		const fbo = gl.getParameter(gl.FRAMEBUFFER_BINDING);
+		const px = new Float32Array(nx * ny * 4);
+		gl.bindFramebuffer(gl.FRAMEBUFFER, this.concFbos[k]);
+		gl.readPixels(0, 0, nx, ny, gl.RGBA, gl.FLOAT, px);
+		gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+		const a = new Float32Array(nx * ny);
+		const b = new Float32Array(nx * ny);
+		for (let c = 0; c < nx * ny; c++) {
+			a[c] = px[c * 4];
+			b[c] = px[c * 4 + 1];
+		}
+		return { a, b };
 	}
 
 	/**
@@ -388,6 +634,12 @@ export class LbmSolver {
 		for (const set of this.fTex ?? []) for (const t of set) gl.deleteTexture(t);
 		for (const set of this.stepFbos ?? []) for (const fb of set) gl.deleteFramebuffer(fb);
 		for (const fb of this.macroFbos ?? []) gl.deleteFramebuffer(fb);
+		for (const set of this.gTex ?? []) for (const t of set) gl.deleteTexture(t);
+		for (const set of this.scalarFbos ?? []) for (const fb of set) gl.deleteFramebuffer(fb);
+		for (const fb of this.concFbos ?? []) gl.deleteFramebuffer(fb);
+		gl.deleteTexture(this.concTex ?? null);
+		gl.deleteTexture(this.srcTex ?? null);
+		gl.deleteProgram(this.scalarProg?.program ?? null);
 		gl.deleteTexture(this.maskTex ?? null);
 		gl.deleteTexture(this.macroTex ?? null);
 		gl.deleteVertexArray(this.vao ?? null);

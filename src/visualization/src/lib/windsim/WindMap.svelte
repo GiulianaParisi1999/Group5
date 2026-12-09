@@ -8,11 +8,17 @@
 	import { WindParticleLayer } from './particles.js';
 	import { LbmSolver } from './lbm.js';
 	import { LAWSON, HEAT_RANGE, heatColor, plumeColor, paint } from './overlays.js';
+	import { regionalInflow, lineSource, trafficPerMetre, TRAFFIC } from './pollution.js';
+	import { loadRegional } from '../plume/regional.js';
 
 	// The wind viewer: buildings, GPU wind particles and ground-level overlays for one
 	// windsim-grid dataset. `ws` holds the controls (see WindPanel.svelte); `info` is filled in
 	// here for the panel (time labels, the dataset title, whether it is synthetic).
-	let { ws, info = $bindable(), dataset: url } = $props();
+	let { ws, info = $bindable(), dataset: url, regional: regionalUrl } = $props();
+	/** @type {any} the regional plume dataset, for the industrial inflow (live mode) */
+	let regional = $state.raw(null);
+	/** @type {[number, number][]} the traffic line, local metres */
+	let streetLine = [];
 
 	/** @type {HTMLDivElement} */
 	let container;
@@ -113,6 +119,7 @@
 			m.addLayer({ id: 'ws-source', type: 'line', source: 'ws-source', layout: { visibility: 'none' }, paint: { 'line-color': '#7b1f6a', 'line-width': 3, 'line-opacity': 0.7 } }, underLabels);
 		}
 
+		streetLine = line ? line.coordinates.map(([lon, lat]) => lngLatToLocal(o, lon, lat)) : [];
 		particles = new WindParticleLayer({
 			id: 'ws-particles',
 			origin: o,
@@ -146,7 +153,7 @@
 			p.addField(a, wa.rgba);
 			p.addField(b, wb.rgba);
 			p.useFields(a, b, mix);
-			p.set({ speedScale: scale, playing, windCount: count, plumeCount: plume ? Math.round(count / 3) : 0, live });
+			p.set({ speedScale: scale, playing, windCount: count, plumeCount: plume ? Math.round(count / 3) : 0, live, liveRange: ws.liveRange });
 			if (solver && solver.direction !== direction) p.set({ settled: false });
 			solver?.setDirection(direction);
 
@@ -186,10 +193,36 @@
 				});
 				update(m, 'plume');
 			}
-			// Live: only comfort (from the solver, below); heat and concentration are precomputed only.
-			for (const id of OVERLAYS) m.setLayoutProperty(`ws-${id}`, 'visibility', ws[id] && (!live || id === 'comfort') ? 'visible' : 'none');
+			// Live: comfort and concentration come from the solver (below); heat is precomputed only.
+			for (const id of OVERLAYS) m.setLayoutProperty(`ws-${id}`, 'visibility', ws[id] && (!live || id !== 'heat') ? 'visible' : 'none');
 			if (m.getLayer('ws-source')) m.setLayoutProperty('ws-source', 'visibility', plume ? 'visible' : 'none');
 		})().catch((err) => (error = err.message));
+	});
+
+	// Live pollution: the regional industrial plume as inflow, and traffic on the street.
+	$effect(() => {
+		if (ws.mode !== 'live' || !ws.plume || regional || !regionalUrl) return;
+		loadRegional(regionalUrl)
+			.then((r) => (regional = r))
+			.catch((err) => (error = `Regional plumes: ${err.message}`));
+	});
+	$effect(() => {
+		const { direction, speed, plume, mode } = ws;
+		const { regional: onA, traffic: onB, vehicles } = ws.pollution;
+		const live = mode === 'live';
+		if (!data || !particles || !solver) return;
+		const ref = data.manifest.cases[0].reference_speed;
+		particles.set({ pollution: live && plume, concW: [onA ? 1 : 0, onB ? ref / Math.max(speed, 0.5) : 0] });
+		if (!live || !plume) return;
+		// Traffic: released at the reference speed; the weight above scales it to this wind.
+		solver.setSource(lineSource(solver.grid, streetLine, trafficPerMetre(vehicles, TRAFFIC.noxGPerKm)));
+		if (regional) {
+			const inflow = regionalInflow({ regional, pollutant: 'NOx', origin: data.manifest.origin, grid: solver.grid, direction, u10: speed });
+			solver.setInflow(inflow.layers, inflow.top);
+			// Set the fields, so this effect doesn't depend on what it writes.
+			ws.pollutionInfo.inflow = inflow.layers[0];
+			ws.pollutionInfo.inflowMax = inflow.max;
+		}
 	});
 
 	// Live solver: once a second, read the pedestrian-level wind back from the GPU for the
@@ -230,6 +263,27 @@
 				ws.solver = { steps: solver.steps, stepsPerSec, change, error: solver.error ?? '' };
 				p.set({ settled: change < 0.005 });
 				lastMean = mean;
+				if (ws.plume && s.conc) {
+					const { a, b } = s.conc;
+					const wa = ws.pollution.regional ? 1 : 0;
+					const wb = ws.pollution.traffic ? 1 / Math.max(scale, 0.1) : 0;
+					const top = ws.liveRange[1];
+					let peak = 0;
+					let sum = 0;
+					let n = 0;
+					paint(canvases.plume, nx, ny, d.groundMask, (c) => {
+						const v = wa * a[c] + wb * b[c];
+						peak = Math.max(peak, v);
+						sum += v;
+						n++;
+						const t = Math.min(v / top, 1);
+						if (t < 0.02) return null;
+						return [...plumeColor(t), Math.round(255 * Math.min(1, t * 2.5))];
+					});
+					update(m, 'plume');
+					ws.pollutionInfo.peak = peak;
+					ws.pollutionInfo.mean = sum / Math.max(n, 1);
+				}
 				if (ws.comfort) {
 					paint(canvases.comfort, nx, ny, d.groundMask, (c) => {
 						const speed = Math.hypot(s.u[c], s.v[c]) * scale;
