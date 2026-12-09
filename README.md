@@ -1,11 +1,13 @@
 # Rotterdam Air and Heat Triage
 
-**Open [the offline jury demo](data/pilot/briefing.html)** in a local browser. Compare the baseline, 10-tree and 20-tree budgets, expand a ranked site, and switch between mapped low green cover and annual NO₂ background. Backup: [baseline snapshot](data/pilot/baseline.png) and [20-tree snapshot](data/pilot/proposal.png).
+**Open [the offline 3D city viewer](data/pilot/viewer.html)** in a current browser. The viewer uses [CityJSON Ninja’s rendering library](https://github.com/cityjson/cityjson-threejs-loader) and real 3DBAG geometry for the 500 × 500 m Afrikaanderwijk pilot. Drag to orbit, scroll to zoom, and use **Objects** to search, expand buildings into parts, or inspect the detailed **LoD2.2** roofs. Switch to **Planting sites** or **Evidence** to show the ground map with the scenarios or evidence layers.
+
+The [offline 2D briefing](data/pilot/briefing.html) has the same budgets, ranked sites and ground evidence. Backup: [baseline snapshot](data/pilot/baseline.png) and [20-tree snapshot](data/pilot/proposal.png).
 
 ### Five-minute walkthrough
 
-1. **0:00–1:15:** Open the baseline and show Afrikaanderplein. The coloured grid reflects a lack of mapped green cover. The KNMI air temperature is a single station observation; the NO₂ layer is a modelled annual background on 1 km cells.
-2. **1:15–2:45:** Switch from 10 to 20 trees and expand one site. Show how exclusions and spacing narrow the field. The area metric is illustrated crown coverage, with existing canopy unassessed.
+1. **0:00–1:15:** Orbit the 3D model, then open **Planting sites** on **Baseline** to point out Afrikaanderplein on the ground map. Open **Evidence** and switch from low green cover to annual NO₂. The KNMI air temperature is a single station observation; the NO₂ layer is modelled annual background on 1 km cells.
+2. **1:15–2:45:** Open **Planting sites**, switch from 10 to 20 trees, and select one site from the list or map. Show how exclusions and spacing narrow the field. The area metric is illustrated crown coverage, with existing canopy unassessed.
 3. **2:45–3:45:** Show the [SimStadt reference case](data/pilot/scenario.md). It found lower cooling and higher heating demand for its own planting scenario, separately from this recommendation map.
 4. **3:45–4:30:** Explain what the planner would check next: utilities, soil, permission and roadside ventilation. Hold the final 30 seconds for questions.
 
@@ -19,7 +21,15 @@ From the project directory with Python 3.12 and `uv` available in PowerShell:
 
 ```powershell
 uv run --python 3.12 --no-project --with-requirements src/requirements.txt python src/rank_trees.py --input data/pilot/pilot.gpkg --output data/pilot/proposed_trees.csv
-uv run --python 3.12 --no-project --with-requirements src/requirements.txt python src/render_demo.py --input data/pilot/pilot.gpkg --sites data/pilot/proposed_trees.csv --evidence data/pilot/evidence.json --output data/pilot/briefing.html
+uv run --python 3.12 --no-project --with-requirements src/requirements.txt python src/render_demo.py --input data/pilot/pilot.gpkg --sites data/pilot/proposed_trees.csv --evidence data/pilot/evidence.json --output data/pilot/briefing.html --link-viewer
+```
+
+To regenerate the 3D viewer from the checked-in model, also install Node.js 18 or later and npm. The three commands below are for rebuilding; presenting only requires opening `data/pilot/viewer.html` in a WebGL 2 browser.
+
+```powershell
+npm.cmd --prefix src/viewer ci
+npm.cmd --prefix src/viewer run build
+uv run --python 3.12 --no-project --with-requirements src/requirements.txt python -m src.render_viewer --input data/pilot/pilot.gpkg --sites data/pilot/proposed_trees.csv --evidence data/pilot/evidence.json --model data/pilot/buildings.city.json.gz --output data/pilot/viewer.html
 ```
 
 In QGIS, add the GeoPackage layers from `data/pilot/pilot.gpkg`. Import `proposed_trees.csv` as delimited text, with X `x_rd`, Y `y_rd` and geometry CRS `EPSG:28992`. Use the numeric `rank` field to filter the first ten rows. `data/pilot/no2.tif` retains the 1 km source grid. A native QGIS project and a new SimStadt run are not part of this preview.

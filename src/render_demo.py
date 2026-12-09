@@ -31,7 +31,7 @@ def _polygon_path(geometry: BaseGeometry | None, west: float, north: float) -> s
     )
 
 
-def render_demo(geopackage: Path, recommendations: Path, evidence_path: Path) -> str:
+def render_demo(geopackage: Path, recommendations: Path, evidence_path: Path, *, link_viewer: bool = False) -> str:
     evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
     layers = set(gpd.list_layers(geopackage)["name"])
     boundary = gpd.read_file(geopackage, layer="boundary")
@@ -124,6 +124,7 @@ def render_demo(geopackage: Path, recommendations: Path, evidence_path: Path) ->
     return template.substitute(
         **values,
         **map_layers,
+        viewer_link='<p><a href="viewer.html">Open the 3D city viewer</a></p>' if link_viewer else "",
         width=f"{east - west:g}",
         height=f"{north - south:g}",
         markers="".join(markers),
@@ -137,9 +138,10 @@ def main() -> None:
     parser.add_argument("--sites", type=Path, required=True, help="Ranked recommendation CSV")
     parser.add_argument("--evidence", type=Path, required=True, help="Evidence card JSON")
     parser.add_argument("--output", type=Path, required=True, help="Self-contained HTML briefing")
+    parser.add_argument("--link-viewer", action="store_true", help="Link to viewer.html in the same folder")
     args = parser.parse_args()
     args.output.write_text(
-        render_demo(args.input, args.sites, args.evidence),
+        render_demo(args.input, args.sites, args.evidence, link_viewer=args.link_viewer),
         encoding="utf-8",
     )
 

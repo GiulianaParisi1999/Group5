@@ -4,7 +4,8 @@ The study square covers part of Afrikaanderwijk, Rotterdam, including Afrikaande
 
 ## Geometry and heat screening
 
-- **Buildings and ground surfaces:** Kadaster/PDOK [BGT OGC API](https://api.pdok.nl/kadaster/bgt/ogc/v1?f=json), retrieved 8 December 2026 at 22:09 UTC, CC0 1.0. These are topographic vector features. The pilot retains the `bag_pnd` identifier on buildings; it does not join BAG use classes or use BAG-Plus, 3DBAG heights or an existing tree inventory.
+- **Buildings and ground surfaces:** Kadaster/PDOK [BGT OGC API](https://api.pdok.nl/kadaster/bgt/ogc/v1?f=json), retrieved 8 December 2026 at 22:09 UTC, CC0 1.0. The pilot retains the `bag_pnd` identifier on these topographic building footprints. The ranker does not use BAG use classes, BAG-Plus, 3DBAG heights or an existing tree inventory.
+- **3D display:** 3DBAG by the TU Delft 3D Geoinformation group and 3DGI ([API collection](https://api.3dbag.nl/collections/pand), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), retrieved 8 December 2026. `buildings.city.json.gz` combines the API pages for the pilot, re-encodes vertices on a shared millimetre grid, and retains geometry (LoD0, LoD1.2, LoD1.3 and LoD2.2), semantic surfaces and selected BAG attributes. The export contains 665 buildings and their parts. Buildings intersecting the square are shown whole. Heights are in NAP (EPSG:7415); the viewer’s ground is a flat map for orientation. The ranking continues to use BGT exclusions. Tree crowns and heights in the 3D view are illustrative.
 - **Neighbourhood check:** [CBS Wijk- en Buurtkaart 2025 via PDOK](https://api.pdok.nl/cbs/wijken-en-buurten-2025/ogc/v1?f=json), retrieved 8 December 2026 at 22:08 UTC, CC BY 4.0. The study square is derived for this project; it is not the whole CBS neighbourhood.
 - **Low green cover:** 50 m cells, `1 − mapped green-land area / mapped land area`, excluding water. Ground-level vegetation and mapped green verges count as green. Cells with more than 0.1 m² of unmapped land are left blank; the tolerance is for vector seams. 60 of 100 cells scored. This is a relative screening input, not a temperature, shade or canopy map.
 - **Candidate ground:** mapped grass/herbaceous land and explicitly green verges, sampled at 5 m. Ranker excludes stems within 2 m of mapped buildings, water or mapped road surfaces, including paths and parking. It enforces 6 m stem spacing. Background exclusions use a 30 m acquisition margin. These are observed map classes and prototype screening assumptions; field review is still required.
@@ -30,3 +31,11 @@ The browser demo and QGIS imports do not need any downloads. To regenerate the p
    ```
 
 Refresh `evidence.json` with the resulting evidence and provenance before regenerating the briefing. See [README](../../README.md) for the ranker and renderer commands.
+
+The separate 3DBAG extract can be refreshed directly from the API:
+
+```powershell
+python src/fetch_cityjson.py --boundary data/pilot/pilot-boundary.geojson --output data/pilot/buildings.city.json.gz
+```
+
+The 3D interface follows [slide 29 of Hugo Ledoux’s presentation](https://speakerdeck.com/hugoledoux/2026-12-08). It embeds `cityjson-threejs-loader` 0.4.0 from the [CityJSON Ninja project](https://github.com/cityjson/ninja), Three.js 0.165.0, and Earcut; the software licences are included in the viewer’s Help dialog.
