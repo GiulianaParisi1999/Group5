@@ -7,6 +7,5 @@ export const layers = $state({
 	rotterdamBuildings: { label: '3D Rotterdam buildings (LoD2)', visible: true, tiles: true },
 	rotterdamTrees: { label: '3D Rotterdam trees', visible: true, tiles: true },
 	bagBuildings: { label: '3DBAG buildings (LoD2.2)', visible: false, tiles: true },
-	buildings3d: { label: 'OpenStreetMap buildings (extruded)', visible: false },
-	pilot: { label: 'Afrikaanderplein pilot area', visible: true }
+	buildings3d: { label: 'OpenStreetMap buildings (extruded)', visible: false }
 });

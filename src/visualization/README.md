@@ -39,10 +39,8 @@ drawn by deck.gl inside the map.
 | 3D Rotterdam trees | same; each tree carries species, crown and trunk diameter (Oct 2023) | on |
 | 3DBAG buildings (LoD2.2) | [3DBAG](https://3dbag.nl) v20250903, TU Delft, CC BY 4.0 | off |
 | OpenStreetMap buildings | basemap footprints extruded by OSM height | off |
-| Afrikaanderplein pilot area | RD New `93700,434900,94200,435400` | on |
 
-Basemap: OpenFreeMap Positron (OpenStreetMap, no API key). Camera presets: Rotterdam,
-Centrum, Afrikaanderplein.
+The OpenFreeMap Positron basemap opens on Rotterdam and its port.
 
 The application opens at `/plume`: the full regional wind-driven industrial pollutant
 view from `regional-plume-01`, using the saved `data/plume/rotterdam.json` dataset.
@@ -81,8 +79,7 @@ npm run build    # static site in build/
 ## Adding things
 
 A layer: an entry in `src/lib/layers.svelte.js`, then draw and toggle it in
-`src/lib/MapLibreMap.svelte`. A 3D Tiles source: `src/lib/tiles3d.js`. A camera preset:
-`src/lib/places.js`.
+`src/lib/MapLibreMap.svelte`. 3D Tiles sources are listed in `src/lib/tiles3d.js`.
 
 ## Earlier district wind prototype
 
