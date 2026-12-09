@@ -234,8 +234,34 @@ first thing to add.
 - OSM lists only some care homes (63).
 - Everything outside the dashed area is left out, even where the particles carry on, for
   example towards The Hague.
-- Still to come: a "typical year" view weighted by KNMI hourly winds (station 344, ready to
-  download), and NO₂ instead of NOx.
+- Still to come: NO₂ instead of NOx.
+
+### Typical year
+
+The **Typical year** switch shows the yearly mean: every hour of 2015–2024 at KNMI station 344
+(Rotterdam Airport) gets its own steady plume, and the hours are averaged.
+
+- **Stability per hour:** each hour gets a Pasquill class from the Turner rules (US EPA). By day
+  it depends on wind speed and sunshine (KNMI global radiation); at night on wind speed and cloud
+  cover. Overcast hours, and the 34 hours without cloud data, count as neutral. Over the ten
+  years: neutral 74%, stable 11%, unstable 14%.
+- **Bins:** hours are grouped into 10° direction × stability bins, 216 in all. Each bin keeps its
+  share of the year and the harmonic mean of its wind speeds, since concentration scales with
+  1/u. The 2,158 calm or variable hours are spread evenly over all directions.
+- **Speed:** concentration is linear in each stack's emission, so a worker computes every
+  stack's yearly field for 1 g/s once. That takes about 8 s, and the page stays at over 100 fps
+  meanwhile. Changing the pollutant or sectors afterwards is a weighted sum, about 20 ms. The
+  particles are hidden in this mode, as they can show only one wind.
+- **Code:** `src/lib/plume/climate.js` and `climate-worker.js`; the climate is built in
+  `scripts/plume-data.js` and stored in the dataset under `climate`. The test checks the yearly
+  mean against a hand-worked two-wind year.
+
+The wind rose uses 30° sectors, each exactly three 10° bins. The most common directions are 240°
+(14.5% of hours) and 210° (14.3%): south-west, as expected for Rotterdam.
+
+Checked in the browser pane: the yearly NOx contribution peaks at 11 µg/m³, and 454,165
+residents get at least 1 µg/m³. The highest-ranked sites are in Rozenburg, between the Botlek
+and Europoort. For SO₂ the yearly peak is 5.9 µg/m³, and 3.5 µg/m³ without the refineries.
 
 Checked in the browser pane: with a 5 m/s south-west wind and neutral air, the highest NOx
 contribution is 33 µg/m³, near the Pernis refineries. 489,330 residents get at least 1 µg/m³,

@@ -5,6 +5,7 @@
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import { gridConcentration, kgPerYearToGPerS } from './gaussian.js';
 	import { exposure } from './exposure.js';
+	import { combine, unitFieldsInWorker } from './climate.js';
 	import { PlumeParticleLayer } from './PlumeParticles.js';
 	import { concColor, SITE_TYPES, toLngLat } from './regional.js';
 
@@ -136,12 +137,41 @@
 		m.addLayer(particles);
 	}
 
+	// Typical year: per-stack yearly fields for 1 g/s, computed once in a worker the first time
+	// the year is asked for (about 8 s).
+	/** @type {Float32Array[] | null} */
+	let units = $state.raw(null);
+	let started = false;
+	$effect(() => {
+		if (ps.mode !== 'year' || started) return;
+		started = true;
+		ps.yearProgress = 0;
+		const job = unitFieldsInWorker(dataset.sources, dataset.grid, dataset.climate.bins, (done) => (ps.yearProgress = done));
+		job.result.then((u) => {
+			units = u;
+			ps.yearProgress = 1;
+		});
+		return () => {
+			if (!units) {
+				job.stop();
+				started = false;
+			}
+		};
+	});
+
 	// Everything that depends on the controls.
 	let exposedIds = new Set();
 	$effect(() => {
-		const { pollutant, direction, speed, stability, sectors, level, sites, count, playing } = ps;
+		const { pollutant, direction, speed, stability, sectors, level, sites, count, playing, mode } = ps;
+		const year = mode === 'year';
 		const m = map;
 		if (!m || !particles) return;
+		// Until the year is worked out, show neither the year nor a leftover single wind.
+		m.setLayoutProperty('pl-conc', 'visibility', year && !units ? 'none' : 'visible');
+		if (year && !units) {
+			m.setLayoutProperty('pl-particles', 'visibility', 'none');
+			return;
+		}
 		const p = particles;
 		const t0 = performance.now();
 		const { grid, origin } = dataset;
@@ -156,22 +186,30 @@
 			visible: on(s)
 		}));
 		const met = { u10: speed, direction, stability };
-		const [field] = gridConcentration({ sources: stacks.filter((/** @type {any} */ s) => s.visible), grid, met });
+		const field =
+			year && units
+				? combine(units, stacks.map((/** @type {any} */ s) => (s.visible ? s.q : 0)))
+				: gridConcentration({ sources: stacks.filter((/** @type {any} */ s) => s.visible), grid, met })[0];
+		// The particles show one wind, so they are off for the year.
+		m.setLayoutProperty('pl-particles', 'visibility', year ? 'none' : 'visible');
 
-		// Overlay: log colour scale between 1/1000 of the level and 10× the level.
+		// Overlay: log colour scale up to 10× the level. One wind: from 1/1000 of the level, to show
+		// a plume's long tail. A year: from 1/20, since nearly every place gets a little.
+		const [from, to] = year ? [level / 20, level * 10] : [level / 1000, level * 10];
+		ps.scale = [from, to];
 		const { nx, ny } = grid;
 		canvas.width = nx;
 		canvas.height = ny;
 		const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
 		const img = ctx.createImageData(nx, ny);
-		const lo = Math.log10(level / 1000);
-		const hi = Math.log10(level * 10);
+		const lo = Math.log10(from);
+		const hi = Math.log10(to);
 		let max = 0;
 		for (let j = 0; j < ny; j++)
 			for (let i = 0; i < nx; i++) {
 				const c = field[j * nx + i];
 				if (c > max) max = c;
-				if (!(c > level / 1000)) continue;
+				if (!(c > from)) continue;
 				const t = (Math.log10(c) - lo) / (hi - lo);
 				const [r, g, b] = concColor(t);
 				const o = ((ny - 1 - j) * nx + i) * 4; // north up

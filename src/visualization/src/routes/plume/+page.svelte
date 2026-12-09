@@ -10,6 +10,9 @@
 	const DATASET = asset(/** @type {any} */ ('plume/rotterdam.json'));
 
 	const ps = $state({
+		mode: /** @type {'wind' | 'year'} */ ('wind'),
+		yearProgress: 0,
+		scale: /** @type {[number, number]} */ ([0.001, 10]),
 		pollutant: 'NOx',
 		direction: 240, // west-south-west, the most common wind in Rotterdam
 		speed: 5,

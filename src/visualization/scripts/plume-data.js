@@ -14,6 +14,7 @@ import { mkdir, readFile, writeFile, copyFile, access } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { COMBUSTION, COMBUSTION_NOX_KG, SECTORS, sectorFor } from './plume-sectors.js';
+import { buildClimate } from '../src/lib/plume/climate.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
@@ -265,6 +266,40 @@ async function childcare() {
 	});
 }
 
+// ── Wind climate: KNMI hourly data, Rotterdam Airport ──
+
+const KNMI_STATION = 344;
+const KNMI_YEARS = [2015, 2024];
+
+async function climate() {
+	const text = await cached(`knmi-${KNMI_STATION}-${KNMI_YEARS.join('-')}.json`, async () => {
+		const body = new URLSearchParams({ start: `${KNMI_YEARS[0]}010101`, end: `${KNMI_YEARS[1]}123124`, vars: 'DD:FH:Q:N', stns: String(KNMI_STATION) });
+		const res = await fetch('https://www.daggegevens.knmi.nl/klimatologie/uurgegevens', { method: 'POST', body, headers: UA });
+		if (!res.ok) throw new Error(`KNMI: ${res.status}`);
+		return res.text();
+	});
+	// Rows: STN,YYYYMMDD,HH,DD,FH,Q,N (blank when missing).
+	const num = (/** @type {string} */ s) => (s.trim() === '' ? NaN : Number(s));
+	const hours = text
+		.split('\n')
+		.filter((l) => l.trim() && !l.startsWith('#'))
+		.map((l) => {
+			const [, , , dd, fh, q, n] = l.split(',');
+			const cloud = num(n);
+			return { dd: num(dd), fh: num(fh), q: Math.max(num(q), 0) || 0, n: Number.isFinite(cloud) ? cloud : null };
+		});
+	const c = buildClimate(hours);
+	console.log(`  ${c.hours} hours, ${c.calm} calm or variable, ${c.bins.length} direction × stability bins`);
+	return {
+		station: `${KNMI_STATION} Rotterdam Airport`,
+		years: KNMI_YEARS,
+		hours: c.hours,
+		calm: c.calm,
+		stability: Object.fromEntries(Object.entries(c.stability).map(([k, v]) => [k, +v.toFixed(4)])),
+		bins: c.bins.map(([d, s, f, u]) => [d, s, +f.toFixed(6), +u.toFixed(2)])
+	};
+}
+
 // ── Main ──
 
 async function main() {
@@ -289,6 +324,8 @@ async function main() {
 	const sch = await schools();
 	console.log('Childcare…');
 	const kdv = await childcare();
+	console.log('Wind climate (KNMI)…');
+	const clim = await climate();
 	/** @type {any[]} */
 	let care = [];
 	try {
@@ -324,6 +361,7 @@ async function main() {
 		pollutants: Object.values(POLLUTANTS),
 		sectors: SECTORS.map(({ id, label, color, height, buoyancy }) => ({ id, label, color, height, buoyancy })),
 		sources: src,
+		climate: clim,
 		squares: sq,
 		sites,
 		attribution: [
@@ -332,6 +370,7 @@ async function main() {
 			{ name: 'DUO school locations', url: 'https://onderwijsdata.duo.nl', licence: 'CC BY 4.0' },
 			{ name: 'Landelijk Register Kinderopvang', url: 'https://www.landelijkregisterkinderopvang.nl', licence: 'CC0' },
 			{ name: 'PDOK Locatieserver (addresses)', url: 'https://www.pdok.nl', licence: 'CC0' },
+			{ name: `KNMI hourly weather, station ${KNMI_STATION} Rotterdam, ${KNMI_YEARS.join('–')}`, url: 'https://www.knmi.nl/nederland-nu/klimatologie/uurgegevens', licence: 'KNMI open data, credit KNMI' },
 			{ name: 'Hospitals and care homes © OpenStreetMap contributors', url: 'https://www.openstreetmap.org/copyright', licence: 'ODbL' }
 		]
 	};

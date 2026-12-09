@@ -1,6 +1,7 @@
 <script>
 	import { STABILITY } from './gaussian.js';
 	import { SITE_TYPES, concColor } from './regional.js';
+	import { rose } from './climate.js';
 
 	// Floats over the map: weather, pollutant and sector controls, the exposure summary and the
 	// sites with the highest modelled contribution.
@@ -26,6 +27,20 @@
 	});
 	const SCALE = `linear-gradient(to right, ${[0, 0.25, 0.5, 0.75, 1].map((t) => `rgb(${concColor(t).join(',')})`).join(', ')})`;
 	let r = $derived(ps.result);
+	let year = $derived(ps.mode === 'year');
+
+	// Wind rose: 12 sectors of 30°, petal length ∝ share of the year.
+	const ROSE = $derived(rose(dataset.climate.bins));
+	const roseMax = $derived(Math.max(...ROSE));
+	const petal = (/** @type {number} */ k, /** @type {number} */ f) => {
+		const R = 44 * Math.sqrt(f / roseMax); // area ∝ frequency
+		const a0 = ((k * 30 - 13) * Math.PI) / 180;
+		const a1 = ((k * 30 + 13) * Math.PI) / 180;
+		const pt = (/** @type {number} */ a) => `${(50 + R * Math.sin(a)).toFixed(1)},${(50 - R * Math.cos(a)).toFixed(1)}`;
+		return `M50,50 L${pt(a0)} A${R.toFixed(1)},${R.toFixed(1)} 0 0 1 ${pt(a1)} Z`;
+	};
+	const prevailing = $derived(ROSE.indexOf(roseMax) * 30);
+	const pct = (/** @type {number} */ x) => `${(x * 100).toFixed(0)}%`;
 </script>
 
 <section class="panel">
@@ -34,26 +49,51 @@
 	</button>
 
 	{#if open}
+		<div class="modes" role="radiogroup" aria-label="Weather">
+			<button class:active={!year} role="radio" aria-checked={!year} onclick={() => (ps.mode = 'wind')}>This wind</button>
+			<button class:active={year} role="radio" aria-checked={year} onclick={() => (ps.mode = 'year')}>Typical year</button>
+		</div>
 		<label class="row">
 			<span>Pollutant</span>
 			<select bind:value={ps.pollutant}>
 				{#each dataset.pollutants as p (p)}<option value={p}>{p}</option>{/each}
 			</select>
 		</label>
-		<label class="row">
-			<span>Wind from <b>{ps.direction}° {compass}</b></span>
-			<input type="range" min="0" max="355" step="5" bind:value={ps.direction} />
-		</label>
-		<label class="row">
-			<span>Speed at 10 m <b>{ps.speed.toFixed(1)} m/s</b></span>
-			<input type="range" min="1" max="15" step="0.5" bind:value={ps.speed} />
-		</label>
-		<label class="row">
-			<span>Atmosphere</span>
-			<select bind:value={ps.stability}>
-				{#each Object.entries(STABILITY) as [k, s] (k)}<option value={k}>{s.label}</option>{/each}
-			</select>
-		</label>
+		{#if year}
+			<div class="rose">
+				<svg viewBox="0 0 100 100" width="96" height="96" role="img" aria-label="Wind rose: where the wind comes from over the year">
+					<circle cx="50" cy="50" r="44" fill="none" stroke="#ddd" />
+					{#each ROSE as f, k (k)}<path d={petal(k, f)} fill="#17324a" fill-opacity="0.75" />{/each}
+					<text x="50" y="9" text-anchor="middle" font-size="9">N</text>
+				</svg>
+				<div class="rose-text">
+					<b>Wind from</b>, KNMI Rotterdam {dataset.climate.years.join('–')}: most often {prevailing}° ({pct(roseMax)} of hours in that 30° sector).
+					Atmosphere neutral {pct(dataset.climate.stability.D)}, stable {pct(dataset.climate.stability.E + dataset.climate.stability.F)}, unstable
+					{pct(dataset.climate.stability.A + dataset.climate.stability.B + dataset.climate.stability.C)} of hours.
+				</div>
+			</div>
+			{#if ps.yearProgress < 1}
+				<div class="progress" role="progressbar" aria-valuenow={Math.round(ps.yearProgress * 100)} aria-valuemin="0" aria-valuemax="100">
+					<i style:width={`${ps.yearProgress * 100}%`}></i>
+					<span>Working out the year: {Math.round(ps.yearProgress * 100)}%</span>
+				</div>
+			{/if}
+		{:else}
+			<label class="row">
+				<span>Wind from <b>{ps.direction}° {compass}</b></span>
+				<input type="range" min="0" max="355" step="5" bind:value={ps.direction} />
+			</label>
+			<label class="row">
+				<span>Speed at 10 m <b>{ps.speed.toFixed(1)} m/s</b></span>
+				<input type="range" min="1" max="15" step="0.5" bind:value={ps.speed} />
+			</label>
+			<label class="row">
+				<span>Atmosphere</span>
+				<select bind:value={ps.stability}>
+					{#each Object.entries(STABILITY) as [k, s] (k)}<option value={k}>{s.label}</option>{/each}
+				</select>
+			</label>
+		{/if}
 
 		<div class="sectors">
 			{#each dataset.sectors as s (s.id)}
@@ -67,7 +107,7 @@
 		</div>
 
 		<div class="row two">
-			<button class="play" onclick={() => (ps.playing = !ps.playing)}>{ps.playing ? '❚❚ Pause' : '▶ Play'}</button>
+			{#if !year}<button class="play" onclick={() => (ps.playing = !ps.playing)}>{ps.playing ? '❚❚ Pause' : '▶ Play'}</button>{/if}
 			<label class="check"><input type="checkbox" bind:checked={ps.sites} /> Show sensitive sites</label>
 		</div>
 
@@ -77,13 +117,13 @@
 		</label>
 		<div class="legend">
 			<div class="bar" style:background={SCALE}></div>
-			<div class="ticks"><span>{LEVELS[levelIndex] / 1000}</span><span>{LEVELS[levelIndex]}</span><span>{LEVELS[levelIndex] * 10} µg/m³</span></div>
+			<div class="ticks"><span>{+ps.scale[0].toPrecision(2)}</span><span>{LEVELS[levelIndex]}</span><span>{+ps.scale[1].toPrecision(2)} µg/m³</span></div>
 		</div>
 
-		{#if r}
+		{#if r && !(year && ps.yearProgress < 1)}
 			<div class="result">
 				<p>
-					Highest ground level: <b>{conc(r.max)} µg/m³</b> {ps.pollutant}
+					{year ? 'Highest yearly mean' : 'Highest ground level'}: <b>{conc(r.max)} µg/m³</b> {ps.pollutant}
 				</p>
 				<table>
 					<tbody>
@@ -109,7 +149,8 @@
 		{/if}
 
 		<p class="fake">
-			Screening model of reported industrial stacks only: one steady wind, flat terrain, no chemistry (NOx as emitted), stack heights assumed per sector. Traffic, shipping and
+			{#if year}Yearly mean over every hour of {dataset.climate.years.join('–')}, each with its own wind and atmosphere (Pasquill class from wind, sunshine and cloud). Still a{:else}A{/if}
+			screening model of reported industrial stacks only: {year ? 'steady plumes hour by hour' : 'one steady wind'}, flat terrain, no chemistry (NOx as emitted), stack heights assumed per sector. Traffic, shipping and
 			background are not included, so this is not the air quality anyone breathes. Counts cover the dashed area only; CBS hides small counts, so the totals are low, and OSM lists
 			only some care homes.
 		</p>
@@ -166,6 +207,57 @@
 		display: flex;
 		align-items: center;
 		gap: 0.6rem;
+	}
+	.modes {
+		display: flex;
+		gap: 0.25rem;
+		margin-top: 0.5rem;
+	}
+	.modes button {
+		flex: 1;
+		padding: 0.2rem 0.3rem;
+		border: 1px solid #17324a;
+		border-radius: 4px;
+		background: #fff;
+		color: #17324a;
+		cursor: pointer;
+		font-size: 0.78rem;
+	}
+	.modes button.active {
+		background: #17324a;
+		color: #fff;
+	}
+	.rose {
+		display: flex;
+		gap: 0.5rem;
+		align-items: center;
+		margin-top: 0.5rem;
+	}
+	.rose svg {
+		flex: none;
+	}
+	.rose-text {
+		font-size: 0.75rem;
+		color: #444;
+	}
+	.progress {
+		position: relative;
+		margin-top: 0.5rem;
+		height: 18px;
+		background: #eee;
+		border-radius: 3px;
+		overflow: hidden;
+		font-size: 0.72rem;
+	}
+	.progress i {
+		position: absolute;
+		inset: 0 auto 0 0;
+		background: #a8b8d8;
+	}
+	.progress span {
+		position: relative;
+		padding-left: 0.4rem;
+		line-height: 18px;
 	}
 	.sectors {
 		margin-top: 0.5rem;
