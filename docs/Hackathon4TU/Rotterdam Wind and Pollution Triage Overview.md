@@ -1,47 +1,53 @@
 # Rotterdam wind, industrial pollution, and urban triage: software overview
 
-This repository provides the **Python FastAPI analytical backend** connected to the teammate's interactive **3DBAG Rotterdam map**. It computes 3D urban wind circulation, wind-blown industrial pollution plumes, coupled heat stress, Gemeente compliance alerts, new factory siting verdicts, and public exposure advisories.
+This repository provides the **Python FastAPI analytical backend** connected to the teammate's interactive **3DBAG Rotterdam map**. Both the Municipality view and the Citizen view run on a shared 3-block analytical engine covering inert-tracer dispersion (with explicit `±` uncertainty intervals and industrial increment separation), geometry-based summer cold spots, and declared population priority weights, with local Blackout fallback when offline.
 
-[[Rotterdam Wind and Pollution Triage Specification|Specification and acceptance criteria]] · [[Rotterdam Wind and Pollution Triage Implementation Plan|Implementation plan]] · [[Rotterdam Wind and Pollution Triage APIs and Datasets|APIs and datasets]]
+[[Rotterdam Wind and Pollution Triage Specification|Specification and acceptance criteria]] · [[Rotterdam Wind and Pollution Triage Implementation Plan|Implementation plan]] · [[Rotterdam Wind and Pollution Triage APIs and Datasets|APIs and datasets]] · [[4TU Hackathon|Main project brief]]
 
 ## System architecture diagram
 
 ```mermaid
 flowchart TD
-    map["Teammate 3DBAG Rotterdam Map (Frontend)"] -->|"GeoJSON area / factory parcel + timestamp"| api["Python FastAPI Service (src/api/app.py)"]
+    map["Teammate 3DBAG Rotterdam Map (Municipality & Citizen Views)"] -->|"GeoJSON area / parcel / route + timestamp"| api["Python FastAPI Service (src/api/app.py)"]
 
-    subgraph Ingestion["Live and static data ingestion"]
-        weather["KNMI EDR (06344, 06343) + HARMONIE +24h"]
-        air["Luchtmeetnet + Samen Meten + RIVM GCN"]
-        ind["EEA IEPR + Emissieregistratie emitters"]
-        geo["3DBAG + PDOK BGT + AHN4 + BAG v2 (gebruiksdoel) + 2 m PET"]
+    subgraph Ingestion["Live ingestion and Blackout snapshot fallback"]
+        weather["KNMI EDR (06344, 06343) + HARMONIE +24h + Wind Rose"]
+        air["13 RIVM-DCMR Luchtmeetnet + Samen Meten + RIVM GCN"]
+        ind["1 to 3 Pilot Industries (EEA IEPR / Emissieregistratie)"]
+        geo["3DBAG H/W + OSM Streets + PDOK BGT + AHN4 + BAG v2 + PET/LST"]
     end
 
-    Ingestion --> wind["3D Voxel Wind & Plume Engine (NumPy/SciPy)"]
-    wind -->|"3D (u,v,w), plumes & coupled PET heat"| api
+    Ingestion --> block1["Block 1: Dispersion + H/W Canyon + Station Calibration (± interval)"]
+    geo --> block2["Block 2: Geometry & Wind Summer Cold Spots (no industries)"]
+    weather --> block2
+    geo --> block3["Block 3: Declared Priority Weights (Child, Elderly, Schools, Pregnant)"]
 
-    wind --> comp["Compliance Checker (Alerts & Upwind Ranking)"]
-    air --> comp
-    ind --> comp
+    block1 --> api
+    block2 --> api
 
-    wind --> site["Factory Siting Checker (Can Build / Cannot Build)"]
-    geo --> site
+    block1 --> comp["Municipality: Compliance & Upwind Attribution"]
+    block3 --> comp
 
-    wind --> exp["Exposure Advisory (General / Pregnant / Sensitive)"]
-    geo --> exp
+    block1 --> site["Municipality: Multi-Site Factory Checker & Avoid Zones"]
+    block3 --> site
 
-    comp -->|"Investigation triggers"| api
-    site -->|"Siting verdict & reasons"| api
-    exp -->|"3-tier exposure zones"| api
-    api -->|"GeoJSON & JSON overlays"| map
+    block1 --> exp["Citizen: Exposure Zones, Cold Spots & Route Optimizer"]
+    block2 --> exp
+    block3 --> exp
+
+    comp -->|"Increment + total ± interval"| api
+    site -->|"Siting rank, verdict & avoid zones"| api
+    exp -->|"Lowest-exposure vs shortest route + cold spots"| api
+    api -->|"GeoJSON, uncertainty & age metadata"| map
 ```
 
 ## Module responsibilities
 
-| Module | What it does | What it returns |
-| --- | --- | --- |
-| Data ingestion | Pulls 3DBAG/BGT/AHN/BAG v2 geometry, EEA IEPR industrial emitters, RIVM GCN grids, Luchtmeetnet/Samen Meten readings, and KNMI/HARMONIE wind. | Validated `EPSG:28992` / `EPSG:7415` inputs with source timestamps and missing-data flags. |
-| 3D wind and plume engine | Projects live or forecast wind across a 3D building/terrain voxel grid (`∇·u = 0`) and advects industrial emissions alongside the 2 m PET heatmap. | 3D wind vectors `(u, v, w)`, stagnation zones, and concentration plumes. |
-| Compliance checker | Checks Dutch (`40 / 40 / 25 µg/m³`) and EU 2030 (`20 / 20 / 10 µg/m³`) limits on live stations and simulated plumes, then traces exceedances upwind. | `Investigation Recommended` alerts ranking upwind industrial facilities for Gemeente inspection. |
-| Factory siting checker | Tests a proposed factory parcel against downwind BAG v2 sensitive uses under Rotterdam's wind rose, cumulative loads, BGT zoning, and wind corridors. | `Can Build`, `Restricted`, or `Cannot Build` verdict with impacted receptors and rule explanations. |
-| Exposure advisory | Combines simulated downwind plumes, live readings, and 2 m PET heat into hourly and +24 h risk zones. | `Low`, `Caution for Sensitive Groups`, and `Avoid Outdoor Work` overlays (including pregnant-worker guidance). |
+| Module | What it does | What it returns | AI role |
+| --- | --- | --- | --- |
+| Data ingestion and Blackout store | Pulls live 3DBAG, OSM streets, BGT/AHN/BAG v2 geometry, 1 to 3 pilot industrial emitters, 13 RIVM-DCMR stations, RIVM GCN grids, and KNMI/HARMONIE wind, falling back to pre-saved local snapshots offline. | Validated `EPSG:28992` / `EPSG:7415` inputs with source timestamps, `blackout_mode`, and `data X hours old` metadata. | None |
+| Block 1: Dispersion and calibration | Projects live or wind-rose airflow across 3D `H/W` building voxels (`∇·u = 0`), advects inert-tracer plumes (`NO2` or `PM2.5`), and calibrates simplified outputs against station readings. | `(u, v, w)` vectors, canyon stagnation zones, industrial increment above background, total load, and `±` intervals. | ML station calibration only |
+| Block 2: Summer cold spots | Evaluates building openness, orientation, density, and local wind speed without any industrial emitters. | Street and plaza cooling zones (`± °C` cooler) and coupled ventilation context. | MVP deterministic; ML + satellite LST on roadmap |
+| Block 3: Priority by population | Applies user-adjustable, declared weights across children, elderly people, schools, hospitals, care homes, and pregnant outdoor workers. | Spatial sensitivity weights used by municipal exceedances and citizen triage layers. | None (strictly declared weights) |
+| Municipality compliance and siting | Compares increments and totals against Dutch (`40 / 40 / 25 µg/m³`) and EU 2030 (`20 / 20 / 10 µg/m³`) limits, traces exceedances upwind, and searches candidate factory parcels against avoid zones. | `Investigation Recommended` company rankings and `Can Build` / `Restricted` / `Cannot Build` multi-site rankings. | Multi-objective siting optimization |
+| Citizen routing and advisories | Builds a routable OSM street graph weighted by `NO2`/`PM2.5` exposure and heat, and classifies 3-tier exposure zones (`Low`, `Caution`, `Avoid Outdoor Work`). | Lowest-exposure route vs. shortest baseline with street-level explanations, cold spots, and profile-specific advisories. | Route optimization |

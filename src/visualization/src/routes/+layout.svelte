@@ -3,22 +3,21 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 
-	// The frame around every page: a header on top, the page takes the rest of the window.
 	let { children } = $props();
 </script>
 
 <svelte:head>
 	<link rel="icon" href={favicon} />
-	<title>Air and tree triage · Rotterdam</title>
+	<title>Rotterdam Wind & Pollution Platform</title>
 </svelte:head>
 
 <div class="app">
 	<header>
-		<strong class="title">Air and tree triage · Rotterdam</strong>
+		<strong class="title">Rotterdam Wind &amp; Pollution Platform</strong>
 		<span class="sub">4TU Hackathon · Group 5</span>
 		<nav>
-			<a href={resolve('/')} class:active={page.url.pathname === resolve('/')}>Map</a>
-			<a href={resolve('/windsim')} class:active={page.url.pathname.startsWith(resolve('/windsim'))}>Wind (prototype)</a>
+			<a href={resolve('/windsim')} class:active={page.url.pathname.startsWith(resolve('/windsim'))}>Wind &amp; Pollution Twin</a>
+			<a href={resolve('/')} class:active={page.url.pathname === resolve('/')}>3D City Map</a>
 		</nav>
 	</header>
 
@@ -59,12 +58,12 @@
 	nav {
 		margin-left: auto;
 		display: flex;
-		gap: 0.75rem;
+		gap: 0.9rem;
 		font-size: 0.85rem;
 	}
 	nav a {
 		color: #fff;
-		opacity: 0.7;
+		opacity: 0.75;
 		text-decoration: none;
 	}
 	nav a.active {

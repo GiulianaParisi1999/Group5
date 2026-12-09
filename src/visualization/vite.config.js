@@ -16,6 +16,15 @@ export default defineConfig({
 		})
 	],
 
+	server: {
+		proxy: {
+			'/api': {
+				target: 'http://127.0.0.1:8000',
+				changeOrigin: true
+			}
+		}
+	},
+
 	// MapLibre loads its web worker from a file next to its own code. Vite's pre-bundling
 	// would move that code and break the worker, so leave MapLibre as it is.
 	optimizeDeps: {
