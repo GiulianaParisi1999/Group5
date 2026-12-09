@@ -15,6 +15,13 @@ drawn by deck.gl inside the map.
 Basemap: OpenFreeMap Positron (OpenStreetMap, no API key). Camera presets: Rotterdam,
 Centrum, Afrikaanderplein.
 
+The application opens at `/plume`: the full regional wind-driven industrial pollutant
+view from `regional-plume-01`, using the saved `data/plume/rotterdam.json` dataset.
+It is not restricted to the backend's district presets and does not require FastAPI.
+The 3D city map remains at `/city`; `/windsim` retains the separate experimental
+building-scale wind solver and backend tools. Regional plumes and local airflow are
+different models, not a coupled simulation.
+
 ```bash
 npm install
 npm run dev      # http://localhost:5173
@@ -187,3 +194,57 @@ layers, rotation, averaging, units). Copy the result into `static/windsim/<name>
 
 If the data outgrow static files, a server (for example Rust with axum) can serve the same
 URLs, slicing on request, without changing the viewer.
+
+## Industrial plumes, screening (`/plume`)
+
+> **Screening model of industrial point sources only.** One steady wind, flat terrain, no
+> chemistry (NOx as emitted), assumed stack heights. Traffic, shipping and background are not in
+> it, so it is not the air quality anyone breathes, and it does not feed the planting ranking
+> (see `.scratch/regional-plume/spec.md`). The page says so in an orange banner.
+
+Where the port's stacks blow, and who lives, learns or is cared for there. The 94 facilities in
+the Rotterdam port and city that report air emissions for 2024 are coloured by sector. Their
+plumes drift as particles with the wind, direction, speed and atmosphere you set. A
+ground-level concentration overlay (200 m cells over 48 × 20 km) is computed in the browser in
+about 50 ms. The panel then counts residents, children and over-65s, schools, day nurseries,
+hospitals and care homes above a chosen level, and lists the sites with the highest contribution.
+
+- `src/lib/plume/gaussian.js`: the plume model. It uses Briggs urban σy and σz (McElroy–Pooler),
+  Briggs plume rise and a power-law wind profile for six stability classes (A–F). Concentration
+  reflects at the ground, and is mixed evenly once the plume fills the mixing layer. Tests:
+  `npm test`; the centreline value is checked against a hand calculation.
+- `src/lib/plume/PlumeParticles.js`: stateless GPU particles. Each particle's position comes from
+  the same σ curves, so the particle cloud has the model's spread.
+- `src/lib/plume/exposure.js`: samples the field at CBS squares and sites.
+
+**Data** (`npm run plume:data` downloads it, about 2 minutes; `predev`/`prebuild` only copy the saved
+`data/plume/rotterdam.json`):
+
+| What | Source | Licence |
+|---|---|---|
+| Facilities, emissions per pollutant (2024) | [Emissieregistratie](https://www.emissieregistratie.nl): facility points from its GeoServer, emissions from its API | free reuse, "Bron: Emissieregistratie" |
+| Residents, under 15, 65+ on 100 m squares (2024) | CBS vierkantstatistieken via PDOK OGC API | CC BY 4.0 |
+| Schools (primary, secondary) | DUO, geocoded with PDOK Locatieserver | CC BY 4.0 |
+| Day nurseries (KDV) | Landelijk Register Kinderopvang, by BAG id | CC0 |
+| Hospitals, care homes | OpenStreetMap, via `scripts/plume-osm.py` (pyosmium, Geofabrik extract) | ODbL |
+
+**Stacks are assumed.** The registers give each facility one location and its yearly
+emissions, not stack heights or flue gas heat. `scripts/plume-sectors.js` sets a stack per sector
+(power plants 150 m with hot flue gas, tank storage 15 m and cold). It also applies one rule: a
+facility emitting more than 20 t NOx a year burns fuel, so it gets at least a 40 m warm stack.
+This applies to Alco Energy and ADM, whose activity codes are fuel wholesale and food.
+Stack height changes the nearby peak several times over, so real stack data from permits is the
+first thing to add.
+
+**Gaps:**
+- CBS suppresses small counts, so residents per age group are undercounts.
+- OSM lists only some care homes (63).
+- Everything outside the dashed area is left out, even where the particles carry on, for
+  example towards The Hague.
+- Still to come: a "typical year" view weighted by KNMI hourly winds (station 344, ready to
+  download), and NO₂ instead of NOx.
+
+Checked in the browser pane: with a 5 m/s south-west wind and neutral air, the highest NOx
+contribution is 33 µg/m³, near the Pernis refineries. 489,330 residents get at least 1 µg/m³,
+and the highest-ranked sites are schools in Pernis. With a north-east wind the plumes go out to
+sea and that drops to 35,315.

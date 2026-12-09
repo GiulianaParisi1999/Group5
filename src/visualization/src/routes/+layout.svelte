@@ -16,8 +16,9 @@
 		<strong class="title">Rotterdam Wind &amp; Pollution Platform</strong>
 		<span class="sub">4TU Hackathon · Group 5</span>
 		<nav>
-			<a href={resolve('/windsim')} class:active={page.url.pathname.startsWith(resolve('/windsim'))}>Wind &amp; Pollution Twin</a>
-			<a href={resolve('/')} class:active={page.url.pathname === resolve('/')}>3D City Map</a>
+			<a href={resolve('/plume')} class:active={page.url.pathname.startsWith(resolve('/plume'))}>Regional wind &amp; pollutants</a>
+			<a href={resolve('/windsim')} class:active={page.url.pathname.startsWith(resolve('/windsim'))}>Local wind (experimental)</a>
+			<a href={resolve('/city')} class:active={page.url.pathname.startsWith(resolve('/city'))}>3D City Map</a>
 		</nav>
 	</header>
 
