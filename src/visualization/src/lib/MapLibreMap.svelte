@@ -4,6 +4,7 @@
 	import '#lib/maplibre-worker.js'; // so the map also works in the production build
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import { PLACES, ROTTERDAM_BOUNDS, PILOT_AREA } from '#lib/places.js';
+	import { TILESETS } from '#lib/tiles3d.js';
 
 	// A 2D/3D web map of Rotterdam. `layers` says which information layers are on;
 	// `place` is a key of PLACES: change it and the camera flies there.
@@ -12,6 +13,50 @@
 	/** @type {HTMLDivElement} */
 	let container; // the <div> the map draws into
 	let map = /** @type {maplibregl.Map | null} */ ($state(null)); // set once the map and its style have loaded
+	/** @type {import('@deck.gl/mapbox').MapboxOverlay | null} */
+	let overlay = $state(null); // deck.gl, drawing the 3D Tiles inside the map
+	/** @type {typeof import('#lib/rotterdam-tile3d-layer.js').RotterdamTile3DLayer} */
+	let Tile3DLayer;
+	/** @type {typeof import('#lib/rotterdam-tile3d-layer.js').fetchRelativeTo} */
+	let fetchRelativeTo;
+	/** @type {typeof import('#lib/glb-meshopt.js').fetchDecodedGlb} */
+	let fetchDecodedGlb;
+	/** @type {import('@loaders.gl/3d-tiles').Tiles3DLoader} */
+	let Tiles3DLoader;
+
+	// deck.gl joins MapLibre as a control, interleaved: it draws inside MapLibre's own canvas,
+	// in the same frame and with the same depth buffer. On a separate canvas the 3D models lag a
+	// frame behind the basemap while it moves.
+	// Downloaded only after the map is up, so the basemap shows first.
+	//
+	// deck.gl 9.4's interleaved mode reads `map.transform.height`, which MapLibre 6 no longer
+	// has (the crash noted in flood-twin-lab extra/deck). Near and far planes now come with each
+	// render call, so the map's height in CSS pixels is all it needs from there.
+	/** @param {maplibregl.Map} m */
+	function shimTransform(m) {
+		if ('transform' in m) return;
+		Object.defineProperty(m, 'transform', {
+			value: { get height() { return m.getCanvas().clientHeight; } }
+		});
+	}
+
+	/** @param {maplibregl.Map} m */
+	async function addDeck(m) {
+		const [mapbox, geo, tiles, meshopt] = await Promise.all([
+			import('@deck.gl/mapbox'),
+			import('#lib/rotterdam-tile3d-layer.js'),
+			import('@loaders.gl/3d-tiles'),
+			import('#lib/glb-meshopt.js')
+		]);
+		fetchDecodedGlb = meshopt.fetchDecodedGlb;
+		Tile3DLayer = geo.RotterdamTile3DLayer;
+		fetchRelativeTo = geo.fetchRelativeTo;
+		Tiles3DLoader = tiles.Tiles3DLoader;
+		shimTransform(m);
+		const o = new mapbox.MapboxOverlay({ interleaved: true, layers: [] });
+		m.addControl(o);
+		overlay = o;
+	}
 
 	onMount(() => {
 		const m = new maplibregl.Map({
@@ -74,6 +119,7 @@
 			m.on('mouseleave', 'pilot-fill', () => (m.getCanvas().style.cursor = ''));
 
 			map = m;
+			addDeck(m);
 		});
 
 		return () => m.remove(); // clean up when the component goes away
@@ -97,6 +143,32 @@
 		show('building', !layers.buildings3d.visible); // the basemap's flat footprints
 		show('pilot-fill', layers.pilot.visible);
 		show('pilot-line', layers.pilot.visible);
+	});
+
+	// The 3D Tiles layers. A tileset is only fetched once its layer is first switched on;
+	// after that `visible` hides it without throwing the loaded tiles away.
+	/** @type {Set<string>} */
+	const started = new Set();
+	$effect(() => {
+		if (!overlay) return;
+		const deckLayers = Object.entries(TILESETS)
+			.filter(([id]) => layers[/** @type {keyof typeof layers} */ (id)].visible || started.has(id))
+			.map(([id, t]) => {
+				started.add(id);
+				return new Tile3DLayer({
+					id,
+					data: t.url,
+					loader: Tiles3DLoader,
+					zOffset: t.zOffset ?? 0,
+					loadOptions: {
+						...(t.relativeTo && { fetch: fetchRelativeTo(t.relativeTo) }),
+						...(t.decodeMeshopt && { fetch: fetchDecodedGlb }),
+						...(t.maximumScreenSpaceError && { tileset: { maximumScreenSpaceError: t.maximumScreenSpaceError } })
+					},
+					visible: layers[/** @type {keyof typeof layers} */ (id)].visible
+				});
+			});
+		overlay.setProps({ layers: deckLayers });
 	});
 </script>
 
