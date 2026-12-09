@@ -1,6 +1,6 @@
-# Citywide air and tree triage: pollution sources and mitigations
+# Rotterdam wind and pollution triage: pollution sources and mitigations
 
-Urban air quality and heat triage in Rotterdam covers local combustion pollutants, regional aerosols, and street-level thermal stress. Under [[Citywide Air and Tree Triage Specification]], ambient $\text{CO}_2$ concentration is treated separately from local health-relevant pollutants and is not inferred from tree counts.
+Urban air quality and heat triage in Rotterdam covers local combustion pollutants, regional aerosols, and street-level thermal stress. Under [[Rotterdam Wind and Pollution Triage Specification]], ambient $\text{CO}_2$ concentration is treated separately from local health-relevant pollutants and is not inferred from tree counts.
 
 ## Types of pollution
 

@@ -1,48 +1,30 @@
-# 4TU Hackathon — Air, Heat, and Urban Tree Modeling
+# 4TU Hackathon: wind, industrial pollution, and urban triage
 
-Working notes for **Citywide Air and Tree Triage**, the Rotterdam and Amsterdam digital twin. The saved Afrikaanderplein demo and its sources are in [offline viewer PR #1](https://github.com/GiulianaParisi1999/Group5/pull/1).
+Working notes for **Rotterdam Wind, Industrial Pollution, and Urban Triage**, updated on 9 December 2026 after the `/grill-me` architecture review. A teammate provides the interactive **3DBAG Rotterdam map**; this repository implements the **Python FastAPI backend**, 3D diagnostic wind and plume engine, and compliance, siting, and exposure checkers.
 
-## Project context and evidence
+## Project context and decisions
 
-Start with the [[Citywide Air and Tree Triage Specification|current specification]] for requirements and the [[Citywide Air and Tree Triage Implementation Plan|implementation plan]] for proposed work. Use the repository code, saved data and test results to establish what is already working.
+Start with [[Rotterdam Wind and Pollution Triage Specification|the specification]], [[Rotterdam Wind and Pollution Triage Implementation Plan|implementation plan]], [[Rotterdam Wind and Pollution Triage Overview|software overview]], and [[Rotterdam Wind and Pollution Triage APIs and Datasets|active APIs and datasets]].
 
-| Status | What we can say |
-|---|---|
-| Offline prototype | On the viewer branch, `data/pilot/viewer.html` and `data/pilot/briefing.html` are the saved offline Afrikaanderplein demo. The 3DBAG extract contains 665 buildings and 665 building parts. The saved shortlist has 20 sites, starting with `RD-93720-435145`. |
-| Research checks | The municipal-tree screening trial produced a revised shortlist and different crown-area totals. These are trial figures, separate from the checked-in CSV. Bounded Amsterdam and weather API requests returned sample data; those checks do not establish full coverage or a working citywide pipeline. |
-| Planned | Integrated city browsing and runtime area selection, heat and pollution ranking, wind and cloud controls, station refresh, and tree CityJSON export. The scenario matrix compares modelled shade and field checks and introduces rows for future planting and maintenance estimates. |
-| Environmental evidence | KNMI readings are observations, forecast wind/cloud are model outputs, and annual NO₂ is modelled background. Illustrated crown area is a geometric metric. The published SimStadt result describes another planting layout. |
+| Topic | Agreed decision |
+| --- | --- |
+| System split | Teammate owns the interactive 3DBAG Rotterdam map; this repo drops the old offline Afrikaanderplein tree-ranking demo (`rank_trees.py`, `viewer.html`) and builds a local Python **FastAPI** REST API (`src/`). |
+| 3D wind engine | Fast **3D Python diagnostic mass-consistent solver** (`NumPy`/`SciPy`) on a 3D voxel grid from 3DBAG and AHN4, driven by live **KNMI EDR** (`06344`, `06343`) and **Open-Meteo HARMONIE** (+24 h) wind inputs, optionally calibrated against `QES-Winds` (`UtahEFD/QES-Public`) or `City4CFD` + OpenFOAM. |
+| Gemeente compliance alerts | Trigger alerts when live **Luchtmeetnet** / **Samen Meten** readings or simulated downwind plumes breach Dutch (`40 / 40 / 25 µg/m³`) or EU 2030 (`20 / 20 / 10 µg/m³`) limits, ranking upwind **EEA IEPR / Emissieregistratie** facilities as `Investigation Recommended`. |
+| New factory siting | Multi-rule zoning check (`Can Build`, `Restricted`, or `Cannot Build`) testing prevailing downwind plumes against **PDOK BAG v2** sensitive buildings, cumulative concentration limits, BGT land use, and 3D wind-corridor blockages. |
+| Vulnerable-group exposure | Three-tier live and +24 h zones (`Low`, `Caution for Sensitive Groups`, `Avoid Outdoor Work`) combining simulated plumes, station readings, and **2 m PET** heat stress for pregnant workers, children, and respiratory/cardiovascular groups. |
 
-This project folder is shared between the repository and the local Obsidian vault. Edit either view of a note; both paths point to the same Markdown file.
+This project folder is shared between the repository and the local Obsidian vault.
 
-## Implementation plan
+## Navigation
 
-**Goal: autonomous air and tree-planting triage for Rotterdam and Amsterdam.** The planner selects an area in the integrated 3DBAG Viewer, sees why heat and pollution gave sites priority, then compares shade and field checks before deciding where to inspect first.
-
-Afrikaanderplein is the saved demo dataset. The first online milestone uses a new area in Rotterdam; the two-city release also verifies the workflow in Amsterdam.
-
-[[Citywide Air and Tree Triage Overview#Software diagrams|Software diagrams: functional blocks, data flow and system overview]]
-
-[[Citywide Air and Tree Triage Specification|Citywide specification]] · [[Citywide Air and Tree Triage Implementation Plan|Implementation checklist]]
-
-[[Citywide Air and Tree Triage Implementation Plan#3DBAG Viewer integration|3DBAG Viewer integration]] is part of the citywide design. The existing offline briefing remains the fallback for the saved demo.
-
-[[Citywide Air and Tree Triage Weather Layers|Wind and cloud controls that follow the camera]].
-
-> [!note]- View the plan here
-> ![[Citywide Air and Tree Triage Implementation Plan]]
+[[Rotterdam Wind and Pollution Triage Specification|Specification]] · [[Rotterdam Wind and Pollution Triage Implementation Plan|Implementation plan]] · [[Rotterdam Wind and Pollution Triage Overview|Software diagram]] · [[Rotterdam Wind and Pollution Triage APIs and Datasets|APIs & datasets]] · [[Rotterdam Wind and Pollution Triage Pollution Sources|Pollution sources & mitigations]] · [[Rotterdam Wind and Pollution Triage Weather Layers|Wind & cloud layers]]
 
 ---
 
-## 1. Current Pilot Baseline (Afrikaanderwijk)
+## 1. Retired Prototype Note (Archived Context)
 
-- **Extent:** 500 × 500 m around Afrikaanderplein (`EPSG:28992`: `93700,434900,94200,435400`).
-- **Current inputs (`src/prepare_pilot.py`, `src/rank_trees.py`):**
-  - `heat_cells`: 50 m low-green-cover proxy (`1 − mapped green land / mapped land`, water excluded; 60 of 100 cells scored).
-  - `no2_cells`: RIVM GCN 2025 modelled annual-mean background NO₂ at native 1 km resolution (`20.27–24.15 µg/m³`).
-  - Weather: single KNMI station observation (Rotterdam Airport #344, 1 July 2025 16:00 CEST, `36.0 °C`, wind `170°` at `4.0 m/s`).
-  - `buildings`: BGT footprints (`bag_pnd`) for ranking + 3DBAG (`EPSG:7415`, 665 buildings and 665 building parts across LoD0, LoD1.2, LoD1.3 and LoD2.2) in the 3D viewer.
-  - Known gaps: `canopy` absent (existing canopy not assessed), `near_sensitive = 0` (sensitive buildings unmapped), `near_road` is a binary 30 m carriageway flag without traffic or canyon geometry, and ambient CO₂ is unmeasured.
+The earlier 500 × 500 m Afrikaanderplein offline demo (`data/pilot/viewer.html`, `briefing.html`, `src/rank_trees.py`) has been superseded by the teammate's interactive 3DBAG Rotterdam map and the new FastAPI backend. Notes below in Sections 2 to 4 retain the verified spatial APIs, validation metrics, and physical tree/airflow background gathered during research.
 
 ---
 
@@ -134,7 +116,7 @@ Inside a street canyon, incoming wind over roofs normally drives a recirculation
 
 ### 4.4 Urban pollution sources and mitigations
 
-[[Citywide Air and Tree Triage Pollution Sources]] holds the full breakdown and diagrams.
+[[Rotterdam Wind and Pollution Triage Pollution Sources]] holds the full breakdown and diagrams.
 
 | Topic | Summary for Rotterdam and Afrikaanderwijk |
 | --- | --- |
@@ -144,32 +126,15 @@ Inside a street canyon, incoming wind over roofs normally drives a recirculation
 
 ---
 
-## 5. Interactive Green-Area Builder & Simulator Implementation Plan
+## 5. Vetted Wind, Plume, and FastAPI Engineering Stack
 
-Research idea for a later version: let a planner add or remove trees and draw green patches in the browser. The items below are experiments to evaluate. In particular, a roadside air-quality change requires a separate validated model.
+Avoid installing or running build scripts from unvetted 0-star repositories (`preinstall`/`postinstall`/`setup.py` risks). The adapted backend and teammate map rely on audited packages and institutional solvers:
 
-### 5.1 Supply-Chain Safety & Vetted Stack
-
-Avoid installing or running build scripts from unvetted 0-star repositories (`preinstall`/`postinstall`/`setup.py` risks). Use widely audited, permissively licensed packages plus existing repo primitives:
-
-| Role | Vetted repo / package | Stars & licence | Integration role |
+| Role | Vetted repo / package | Licence & backing | Role in Rotterdam architecture |
 | --- | --- | --- | --- |
-| **3D Constructor (zero new deps)** | Existing `three@0.165.0` in `src/viewer/scene.js` | `npm audit`: 0 vulnerabilities | Reuse `Raycaster`, `ShapeUtils.triangulateShape`, and `addTrees()` (`SphereGeometry` + `CylinderGeometry`) on the `z = GROUND_Z` plane. |
-| **Sun & Shadow Engine** | [`mourner/suncalc`](https://github.com/mourner/suncalc) (`suncalc` on npm) | ~3.5k+ stars, BSD-2-Clause, 0 deps | ~300 lines of readable solar-position math driving Three.js `DirectionalLight` shadows over 3DBAG LoD2.2 buildings and placed trees. |
-| **2D Polygon Editor (optional)** | [`JamesLMilner/terra-draw`](https://github.com/JamesLMilner/terra-draw) (`terra-draw` on npm) | ~1.1k+ stars, MIT, 0 deps | Standard polygon/circle/point editor for MapLibre/Leaflet if pairing a 2D map builder in `briefing.html`. |
-| **Python Cooling Simulator** | [`natcap/invest`](https://github.com/natcap/invest) (`natcap.invest.urban_cooling_model`, workflow in [`martibosch/lausanne-heat-islands`](https://github.com/martibosch/lausanne-heat-islands)) | ~262+ stars, Apache-2.0 | Fast spatial Heat Mitigation Index and air-temperature cooling from shade, albedo, and evapotranspiration on a 500 × 500 m neighbourhood. |
-| **High-Res $T_{mrt}$ / PET (optional)** | [`UMEP-dev/UMEP`](https://github.com/UMEP-dev/UMEP) / `umep-solweig` | ~106 stars, GPL-3.0 | Offline 1 m Mean Radiant Temperature ($T_{mrt}$) & PET validation (note GPL-3.0 copyleft). |
-| **Combined architecture reference** | [`CityScope/CS_cityscopeJS`](https://github.com/CityScope/CS_cityscopeJS) + [`CityScope/CS_Urban_Indicators`](https://github.com/CityScope/CS_Urban_Indicators) | ~24+ stars, GPL-3.0 (MIT Media Lab) | Pattern for coupling interactive spatial editing with indicator recomputation. |
+| FastAPI REST backend | `fastapi`, `uvicorn`, `numpy`, `scipy`, `geopandas`, `shapely`, `rasterio`, `httpx` | MIT / BSD / Apache | Serves GeoJSON/JSON wind fields, plumes, compliance alerts, factory siting verdicts, and exposure zones to the teammate's 3DBAG map. |
+| 3D wind calibration (optional offline) | [`UtahEFD/QES-Public`](https://github.com/UtahEFD/QES-Public) (*QES-Winds*) or [`tudelft3d/City4CFD`](https://github.com/tudelft3d/City4CFD) + [`OpenFOAM-BuildingPhysics/urbanMicroclimateFoam`](https://github.com/OpenFOAM-BuildingPhysics/urbanMicroclimateFoam) | GPL-3.0 / AGPL-3.0 (Univ. of Utah, TU Delft) | Calibrates and benchmarks the fast Python 3D diagnostic voxel solver against 3D urban building wakes. |
+| Browser wind visualization | [`mapbox/webgl-wind`](https://github.com/mapbox/webgl-wind) (and moving 3D arrows) | ISC, ~1.1k+ stars | Renders animated wind streamlines from the FastAPI `(u, v)` grid inside the teammate's 3DBAG map. |
+| Thermal / PET validation | [`natcap/invest`](https://github.com/natcap/invest) (`urban_cooling_model`) and `pythermalcomfort` | Apache-2.0 / MIT | Optional heat-stress calibration alongside Climate Impact Atlas 2 m PET. |
 
-### 5.2 Three-Step Implementation Plan
-
-1. **Step 1 — 3D Constructor in `src/viewer/` (zero new deps):**
-   - Add a **Builder** tab/mode in `src/viewer/index.html` and `src/viewer/viewer.js`: `Inspect`, `Plant Tree`, `Draw Green Patch`, `Erase`, and `Export Scenario (GeoJSON/CSV)`.
-   - In `src/viewer/scene.js`, raycast pointer clicks onto `z = GROUND_Z`, validate against `ground.buildings`, `ground.roads`, `ground.water`, and `6 m` stem spacing (matching `src/rank_trees.py`), and triangulate user-drawn green polygons via `ShapeUtils.triangulateShape`.
-2. **Step 2 — Real-Time Browser Simulator:**
-   - Install `suncalc` pinned and audited (`npm.cmd --prefix src/viewer install suncalc --save-exact` + `npm.cmd --prefix src/viewer audit`).
-   - Enable Three.js shadow maps (`DirectionalLight` positioned via `SunCalc.getPosition(date, 51.90, 4.49)`) with an hour slider (e.g., `1 July 2025, 08:00–20:00`) over 3DBAG LoD2.2 buildings and placed trees.
-   - Live Impact Panel in `viewer.js`: recompute touched 50 m `heat_cells` (`1 − green_share`), non-overlapping `4 m` crown area (`m²`), and the time-dependent street-canyon dispersion-vs-deposition response ($\Delta C_{\text{tree}}(t)$) for roadside vs. open-park placements.
-3. **Step 3 — Offline Python Scenario Simulation & Verification:**
-   - Add `src/simulate_scenario.py` to ingest exported builder GeoJSON, update `green_ground` / `canopy` in a working copy of `pilot.gpkg`, and run `natcap.invest.urban_cooling_model` (Apache-2.0) alongside `src/rank_trees.py`.
-   - Rebuild the self-contained offline viewer (`npm.cmd --prefix src/viewer run build` + `python -m src.render_viewer ...`), keep `data/pilot/viewer.html` offline-safe, and verify with `pytest` (`src/tests/`) + `npm audit`.
+See [[Rotterdam Wind and Pollution Triage Implementation Plan]] for the FastAPI endpoint contracts (`POST /api/wind-plume`, `GET /api/compliance/alerts`, `POST /api/siting/check`, `GET /api/exposure/advisory`) and the four build tasks.
