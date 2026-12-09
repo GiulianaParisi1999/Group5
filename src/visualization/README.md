@@ -47,9 +47,8 @@ Centrum, Afrikaanderplein.
 The application opens at `/plume`: the full regional wind-driven industrial pollutant
 view from `regional-plume-01`, using the saved `data/plume/rotterdam.json` dataset.
 It is not restricted to the backend's district presets and does not require FastAPI.
-The 3D city map is at `/city`. `/windsim` shows prevailing wind over Rotterdam
-and the port, using either an adjustable saved scenario or a Waalhaven forecast
-sample in Live APIs mode. `/plume` shows industrial dispersion and exposure.
+The 3D city map is at `/city`. The former `/windsim` route redirects to `/plume`,
+where moving particles show wind direction alongside industrial dispersion and exposure.
 The building-scale solver and district API are retained as development tools.
 
 ```bash
