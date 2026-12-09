@@ -41,7 +41,7 @@
 					<span><i class="dot" style:background={THERMAL_COLORS.neutral}></i>Near median</span>
 					<span><i class="dot" style:background={THERMAL_COLORS.warm}></i>Warmer</span>
 				</div>
-				<p>Compared with the study area median of {thermalReference(thermal.samples).toFixed(1)} °C. Select an arrow for temperature, speed and direction.</p>
+				<p>Particle colors are relative to the study area median of {thermalReference(thermal.samples).toFixed(1)} °C. Select a particle for its local forecast or scenario values.</p>
 				<p>{thermal.source}{thermal.valid_at ? ` · ${observedTime(thermal.valid_at)} Amsterdam time · ${thermal.samples.length}/${thermal.expected_samples} forecast points` : ''}</p>
 			{:else if thermalStatus}
 				<p role="status">{thermalStatus}</p>

@@ -7,7 +7,7 @@
 	import { exposure } from './exposure.js';
 	import { PlumeParticleLayer } from './PlumeParticles.js';
 	import { concColor, SITE_TYPES, toLngLat } from './regional.js';
-	import { thermalArrows } from './thermal-wind.js';
+	import { thermalParticles } from './thermal-wind.js';
 
 	// The regional view: stacks, their plumes as particles and a ground-level concentration
 	// overlay, CBS squares and sensitive sites. `ps` holds the controls and receives the results
@@ -20,6 +20,8 @@
 	let map = $state(null);
 	/** @type {PlumeParticleLayer | null} */
 	let particles = null;
+	let thermalPopup;
+	let thermalTime = 0;
 	const canvas = document.createElement('canvas');
 
 	onMount(() => {
@@ -146,28 +148,41 @@
 
 		particles = new PlumeParticleLayer({ id: 'pl-particles', origin });
 		m.addLayer(particles);
-		m.addSource('pl-thermal', { type: 'geojson', data: thermalArrows([]) });
-		for (const [id, width, color] of [
-			['pl-thermal-outline', 6, '#f7fbfa'],
-			['pl-thermal', 3.5, ['get', 'color']]
-		]) {
-			m.addLayer({ id, type: 'line', source: 'pl-thermal',
-				layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': color, 'line-width': width } });
-		}
-		const thermalPopup = new maplibregl.Popup();
-		m.on('click', 'pl-thermal-outline', (e) => {
+		m.addSource('pl-thermal', { type: 'geojson', data: thermalParticles([]) });
+		m.addLayer({ id: 'pl-thermal', type: 'circle', source: 'pl-thermal', paint: {
+			'circle-color': ['get', 'color'], 'circle-radius': 3, 'circle-opacity': .95,
+			'circle-stroke-width': 1, 'circle-stroke-color': '#f7fbfa'
+		} });
+		thermalPopup = new maplibregl.Popup();
+		m.on('click', 'pl-thermal', (e) => {
 			const props = e.features?.[0]?.properties;
 			if (props) thermalPopup.setLngLat(e.lngLat)
 				.setText(`Air temperature ${Number(props.temperature).toFixed(1)} °C at 2 m. Wind ${Number(props.speed).toFixed(1)} m/s from ${props.direction}° at 10 m.`).addTo(m);
-		});
-		m.on('sourcedata', (event) => {
-			if (event.sourceId === 'pl-thermal') thermalPopup.remove();
 		});
 	}
 
 	$effect(() => {
 		const source = /** @type {maplibregl.GeoJSONSource | undefined} */ (map?.getSource('pl-thermal'));
-		source?.setData(thermalArrows(thermal?.samples ?? []));
+		const samples = thermal?.samples ?? [];
+		const playing = ps.playing;
+		if (!source) return;
+		thermalPopup?.remove();
+		source.setData(thermalParticles(samples, thermalTime));
+		if (!samples.length || !playing) return;
+
+		// Keep GeoJSON updates bounded while MapLibre renders the rest of the map.
+		let frame;
+		let previous = performance.now();
+		function animate(now) {
+			if (now - previous >= 50) {
+				thermalTime += Math.min(now - previous, 100) / 1000;
+				previous = now;
+				source.setData(thermalParticles(samples, thermalTime));
+			}
+			frame = requestAnimationFrame(animate);
+		}
+		frame = requestAnimationFrame(animate);
+		return () => cancelAnimationFrame(frame);
 	});
 
     $effect(() => {
