@@ -1,0 +1,16 @@
+{
+  "area": "Afrikaanderwijk, Rotterdam",
+  "scope_note": "A screening map for a limited field-inspection budget. Sites need a municipal feasibility check before planting.",
+  "weather": {
+    "value": "36.0 °C at KNMI Rotterdam",
+    "detail": "Station 344, 1 July 2025, 16:00 CEST. Wind from 170° at 4.0 m/s. Station context for one hour, not a local temperature surface."
+  },
+  "pollution": {
+    "detail": "RIVM GCN modelled annual background, 2025. Native 1 km grid cells clipped to the pilot."
+  },
+  "simulation": {
+    "value": "6,207 → 6,019 MWh/yr cooling",
+    "detail": "SimStadt reference simulation; separate planting layout. Afrikaanderwijk, current-climate weather. Heating demand rose from 29,857 to 30,053 MWh/yr. Rahmawati et al., 2026."
+  },
+  "sources": "Sources: Kadaster/PDOK BGT (CC0 1.0) · CBS Wijk- en Buurtkaart 2025 (CC BY 4.0) · KNMI hourly station 344 · RIVM GCN 2025 (release 1.0) · SimStadt, Rahmawati et al. (2026, Table 6). See sources.md and scenario.md for details."
+}

@@ -1,0 +1,15 @@
+{
+  "name": "group5-city-viewer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "cityjson-threejs-loader": "0.4.0",
+    "three": "0.165.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

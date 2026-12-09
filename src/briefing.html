@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Air Triage · $area</title>
+<style>
+  :root { color-scheme: light; --paper: #f6f4ea; --ink: #172f28; --muted: #4a6055; --line: #c4cbbd; --signal: #086347; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 "Segoe UI", sans-serif; }
+  main { width: min(1240px, 100% - 44px); margin: 0 auto; padding: 28px 0 42px; }
+  h1, h2, p { margin: 0; }
+  h1, h2 { font-family: Georgia, serif; font-weight: normal; }
+  h1 { font-size: clamp(2.4rem, 5vw, 4.5rem); letter-spacing: -.06em; line-height: 1.05; }
+  h2 { font-size: 1.55rem; line-height: 1.15; }
+  p + p { margin-top: 6px; }
+  .eyebrow { font: 700 .73rem/1.4 Consolas, monospace; text-transform: uppercase; letter-spacing: .12em; }
+  .masthead { display: flex; justify-content: space-between; gap: 12px; border-block: 1px solid var(--ink); padding: 8px 0; }
+  header { padding: 23px 0 21px; }
+  header p { color: var(--muted); margin-top: 7px; }
+  .workspace { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  figure { margin: 0; }
+  .map-frame { position: relative; display: grid; place-items: center; padding: 16px; background: #e4e6d9; border: 1px solid var(--line); }
+  svg { display: block; width: min(100%, 57vh); height: auto; }
+  svg path { fill-rule: evenodd; }
+  .boundary { fill: #faf8ea; }
+  .green { fill: #97b894; fill-opacity: .67; }
+  .water { fill: #99c4cc; }
+  .roads { fill: #ddd9ce; }
+  .buildings { fill: #52635a; opacity: .8; }
+  .heat-0 { fill: #dcebc5; } .heat-1 { fill: #eee2ac; } .heat-2 { fill: #efcf83; }
+  .heat-3 { fill: #e8a65f; } .heat-4 { fill: #d78657; }
+  .no2-0 { fill: #b6e4ee; } .no2-1 { fill: #8bc8df; } .no2-2 { fill: #6ea6cb; }
+  .no2-3 { fill: #4a87b4; } .no2-4 { fill: #2e6b96; }
+  #no2-layer { fill-opacity: .63; stroke: #285677; stroke-width: 1.3; }
+  .boundary-outline { fill: none; stroke: #55665a; stroke-width: 1; }
+  .crown { fill: #a7ef70; stroke: #0c6147; stroke-width: 1.4; }
+  .stem { fill: #05402f; }
+  .tree.inspecting .crown { stroke: #f9f8ef; stroke-width: 3; fill: #086347; }
+  .tree.inspecting .stem { fill: #f9f8ef; }
+  .map-key { padding: 9px 0; display: flex; flex-wrap: wrap; column-gap: 13px; row-gap: 5px; font-size: .79rem; }
+  .key { display: inline-flex; gap: 5px; align-items: center; }
+  .swatch { display: inline-block; width: 10px; height: 10px; background: var(--swatch); }
+  .heat-key { width: 55px; background: linear-gradient(90deg, #dcebc5, #efcf83, #d78657); }
+  .muted, .fine { color: var(--muted); }
+  .fine { font-size: .8rem; }
+  .panel { border-top: 2px solid var(--ink); padding-top: 12px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+  button { padding: 7px 10px; color: var(--ink); background: transparent; border: 1px solid var(--line); font: inherit; cursor: pointer; }
+  button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: white; }
+  button:focus-visible, summary:focus-visible, input:focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; }
+  .metrics { display: grid; grid-template-columns: 1fr 1.5fr; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .metrics b { display: block; font-family: Georgia, serif; font-size: 1.8rem; font-weight: normal; line-height: 1.2; color: var(--signal); }
+  .sites { max-height: 245px; overflow: auto; padding: 0; margin: 10px 0 0; list-style: none; }
+  .sites li { border-top: 1px solid var(--line); }
+  summary { cursor: pointer; padding: 7px 3px; }
+  .sites summary b { float: right; }
+  .sites p { padding: 0 5px 5px; font-size: .83rem; }
+  .rank { color: var(--signal); font: 700 .85rem Consolas, monospace; margin: 0 6px; }
+  .evidence { margin-top: 22px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .evidence article { border-top: 1px solid var(--ink); padding-top: 8px; overflow-wrap: anywhere; }
+  .evidence strong { display: block; margin: 6px 0 2px; }
+  footer { margin-top: 20px; border-block: 1px solid var(--line); padding: 9px 0; }
+  [hidden] { display: none !important; }
+  @media (max-width: 760px) {
+    main { width: min(1240px, 100% - 28px); }
+    .workspace { grid-template-columns: 1fr; gap: 16px; }
+    .evidence { grid-template-columns: 1fr 1fr; }
+    svg { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="masthead eyebrow"><span>Air + AI / Municipal field brief</span><span>Rotterdam · Prototype 01</span></div>
+  <header>
+    <h1>$area</h1>
+    <p>$scope_note</p>
+    $viewer_link
+  </header>
+  <div class="workspace">
+    <figure>
+      <div class="map-frame">
+        <svg viewBox="0 0 $width $height" role="img" aria-labelledby="map-title">
+          <title id="map-title">Study area, mapped green cover and proposed tree sites, north up</title>
+          <g class="boundary">$boundary</g>
+          <g id="heat-layer">$heat_cells</g>
+          <g class="green">$green_cover</g>
+          <g class="water">$water</g>
+          <g class="roads">$roads</g>
+          <g class="buildings">$buildings</g>
+          <g class="boundary-outline">$boundary</g>
+          <g id="no2-layer" style="display:none">$no2_cells</g>
+          $markers
+        </svg>
+      </div>
+      <figcaption class="map-key">
+        <span class="key"><i class="swatch" style="--swatch:#52635a"></i>Buildings</span>
+        <span class="key"><i class="swatch" style="--swatch:#97b894"></i>Green ground</span>
+        <span class="key"><i class="swatch" style="--swatch:#ddd9ce"></i>Roads</span>
+        <span class="key"><i class="swatch" style="--swatch:#a7ef70"></i>Proposed crowns</span>
+        <span class="key"><i class="swatch heat-key"></i>Low green cover: 0–1</span>
+      </figcaption>
+      <p class="fine">50 m screening grid. Warmer colours mean less mapped green ground, not higher measured temperature. Unscored cells are left blank.</p>
+      <p class="fine" id="no2-key" hidden>NO₂: darker blue means higher annual modelled background within this pilot. Edges are native 1 km cells clipped to the study area. Hover a cell for its value.</p>
+    </figure>
+    <section class="panel" aria-labelledby="budget-title">
+      <p class="eyebrow">01 / Intervention</p>
+      <h2 id="budget-title">Where to plant first</h2>
+      <div class="controls" role="group" aria-label="Tree budget">
+        <button type="button" data-budget="0" aria-pressed="true">Baseline</button>
+        <button type="button" data-budget="10" aria-pressed="false">10 trees</button>
+        <button type="button" data-budget="20" aria-pressed="false">20 trees</button>
+      </div>
+      <label class="fine"><input id="toggle-heat" type="checkbox" checked> Show low-green-cover layer</label>
+      $no2_toggle
+      <div class="metrics" aria-live="polite">
+        <div><b id="selected-count">0</b> Sites selected</div>
+        <div><b id="crown-area">0 m²</b> Illustrated crown area</div>
+      </div>
+      <p class="fine">$canopy_note</p>
+      <p class="fine">Sensitive building uses were not assessed in this pilot.</p>
+      <p class="fine" id="budget-note">Baseline: no proposed trees shown.</p>
+      <ol class="sites" aria-label="Ranked planting sites">$sites</ol>
+    </section>
+  </div>
+  <section class="evidence" aria-label="Evidence and limitations">
+    <article><p class="eyebrow">02 / Air temperature</p><strong>$weather_value</strong><p class="fine">$weather_detail</p></article>
+    <article><p class="eyebrow">03 / Air quality</p><strong>$pollution_value</strong><p class="fine">$pollution_detail</p></article>
+    <article><p class="eyebrow">04 / Carbon</p><strong>Ambient CO₂ not measured</strong><p class="fine">Potential carbon uptake depends on tree growth and survival.</p></article>
+    <article><p class="eyebrow">05 / SimStadt</p><strong>$simulation_value</strong><p class="fine">$simulation_detail</p></article>
+  </section>
+  <footer class="fine">$sources</footer>
+</main>
+<script>
+  const buttons = [...document.querySelectorAll("button[data-budget]")];
+  const sites = [...document.querySelectorAll(".sites li")];
+  const markers = [...document.querySelectorAll("svg .tree")];
+  const count = document.querySelector("#selected-count");
+  const area = document.querySelector("#crown-area");
+  const budgetNote = document.querySelector("#budget-note");
+
+  function showBudget(budget) {
+    let visible = 0;
+    let crownArea = 0;
+    for (const site of sites) {
+      site.hidden = Number(site.dataset.rank) > budget;
+      if (!site.hidden) {
+        visible += 1;
+        crownArea += Number(site.dataset.area);
+      }
+    }
+    for (const marker of markers) {
+      marker.style.display = Number(marker.dataset.rank) > budget ? "none" : "";
+    }
+    for (const button of buttons) {
+      button.setAttribute("aria-pressed", Number(button.dataset.budget) === budget);
+    }
+    count.textContent = visible;
+    area.textContent = Math.round(crownArea).toLocaleString("en-GB") + " m²";
+    if (!budget) {
+      budgetNote.textContent = "Baseline: no proposed trees shown.";
+    } else if (visible < budget) {
+      budgetNote.textContent = visible + " eligible sites for a budget of " + budget + ".";
+    } else {
+      budgetNote.textContent = "Expand a site to inspect the reason and field checks.";
+    }
+  }
+
+  for (const button of buttons) {
+    button.addEventListener("click", () => showBudget(Number(button.dataset.budget)));
+  }
+  for (const site of sites) {
+    const marker = markers.find((tree) => tree.dataset.rank === site.dataset.rank);
+    const details = site.querySelector("details");
+    details.addEventListener("toggle", () => marker?.classList.toggle("inspecting", details.open));
+  }
+  const heat = document.querySelector("#toggle-heat");
+  const no2 = document.querySelector("#toggle-no2");
+  function showEvidence() {
+    document.querySelector("#heat-layer").style.display = heat.checked ? "" : "none";
+    document.querySelector("#no2-layer").style.display = no2?.checked ? "" : "none";
+    document.querySelector("#no2-key").hidden = !no2?.checked;
+  }
+  heat.addEventListener("change", () => {
+    if (heat.checked && no2) no2.checked = false;
+    showEvidence();
+  });
+  no2?.addEventListener("change", () => {
+    if (no2.checked) heat.checked = false;
+    showEvidence();
+  });
+  showBudget(0);
+</script>
+</body>
+</html>
