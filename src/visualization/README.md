@@ -1,0 +1,147 @@
+# Visualization: Rotterdam map and urban wind prototype
+
+A SvelteKit + MapLibre GL web map of Rotterdam, set up like the flood-twin-lab viewer
+(Svelte 5 runes, `#lib/*` imports, static build, MapLibre worker fix). 3D city models are
+drawn by deck.gl inside the map.
+
+| Layer | Source | Default |
+|---|---|---|
+| 3D Rotterdam buildings (LoD2) | Gemeente Rotterdam, [Rotterdam in 3D](https://www.rotterdam.nl/werken-leren/3d/), public domain | on |
+| 3D Rotterdam trees | same; each tree carries species, crown and trunk diameter (Oct 2023) | on |
+| 3DBAG buildings (LoD2.2) | [3DBAG](https://3dbag.nl) v20250903, TU Delft, CC BY 4.0 | off |
+| OpenStreetMap buildings | basemap footprints extruded by OSM height | off |
+| Afrikaanderplein pilot area | RD New `93700,434900,94200,435400` | on |
+
+Basemap: OpenFreeMap Positron (OpenStreetMap, no API key). Camera presets: Rotterdam,
+Centrum, Afrikaanderplein.
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm run build    # static site in build/
+```
+
+## 3D Tiles workarounds (deck.gl 9.4, loaders.gl 4.5)
+
+- `src/lib/rotterdam-tile3d-layer.js`: draws 3D Rotterdam's composite tiles (`.cmpt`), places
+  its instanced trees, fetches the shared tree models from next to the tiles, and moves models
+  by a tileset's `zOffset`. 3DBAG's heights are above the ellipsoid, so it moves down ≈ 43 m
+  (approximate); 3D Rotterdam's ground is already at 0.
+- `src/lib/glb-meshopt.js`: decompresses 3DBAG's meshopt GLBs before loading; loaders.gl
+  returns broken triangle indices for them.
+- 3D Rotterdam's LoD2 buildings load with `maximumScreenSpaceError: 2` (default 8): the
+  simplified levels 14 and 15 look shattered, so full-detail tiles load from district zoom on.
+  At city-wide zoom the coarse levels still show.
+- 3D Rotterdam's *textured* LoD2 set isn't used: its tiles contain a Cesium-only vector part
+  (`vctr`) that loaders.gl can't parse.
+- deck.gl draws inside MapLibre's canvas (`interleaved: true`), so the 3D models move with the
+  basemap in the same frame and share its depth. deck.gl 9.4 reads `map.transform.height`, which
+  MapLibre 6 dropped; `shimTransform` in `MapLibreMap.svelte` puts it back.
+
+## Adding things
+
+A layer: an entry in `src/lib/layers.svelte.js`, then draw and toggle it in
+`src/lib/MapLibreMap.svelte`. A 3D Tiles source: `src/lib/tiles3d.js`. A camera preset:
+`src/lib/places.js`.
+
+## Urban wind prototype (`/windsim`)
+
+> **Placeholder physics.** The wind, temperature and concentration on this page come from a
+> fake flow model (`scripts/windsim-fake.js`), not from a simulation. The page says so in a red
+> banner while the dataset's manifest has `"synthetic": true`.
+
+GPU wind particles over the Afrikaanderwijk (640 m × 640 m around the pilot area), with
+toggles for pedestrian wind comfort, air temperature and a traffic plume from Paul
+Krugerstraat. The simulation runs offline (later PALM-4U, OpenLB or ENVI-met); the page only
+animates its results, so the site stays static.
+
+```bash
+npm run dev            # writes the placeholder field first (≈ 15 s, once), then http://localhost:5173/windsim
+npm run windsim:fake -- --force   # write it again, e.g. after changing the script
+```
+
+The placeholder field goes to `static/windsim/afrikaanderwijk-fake/` (gitignored, ≈ 21 MB).
+Buildings come from the 3DBAG WFS (LoD1.2 footprints, height = 70th-percentile roof minus
+ground); if that fails, from `data/windsim/afrikaanderwijk-buildings.geojson`.
+
+What the fake model does: a power-law inflow (exponent 0.3), slowed in made-up wakes behind
+buildings, made divergence-free per horizontal layer with a pressure projection, plus a
+rule-of-thumb up- and downdraft on windward faces. Temperature: hourly base plus up to 2 °C
+where it's sheltered and 1.5 °C where it's built up. Concentration: a steady 2D
+advection-diffusion plume at 1.75 m from the street, scaled to 15–75 µg/m³.
+
+Controls and what they do to the data:
+
+- **Direction**: 8 precomputed cases (every 45°). In between, the page mixes the two nearest
+  cases' wind vectors, which is an approximation.
+- **Speed**: scales the wind linearly from the cases' 5 m/s at 10 m. That holds roughly for
+  neutral flow at high Reynolds numbers, not for buoyant (heat-driven) flow. The plume's
+  excess concentration is divided by the same factor (a line source dilutes as 1/U).
+- **Time**: steps through the output times of the time-varying variables (T, c); the wind is
+  steady per case. Play also advances the time every 6 s.
+- **Particles**: 5k–400k wind particles; the plume adds a third as many.
+- **Wind comfort**: Lawson LDDC classes (sitting < 4, standing 4–6, strolling 6–8, business
+  walking 8–10, uncomfortable > 10 m/s) applied to the one wind on screen. A real comfort
+  assessment uses the annual exceedance (5% of hours) over all directions with a local wind
+  climate (KNMI station Rotterdam), which needs all cases and a wind rose.
+
+How it draws: `src/lib/windsim/particles.js` is a MapLibre custom layer in raw WebGL2. Each
+wind case is a 3D float texture (u, v, w, building mask). A transform-feedback pass moves all
+particles on the GPU every frame (second-order Runge-Kutta plus a small random walk) and
+respawns those that age out, leave the grid or hit a building; a second pass draws each as a
+streak along its velocity (at most 12 m long). Overlays are 128 × 128 images, one pixel per
+cell. In the Claude browser pane on an M4 Pro it held 120 fps with 533k particles.
+
+### Wind simulation data format (`windsim-grid`, version 1)
+
+A dataset is a folder with a `manifest.json`, a building mask and one binary file per
+variable, case and time step. Readers and writers: `src/lib/windsim/format.js` (browser,
+generator) and `src/windsim/convert_to_windsim.py` (converter).
+
+```
+afrikaanderwijk-fake/
+  manifest.json
+  mask.bin                 uint8 [nz][ny][nx], 1 inside a building
+  buildings.geojson        optional: the footprints used, with `h` in m above ground
+  d000/u_0000.bin          one folder per case (inflow condition)
+  d000/v_0000.bin
+  d000/w_0000.bin
+  d000/T_0000.bin … T_0003.bin
+  d000/c_0000.bin … c_0003.bin
+  d045/…
+```
+
+Grid: x east, y north, z up, in metres from the south-west corner `origin` (lon, lat). Cell
+(i, j, k) is centred at ((i + ½)·dx, (j + ½)·dy, (k + ½)·dz) above ground; layers are uniform.
+Local metres ↔ lon/lat is an equirectangular projection about the origin. Values are
+little-endian with x varying fastest: `index = i + nx·(j + ny·k)`; a 2D slice is [ny][nx].
+
+Manifest fields:
+
+| Field | Meaning |
+|---|---|
+| `format`, `version` | `"windsim-grid"`, `1` |
+| `synthetic` | `true` for placeholder values; the viewer shows the warning banner |
+| `title`, `notes` | free text; `notes` says how the data was made |
+| `origin` | `{ lon, lat }` of the grid's south-west corner |
+| `grid` | `{ nx, ny, nz, dx, dy, dz }` in cells and metres |
+| `times` | `[{ t, label }]`: seconds since the start, and a display label |
+| `cases` | `[{ id, direction_deg, reference_speed, reference_height }]`, one per run; direction is where the wind comes from, clockwise from north |
+| `variables` | per name: `unit`, `dims` (`"zyx"` 3D or `"yx"` a slice at `height` m), `dtype` (`int16`, `uint16`, `uint8`, `float32`), `scale` and `offset` (value = stored · scale + offset), `steady` (one file per case, `_0000`, valid at every time) |
+| `path` | file template, `"{case}/{var}_{t}.bin"`, `{t}` a 4-digit time index |
+| `mask` | `{ file, dtype: "uint8", dims: "zyx" }` |
+| `buildings` | optional GeoJSON file name |
+| `sources` | optional `[{ type: "line", name, coordinates: [[lon, lat], …] }]` emission sources |
+
+Variables the viewer uses: `u`, `v`, `w` (m/s, 3D, steady) and optionally `T` (°C) and `c`
+(µg/m³) as slices at 1.75 m. Stored as `int16` with scale 0.002 m/s for wind, 0.01 °C and
+0.01 µg/m³, so one 128 × 128 × 24 case is 2.4 MB.
+
+Real output: `python src/windsim/convert_to_windsim.py palm OUT RUN.nc --case d225 --direction 225 --ref-speed 5`
+(or `openlb`), once per inflow direction into the same folder. The writer works
+(`… selftest`); the PALM-4U and OpenLB readers are stubs with TODO lists (unstaggering, uniform
+layers, rotation, averaging, units). Copy the result into `static/windsim/<name>/` and point
+`DATASET` in `src/routes/windsim/+page.svelte` at it.
+
+If the data outgrow static files, a server (for example Rust with axum) can serve the same
+URLs, slicing on request, without changing the viewer.
