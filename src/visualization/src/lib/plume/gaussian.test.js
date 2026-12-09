@@ -49,3 +49,42 @@ test('the grid puts the plume downwind: a west wind (270°) carries it east', ()
 	assert.equal(at(-3000, 0), 0, 'west of the stack');
 	assert.ok(at(3000, 0) > at(3000, 1500), 'peak on the centreline');
 });
+
+// Observed lid. 100 g/s, 3 m/s, D, 20 km downwind: σy = 0.16·20000/√9 = 1066.67 m and
+// σz = 0.14·20000/√7 = 1058.3 m, well past 1.6 L, so the plume is mixed evenly under the lid:
+// C = 100 / (√(2π) · 3 · 1066.67 · 100) · 10⁶ = 124.67 µg/m³ under a 100 m lid, half under 200 m.
+test('a lower lid traps the well-mixed plume in less air: C = Q / (√(2π) u σy L)', () => {
+	close(concentration(100, 20000, 0, 1.5, 50, 3, 'D', 100), 124.67);
+	close(concentration(100, 20000, 0, 1.5, 50, 3, 'D', 200), 124.67 / 2);
+});
+
+test('lid reflections add to the ground-only formula before the plume is well mixed', () => {
+	const ground = concentration(100, 1500, 0, 1.5, 60, 3, 'D');
+	const lid = concentration(100, 1500, 0, 1.5, 60, 3, 'D', 150);
+	assert.ok(lid > ground, `${lid} should exceed ${ground}`);
+});
+
+test('a plume above the observed lid does not reach the ground; the lid has an urban floor', () => {
+	const grid = { nx: 40, ny: 3, dx: 500, x0: 0, y0: -750 };
+	const stack = { x: 0, y: 0, height: 150, buoyancy: 0, q: 100 };
+	const met = { u10: 3, direction: 270, stability: /** @type {const} */ ('D') };
+	const sum = (/** @type {Float32Array} */ f) => f.reduce((a, b) => a + b, 0);
+	assert.equal(sum(gridConcentration({ sources: [stack], grid, met: { ...met, mix: 120 } })[0]), 0);
+	assert.ok(sum(gridConcentration({ sources: [stack], grid, met: { ...met, mix: 400 } })[0]) > 0);
+	assert.equal(effective({ height: 20, buoyancy: 0 }, { ...met, mix: 15 }).He, 20);
+	assert.equal(effective({ height: 300, buoyancy: 0 }, { ...met, mix: 15 }).above, true);
+	const low = { ...stack, height: 20 };
+	const a = sum(gridConcentration({ sources: [low], grid, met: { ...met, mix: 15 } })[0]);
+	const b = sum(gridConcentration({ sources: [low], grid, met: { ...met, mix: 100 } })[0]);
+	close(a, b, 1e-6);
+});
+
+test('travel limits the reach of a steady plume in light wind', () => {
+	const grid = { nx: 60, ny: 1, dx: 1000, x0: 0, y0: -500 };
+	const stack = { x: 0, y: 0, height: 10, buoyancy: 0, q: 100 };
+	const met = { u10: 1, direction: 270, stability: /** @type {const} */ ('D'), mix: 300 };
+	const f = gridConcentration({ sources: [stack], grid, met, travel: 2 })[0];
+	// u at 10 m is 1 m/s: 2 h of travel is 7.2 km.
+	assert.ok(f[5] > 0);
+	assert.equal(f[9], 0);
+});

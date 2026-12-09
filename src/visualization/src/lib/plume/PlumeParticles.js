@@ -12,7 +12,7 @@
 // so small stacks stay visible; brightness carries no meaning beyond "this stack emits".
 
 import * as maplibregl from 'maplibre-gl';
-import { STABILITY, downwind, effective } from './gaussian.js';
+import { downwind, effective, mixingHeight } from './gaussian.js';
 
 /** Briggs urban σ = a·x·(1 + b·x)^c, per stability, for σy and σz (see gaussian.js). */
 const SIGMA = {
@@ -102,7 +102,7 @@ export class PlumeParticleLayer {
 		this.origin = origin;
 		/** @type {PlumeStack[]} */
 		this.stacks = [];
-		this.params = { u10: 5, direction: 240, stability: /** @type {import('./gaussian.js').Stability} */ ('D'), count: 60000, timelapse: 120, playing: true, range: 30000 };
+		this.params = { u10: 5, direction: 240, stability: /** @type {import('./gaussian.js').Stability} */ ('D'), count: 60000, timelapse: 120, playing: true, range: 30000, mix: /** @type {number | undefined} */ (undefined) };
 		this.time = 0;
 		this.dirty = true;
 		this.last = 0;
@@ -184,11 +184,12 @@ export class PlumeParticleLayer {
 	uploadStacks(gl) {
 		const n = Math.max(this.stacks.length, 1);
 		const data = new Float32Array(n * 2 * 4);
-		const met = { u10: this.params.u10, stability: this.params.stability };
+		const met = { u10: this.params.u10, stability: this.params.stability, mix: this.params.mix };
 		this.stacks.forEach((s, k) => {
-			const { He, u } = effective(s, met);
+			const { He, u, above } = effective(s, met);
 			data.set([s.x, s.y, He, u], k * 4);
-			data.set([...s.color, s.visible && s.q > 0 ? 1 : 0], (n + k) * 4);
+			// A plume above an observed lid does not reach the ground: no particles for it.
+			data.set([...s.color, s.visible && s.q > 0 && !above ? 1 : 0], (n + k) * 4);
 		});
 		gl.bindTexture(gl.TEXTURE_2D, this.srcTex ?? null);
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, n, 2, 0, gl.RGBA, gl.FLOAT, data);
@@ -217,7 +218,7 @@ export class PlumeParticleLayer {
 		// Keep float32 precise: wrap the clock well before it loses metres.
 		gl.uniform1f(p.u('u_time'), this.time % 1e6);
 		gl.uniform1f(p.u('u_range'), this.params.range);
-		gl.uniform1f(p.u('u_mix'), STABILITY[this.params.stability].mix);
+		gl.uniform1f(p.u('u_mix'), mixingHeight({ stability: this.params.stability, mix: this.params.mix }));
 		const sg = SIGMA[this.params.stability];
 		gl.uniform1fv(p.u('u_sy'), sg.slice(0, 3));
 		gl.uniform1fv(p.u('u_sz'), sg.slice(3));

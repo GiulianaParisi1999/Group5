@@ -6,6 +6,7 @@
 	import { gridConcentration, kgPerYearToGPerS } from './gaussian.js';
 	import { exposure } from './exposure.js';
 	import { combine, unitFieldsInWorker } from './climate.js';
+	import { isStagnant, metOf } from './episode.js';
 	import { PlumeParticleLayer } from './PlumeParticles.js';
 	import { concColor, SITE_TYPES, toLngLat } from './regional.js';
 	import { addCity3D, addOsmBuildings } from '#lib/city3d.js';
@@ -15,7 +16,10 @@
 	// (see PlumePanel.svelte); `dataset` is the regional dataset (see regional.js).
 	// With `city3d`, the 3D city models are drawn too (choice in `ps.city`), and `view` sets the
 	// starting camera.
-	let { ps, dataset, city3d = false, view = { center: [4.3, 51.9], zoom: 10.3, pitch: 45, bearing: 0 } } = $props();
+	// With `episode` (episode.js) and ps.mode 'episode', the hour ps.hour drives the map: its
+	// fields come in `epFields` ([hour][group], group 1 being the sectors the action curtails),
+	// and with ps.after the action is applied in stagnant hours (ps.share of their emission cut).
+	let { ps, dataset, city3d = false, view = { center: [4.3, 51.9], zoom: 10.3, pitch: 45, bearing: 0 }, episode = null, epFields = null } = $props();
 	/** @type {((visible: Record<string, boolean>) => void) | null} */
 	let showCity = $state(null);
 
@@ -141,6 +145,29 @@
 		particles = new PlumeParticleLayer({ id: 'pl-particles', origin });
 		m.addLayer(particles);
 
+		// Air-quality stations of the episode, for the comparison in the panel.
+		if (episode) {
+			m.addSource('pl-stations', {
+				type: 'geojson',
+				data: {
+					type: 'FeatureCollection',
+					features: episode.stations.map((/** @type {any} */ s) => ({
+						type: 'Feature',
+						properties: { name: s.name.replace(/^Rotterdam-/, '') },
+						geometry: { type: 'Point', coordinates: [s.lon, s.lat] }
+					}))
+				}
+			});
+			m.addLayer({ id: 'pl-stations', type: 'circle', source: 'pl-stations', paint: { 'circle-radius': 5, 'circle-color': '#fff', 'circle-stroke-color': '#17324a', 'circle-stroke-width': 2.5 } });
+			m.addLayer({
+				id: 'pl-stations-label',
+				type: 'symbol',
+				source: 'pl-stations',
+				layout: { 'text-field': ['get', 'name'], 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top' },
+				paint: { 'text-color': '#17324a', 'text-halo-color': '#fff', 'text-halo-width': 1.5 }
+			});
+		}
+
 		if (city3d) {
 			addOsmBuildings(m, underLabels);
 			addCity3D(m).then((f) => (showCity = f));
@@ -188,11 +215,16 @@
 	$effect(() => {
 		const { pollutant, direction, speed, stability, sectors, level, sites, count, playing, mode } = ps;
 		const year = mode === 'year';
+		const ep = mode === 'episode';
+		const hour = ep && episode ? episode.hours[ps.hour] : null;
+		const after = ps.after;
+		const share = ps.share;
 		const m = map;
 		if (!m || !particles) return;
-		// Until the year is worked out, show neither the year nor a leftover single wind.
-		m.setLayoutProperty('pl-conc', 'visibility', year && !units ? 'none' : 'visible');
-		if (year && !units) {
+		// Until the year or the episode is worked out, show neither it nor a leftover single wind.
+		const waiting = (year && !units) || (ep && !epFields);
+		m.setLayoutProperty('pl-conc', 'visibility', waiting ? 'none' : 'visible');
+		if (waiting) {
 			m.setLayoutProperty('pl-particles', 'visibility', 'none');
 			return;
 		}
@@ -209,11 +241,17 @@
 			color: dataset.sectorById[s.sector].rgb,
 			visible: on(s)
 		}));
-		const met = { u10: speed, direction, stability };
-		const field =
-			year && units
-				? combine(units, stacks.map((/** @type {any} */ s) => (s.visible ? s.q : 0)))
-				: gridConcentration({ sources: stacks.filter((/** @type {any} */ s) => s.visible), grid, met })[0];
+		/** @type {{ u10: number, direction: number, stability: import('./gaussian.js').Stability, mix?: number }} */
+		const met = hour ? metOf(hour) : { u10: speed, direction, stability };
+		/** @type {Float32Array} */
+		let field;
+		if (hour && epFields) {
+			const [a, b] = epFields[ps.hour];
+			const f = after && isStagnant(hour) ? 1 - share : 1;
+			field = new Float32Array(a.length);
+			for (let c = 0; c < a.length; c++) field[c] = a[c] + f * b[c];
+		} else if (year && units) field = combine(units, stacks.map((/** @type {any} */ s) => (s.visible ? s.q : 0)));
+		else field = gridConcentration({ sources: stacks.filter((/** @type {any} */ s) => s.visible), grid, met })[0];
 		// The particles show one wind, so they are off for the year.
 		m.setLayoutProperty('pl-particles', 'visibility', year ? 'none' : 'visible');
 
@@ -250,7 +288,7 @@
 		m.setLayoutProperty('pl-sites', 'visibility', sites ? 'visible' : 'none');
 
 		p.setStacks(stacks);
-		p.set({ u10: speed, direction, stability, count, playing });
+		p.set({ u10: met.u10, direction: met.direction, stability: met.stability, mix: met.mix, count, playing });
 		ps.result = { ...result, ranked: result.ranked.slice(0, 15), max, ms: performance.now() - t0, origin };
 	});
 </script>

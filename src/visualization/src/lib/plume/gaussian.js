@@ -15,6 +15,12 @@
 //
 // σy and σz are the Briggs urban curves (McElroy–Pooler), since the area is city and port.
 // Plume rise is Briggs' final rise from the buoyancy flux.
+//
+// Observed lid (`met.mix`, e.g. a smog episode with the hour's reanalysis mixing height): the
+// mixing height L is that value, at least URBAN_MIN_MIX. A plume that rises above L penetrates
+// the inversion and does not reach the ground that hour; one below it is trapped, reflected at
+// the ground and at the lid (image sources ±2nL) until it is well mixed. Without `met.mix` the
+// per-class default L applies as before and the effective height is capped at it.
 
 const G = 9.81;
 
@@ -79,15 +85,30 @@ export function plumeRise(F, u, s) {
 }
 
 /**
- * Effective height and transport wind of a source for one weather situation.
+ * Lowest mixing height taken over the city, m. Reanalysis cells (ERA5, ~30 km) report a few tens
+ * of metres on calm clear nights; the city's heat and roughness keep a mixed layer of about
+ * 100–300 m over the built-up area, so an observed lid is not taken below this.
+ */
+export const URBAN_MIN_MIX = 100;
+
+/**
+ * Mixing height for a weather situation: the observed lid if given, else the class default.
+ * @param {{ stability: Stability, mix?: number }} met
+ */
+export const mixingHeight = (met) => (met.mix === undefined ? STABILITY[met.stability].mix : Math.max(met.mix, URBAN_MIN_MIX));
+
+/**
+ * Effective height and transport wind of a source for one weather situation. With an observed
+ * lid (`met.mix`), `above` says the plume penetrates it and does not reach the ground.
  * @param {{ height: number, buoyancy: number }} src
- * @param {{ u10: number, stability: Stability }} met
- * @returns {{ He: number, u: number }}
+ * @param {{ u10: number, stability: Stability, mix?: number }} met
+ * @returns {{ He: number, u: number, above: boolean }}
  */
 export function effective(src, met) {
 	const u = windAt(met.u10, src.height, met.stability);
-	const He = Math.min(src.height + plumeRise(src.buoyancy, u, met.stability), STABILITY[met.stability].mix);
-	return { He, u };
+	const rise = src.height + plumeRise(src.buoyancy, u, met.stability);
+	const L = mixingHeight(met);
+	return { He: Math.min(rise, L), u, above: met.mix !== undefined && rise > L };
 }
 
 /**
@@ -97,18 +118,23 @@ export function effective(src, met) {
  * @param {number} He effective height, m
  * @param {number} u transport wind, m/s
  * @param {Stability} s
+ * @param {number} [lid] observed mixing height, m: adds reflections at the lid. Omitted: the
+ *   class default, with reflection at the ground only until the plume is well mixed.
  */
-export function concentration(q, x, y, z, He, u, s) {
+export function concentration(q, x, y, z, He, u, s, lid) {
 	if (x < 1) return 0;
 	const [sy, sz] = sigmas(s, x);
 	const lateral = Math.exp((-y * y) / (2 * sy * sy));
 	if (lateral < 1e-9) return 0;
-	const L = STABILITY[s].mix;
+	const L = lid ?? STABILITY[s].mix;
 	let c;
 	if (sz > 1.6 * L) {
 		c = (q / (Math.sqrt(2 * Math.PI) * u * sy * L)) * lateral;
 	} else {
-		const vert = Math.exp(-((z - He) ** 2) / (2 * sz * sz)) + Math.exp(-((z + He) ** 2) / (2 * sz * sz));
+		const g = (/** @type {number} */ d) => Math.exp(-(d * d) / (2 * sz * sz));
+		let vert = 0;
+		const n = lid === undefined ? 0 : 2;
+		for (let k = -n; k <= n; k++) vert += g(z - He + 2 * k * L) + g(z + He + 2 * k * L);
 		c = (q / (2 * Math.PI * u * sy * sz)) * lateral * vert;
 	}
 	return c * 1e6;
@@ -134,19 +160,23 @@ export function downwind(deg) {
  * @param {{ x: number, y: number, height: number, buoyancy: number, q: number, group?: number }[]} o.sources
  *   local metres, q in g/s; `group` (optional) picks the output layer, e.g. a sector
  * @param {{ nx: number, ny: number, dx: number, x0: number, y0: number }} o.grid cell centres at x0 + (i + 0.5)·dx
- * @param {{ u10: number, direction: number, stability: Stability }} o.met
+ * @param {{ u10: number, direction: number, stability: Stability, mix?: number }} o.met `mix`: observed lid, m
  * @param {number} [o.z] receptor height, m (default 1.5)
  * @param {number} [o.groups] number of output layers (default 1)
+ * @param {number} [o.travel] hours of travel a steady plume is followed for: limits the reach in
+ *   light winds, where a steady plume over 60 km would take a day (default: no limit)
  * @returns {Float32Array[]} one nx·ny field per group, µg/m³, row-major from the south-west
  */
-export function gridConcentration({ sources, grid, met, z = 1.5, groups = 1 }) {
+export function gridConcentration({ sources, grid, met, z = 1.5, groups = 1, travel = Infinity }) {
 	const { nx, ny, dx, x0, y0 } = grid;
 	const out = Array.from({ length: groups }, () => new Float32Array(nx * ny));
 	const [ex, ey] = downwind(met.direction);
-	const maxReach = 60000;
+	const lid = met.mix === undefined ? undefined : mixingHeight(met);
 	for (const src of sources) {
 		if (!(src.q > 0)) continue;
-		const { He, u } = effective(src, met);
+		const { He, u, above } = effective(src, met);
+		if (above) continue;
+		const maxReach = Math.min(60000, u * 3600 * travel);
 		const field = out[src.group ?? 0];
 		for (let j = 0; j < ny; j++) {
 			const ry = y0 + (j + 0.5) * dx - src.y;
@@ -157,7 +187,7 @@ export function gridConcentration({ sources, grid, met, z = 1.5, groups = 1 }) {
 				const across = -rx * ey + ry * ex;
 				// Beyond 4σy the contribution is below exp(−8): skip the exponentials.
 				if (Math.abs(across) > 4 * sigmas(met.stability, along)[0] + dx) continue;
-				field[j * nx + i] += concentration(src.q, along, across, z, He, u, met.stability);
+				field[j * nx + i] += concentration(src.q, along, across, z, He, u, met.stability, lid);
 			}
 		}
 	}

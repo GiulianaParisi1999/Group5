@@ -317,3 +317,42 @@ Checked in the browser pane: with a 5 m/s south-west wind and neutral air, the h
 contribution is 33 µg/m³, near the Pernis refineries. 489,330 residents get at least 1 µg/m³,
 and the highest-ranked sites are schools in Pernis. With a north-east wind the plumes go out to
 sea and that drops to 35,315.
+
+## Smog episode triage (`/smog`)
+
+A real stagnant-air episode over Rotterdam, hour by hour: the January 2017 winter smog
+(20–25 January, 144 hours), replayed with the 2024 emissions of the regional dataset ("what if
+this weather came back"). The page answers: who to warn first, and which sources to ask to cut
+back during the stagnant hours.
+
+```bash
+npm run plume:episode   # KNMI, ERA5 (Open-Meteo) and Luchtmeetnet → data/plume/episode-2017-01.json
+```
+
+- **Weather per hour:** wind and Pasquill class from KNMI station 344, as for the typical year,
+  and the mixing height from ERA5 (boundary-layer height over the city, via Open-Meteo). Mean
+  wind 2.3 m/s, 15 calm hours, mean mixing height 169 m, down to 15 m on calm nights.
+- **The lid** (`gaussian.js`, `met.mix`): the mixing height is taken as at least 100 m over the
+  city (`URBAN_MIN_MIX`). A plume that rises above it does not reach the ground that hour; one
+  below it is reflected at the ground and the lid until it is well mixed. Each hour's steady
+  plume is followed for 6 hours of travel. Build-up from day to day is not modelled.
+- **Finding:** under the lid it is the low stacks that reach people, not the big emitters. With
+  NOx at 1 µg/m³, switching refining or power off in the stagnant hours avoids 0% of the
+  person-hours (their 100–150 m stacks sit above the lid); storage and transport (15–40 m, 199 t
+  NOx a year) avoids 24%. Stack heights are assumed per sector, so this rests on that assumption.
+- **Action:** in stagnant hours (wind ≤ 2 m/s and lid ≤ 200 m, 72 of 144), cut a share of the
+  chosen sectors' emissions. Default: half of metals, storage and transport, and other industry.
+  For PM10 at 5 µg/m³ that avoids 49% of the person-hours and of the child-hours above the level.
+- **Triage list:** sensitive sites ranked by hours above the level; a click goes to the first
+  such hour.
+- **Check against measurements:** episode means at the Luchtmeetnet stations against the model.
+  For SO₂, the industrial tracer, the model ranks the four stations in the measured order
+  (Spearman ρ = 1.0, only four stations): Geulhaven most, Hoogvliet least. Magnitudes are 6 to
+  400 times lower than measured (background, ships and 2017 emissions are not in the model). Hourly timing at a point is not
+  reproduced (r ≈ 0): one airport wind misses narrow plumes. Geulhaven measured 326 µg/m³ SO₂ at
+  noon on 21 January as the lid lifted to 335 m; the model has the Pernis plume about 40° off.
+- **Speed:** a worker computes the 144 hourly fields in about 1–3 s whenever the pollutant or
+  the sectors change; level, share and hour then update at once.
+- **Code:** `src/lib/plume/episode.js`, `episode-worker.js`, `SmogView.svelte`,
+  `SmogControls.svelte`, `SmogTriage.svelte`; tests in `episode.test.js` and
+  `gaussian.test.js`.
