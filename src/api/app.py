@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from time import time
 from src.windsim import sources
 from src.windsim.sources import DataMode
 from typing import Any
@@ -23,6 +24,7 @@ from src.windsim.live_data import (
     DISTRICTS,
     DistrictConfig,
     district_emitters,
+    fetch_thermal_wind,
 )
 from src.windsim.solver import (
     SimulationGrid,
@@ -129,6 +131,19 @@ def data_context(district: str = "waalhaven", mode: DataMode = "dataset", refres
 @app.get("/api/weather/live")
 def live_weather(district: str = "waalhaven", mode: DataMode = "live"):
     return sources.context(_get_district(district), mode)
+
+
+@lru_cache(maxsize=2)
+def _thermal_wind_for_period(cache_period: int):
+    return fetch_thermal_wind()
+
+
+@app.get("/api/weather/thermal-wind")
+def thermal_wind():
+    try:
+        return _thermal_wind_for_period(int(time()) // 300)
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @app.get("/api/compliance/alerts")

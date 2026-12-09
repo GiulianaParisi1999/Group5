@@ -7,11 +7,12 @@
 	import { exposure } from './exposure.js';
 	import { PlumeParticleLayer } from './PlumeParticles.js';
 	import { concColor, SITE_TYPES, toLngLat } from './regional.js';
+	import { thermalArrows } from './thermal-wind.js';
 
 	// The regional view: stacks, their plumes as particles and a ground-level concentration
 	// overlay, CBS squares and sensitive sites. `ps` holds the controls and receives the results
 	// (see PlumePanel.svelte); `dataset` is the regional dataset (see regional.js).
-	let { ps, dataset, observations = null } = $props();
+	let { ps, dataset, observations = null, thermal = null } = $props();
 
 	/** @type {HTMLDivElement} */
 	let container;
@@ -145,7 +146,29 @@
 
 		particles = new PlumeParticleLayer({ id: 'pl-particles', origin });
 		m.addLayer(particles);
+		m.addSource('pl-thermal', { type: 'geojson', data: thermalArrows([]) });
+		for (const [id, width, color] of [
+			['pl-thermal-outline', 6, '#f7fbfa'],
+			['pl-thermal', 3.5, ['get', 'color']]
+		]) {
+			m.addLayer({ id, type: 'line', source: 'pl-thermal',
+				layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': color, 'line-width': width } });
+		}
+		const thermalPopup = new maplibregl.Popup();
+		m.on('click', 'pl-thermal-outline', (e) => {
+			const props = e.features?.[0]?.properties;
+			if (props) thermalPopup.setLngLat(e.lngLat)
+				.setText(`Air temperature ${Number(props.temperature).toFixed(1)} °C at 2 m. Wind ${Number(props.speed).toFixed(1)} m/s from ${props.direction}° at 10 m.`).addTo(m);
+		});
+		m.on('sourcedata', (event) => {
+			if (event.sourceId === 'pl-thermal') thermalPopup.remove();
+		});
 	}
+
+	$effect(() => {
+		const source = /** @type {maplibregl.GeoJSONSource | undefined} */ (map?.getSource('pl-thermal'));
+		source?.setData(thermalArrows(thermal?.samples ?? []));
+	});
 
     $effect(() => {
         const source = map?.getSource('pl-observed');

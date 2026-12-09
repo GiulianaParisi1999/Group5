@@ -30,6 +30,10 @@ export function fetchDistricts() {
 	return getJson('/api/districts');
 }
 
+export function fetchThermalWind() {
+	return getJson('/api/weather/thermal-wind');
+}
+
 /** @param {string} district */
 export function fetchLiveWeather(district) {
 	return getJson(`/api/weather/live?district=${encodeURIComponent(district)}`);

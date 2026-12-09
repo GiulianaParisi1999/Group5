@@ -4,6 +4,8 @@
 	import PlumePanel from '#lib/plume/PlumePanel.svelte';
 	import { dataMode } from '#lib/data-source.js';
 	import { loadRegional } from '#lib/plume/regional.js';
+	import { fetchThermalWind } from '#lib/windsim/api.js';
+	import { savedThermalWind } from './thermal-wind.js';
 
 	// Regional industrial plumes: where the port's stacks blow, and who lives, learns or is cared
 	// for there. A screening model (gaussian.js) on the dataset from scripts/plume-data.js.
@@ -18,12 +20,36 @@
 		sectors: /** @type {Record<string, boolean>} */ ({}),
 		level: 1,
 		sites: true,
+		thermal: false,
 		count: 60000,
 		playing: typeof window === 'undefined' || !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
 		/** @type {any} */
 		result: null
 	});
 	const loading = loadRegional(DATASET);
+    let liveThermal = $state(null);
+    let thermalStatus = $state('');
+    let thermalAttempt = $state(0);
+    let thermal = $derived(!ps.thermal ? null : $dataMode === 'live' ? liveThermal : savedThermalWind(ps.direction, ps.speed));
+
+    $effect(() => {
+        const enabled = ps.thermal;
+        const mode = $dataMode;
+        const attempt = thermalAttempt;
+        liveThermal = null;
+        thermalStatus = '';
+        if (!enabled || mode !== 'live') return;
+        let active = true;
+        thermalStatus = 'Loading temperature and wind forecast…';
+        fetchThermalWind().then(result => {
+            if (!active) return;
+            liveThermal = result;
+            thermalStatus = '';
+        }).catch(() => {
+            if (active) thermalStatus = 'Temperature and wind forecast unavailable.';
+        });
+        return () => { active = false; };
+    });
     let observations = $state(null);
     function receiveData(result) {
         observations = result;
@@ -39,8 +65,8 @@
 	{#await loading}
 		<p class="msg">Loading wind and emissions data…</p>
 	{:then dataset}
-		<PlumeMap {ps} {dataset} {observations} />
-		<PlumePanel {ps} {dataset} ondata={receiveData} />
+		<PlumeMap {ps} {dataset} {observations} {thermal} />
+		<PlumePanel {ps} {dataset} {thermal} {thermalStatus} retryThermal={() => thermalAttempt++} ondata={receiveData} />
 	{:catch err}
 		<p class="msg err">{err.message}</p>
 	{/await}

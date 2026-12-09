@@ -49,6 +49,10 @@ view from `regional-plume-01`, using the saved `data/plume/rotterdam.json` datas
 It is not restricted to the backend's district presets and does not require FastAPI.
 The 3D city map is at `/city`. The former `/windsim` route redirects to `/plume`,
 where moving particles show wind direction alongside industrial dispersion and exposure.
+Enable **Warm and cool airflow** on `/plume` to see temperature-colored wind arrows.
+Live APIs uses HARMONIE 2 m temperatures and 10 m wind from the same forecast hour
+across the study area. Saved datasets uses an illustrative temperature gradient.
+Colors show differences from the median temperature of all available samples.
 The building-scale solver and district API are retained as development tools.
 
 ```bash

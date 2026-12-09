@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import json
+import math
 import os
 from pathlib import Path
 from typing import Any
@@ -354,6 +355,49 @@ def fetch_buildings(cfg: DistrictConfig, timeout_s: float = 6.0) -> dict[str, An
     except (httpx.HTTPError, ValueError, KeyError):
         pass
     return _synthetic_district_buildings(cfg)
+
+
+def fetch_thermal_wind(timeout_s: float = 10.0) -> dict[str, Any]:
+    """Sample one forecast hour across a fixed Rotterdam and Rijnmond grid."""
+    locations = [(round(4.00 + col * .075, 3), round(51.84 + row * .04, 3))
+                 for row in range(4) for col in range(9)]
+    params = {
+        "latitude": ",".join(str(lat) for _, lat in locations),
+        "longitude": ",".join(str(lon) for lon, _ in locations),
+        "hourly": "temperature_2m,wind_speed_10m,wind_direction_10m",
+        "forecast_hours": 1,
+        "timezone": "UTC",
+        "wind_speed_unit": "ms",
+        "temperature_unit": "celsius",
+        "models": "knmi_harmonie_arome_netherlands",
+    }
+    try:
+        with httpx.Client(timeout=timeout_s) as client:
+            response = client.get(OPEN_METEO_URL, params=params)
+            response.raise_for_status()
+            rows = response.json()
+        if not isinstance(rows, list) or len(rows) != len(locations):
+            raise ValueError("Invalid forecast grid")
+        samples = []
+        valid_time = None
+        for (lon, lat), row in zip(locations, rows):
+            hourly = row["hourly"]
+            values = [hourly[key][0] for key in ("temperature_2m", "wind_speed_10m", "wind_direction_10m")]
+            if any(value is None or not math.isfinite(value) for value in values):
+                continue
+            sample_time = datetime.fromisoformat(hourly["time"][0]).replace(tzinfo=timezone.utc).isoformat()
+            if valid_time is not None and sample_time != valid_time:
+                continue
+            valid_time = sample_time
+            temp, speed, direction = values
+            samples.append({"lon": lon, "lat": lat, "temperature_c": temp,
+                            "speed_m_s": speed, "direction_deg": direction})
+        if not samples:
+            raise ValueError("No valid forecast samples")
+    except (httpx.HTTPError, ValueError, TypeError, KeyError, IndexError) as exc:
+        raise ValueError("Temperature and wind forecast unavailable.") from exc
+    return {"source": "Open-Meteo KNMI HARMONIE", "valid_at": valid_time,
+            "expected_samples": len(locations), "samples": samples}
 
 
 def fetch_live_weather(cfg: DistrictConfig, timeout_s: float = 5.0) -> dict[str, Any]:

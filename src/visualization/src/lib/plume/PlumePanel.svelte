@@ -3,10 +3,12 @@
 	import DataSourcePanel from '../DataSourcePanel.svelte';
 	import { STABILITY } from './gaussian.js';
 	import { SITE_TYPES, concColor } from './regional.js';
+	import { THERMAL_COLORS, thermalReference } from './thermal-wind.js';
+	import { observedTime } from '../data-source.js';
 
 	// Floats over the map: weather, pollutant and sector controls, the exposure summary and the
 	// sites with the highest modelled contribution.
-	let { ps, dataset, ondata = (data) => {} } = $props();
+	let { ps, dataset, thermal = null, thermalStatus = '', retryThermal = () => {}, ondata = (data) => {} } = $props();
 
 	const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 	let compass = $derived(COMPASS[Math.round(ps.direction / 45) % 8]);
@@ -30,6 +32,23 @@
 </script>
 
 <MapPanel title="Industrial plume screening" eyebrow="ROTTERDAM &amp; RIJNMOND">
+	<div class="thermal">
+		<label class="check"><input type="checkbox" bind:checked={ps.thermal} /> Warm and cool airflow</label>
+		{#if ps.thermal}
+			{#if thermal}
+				<div class="thermal-key" aria-label="Airflow temperature legend">
+					<span><i class="dot" style:background={THERMAL_COLORS.cool}></i>Cooler</span>
+					<span><i class="dot" style:background={THERMAL_COLORS.neutral}></i>Near median</span>
+					<span><i class="dot" style:background={THERMAL_COLORS.warm}></i>Warmer</span>
+				</div>
+				<p>Compared with the study area median of {thermalReference(thermal.samples).toFixed(1)} °C. Select an arrow for temperature, speed and direction.</p>
+				<p>{thermal.source}{thermal.valid_at ? ` · ${observedTime(thermal.valid_at)} Amsterdam time · ${thermal.samples.length}/${thermal.expected_samples} forecast points` : ''}</p>
+			{:else if thermalStatus}
+				<p role="status">{thermalStatus}</p>
+				{#if thermalStatus.includes('unavailable')}<button onclick={retryThermal}>Retry forecast</button>{/if}
+			{/if}
+		{/if}
+	</div>
 	<DataSourcePanel inventoryYear={dataset.emission_year} {ondata} />
 	<div class="section-label">Model scenario</div>
 	<label class="row">
@@ -122,6 +141,10 @@
 </MapPanel>
 
 <style>
+    .thermal { padding: 8px 0 12px; border-bottom: 1px solid var(--line); }
+    .thermal .check { font-weight: 650; min-height: 30px; }
+    .thermal p { color: var(--muted); font-size: .75rem; line-height: 1.5; margin: 8px 0 0; }
+    .thermal-key { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 8px; font-size: .75rem; }
     .row { display: block; margin-top: 16px; }
     .row span { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 7px; }
     .row input[type='range'], .row select { width: 100%; }
