@@ -46,14 +46,56 @@ A layer: an entry in `src/lib/layers.svelte.js`, then draw and toggle it in
 
 ## Urban wind prototype (`/windsim`)
 
-> **Placeholder physics.** The wind, temperature and concentration on this page come from a
-> fake flow model (`scripts/windsim-fake.js`), not from a simulation. The page says so in a red
-> banner while the dataset's manifest has `"synthetic": true`.
-
 GPU wind particles over the Afrikaanderwijk (640 m × 640 m around the pilot area), with
 toggles for pedestrian wind comfort, air temperature and a traffic plume from Paul
-Krugerstraat. The simulation runs offline (later PALM-4U, OpenLB or ENVI-met); the page only
-animates its results, so the site stays static.
+Krugerstraat. The wind comes from one of two sources, switched in the panel:
+
+- **Live solver** (default): a coarse lattice-Boltzmann LES that runs on your GPU in the page
+  and re-solves the flow when you turn the wind. Orange banner: *not validated*.
+- **Precomputed (fake)**: the placeholder dataset below, standing in for offline PALM-4U,
+  OpenLB or ENVI-met runs. Red banner: *placeholder physics*. Only this mode has temperature
+  and concentration so far.
+
+The site stays static either way: no backend.
+
+### Live solver
+
+`src/lib/windsim/lbm.js`: D3Q19 lattice Boltzmann with BGK collision and a Smagorinsky eddy
+viscosity (C_s = 0.17), in WebGL2 fragment shaders. Lattice Boltzmann needs cubic cells, so the
+solver regroups the dataset's 2.5 m layers into 5 m cubes: 128 × 128 × 12 cells over the same
+640 m × 640 m × 60 m, with the building mask resampled. The pedestrian level is the lowest
+cell (0–5 m). The 19
+populations per cell sit in five RGBA32F 3D textures; one time step draws all 24 layers, each
+fragment pulling its populations from its neighbours and relaxing them. A last pass writes the
+velocity in m/s and the mask into the RGBA16F texture the particles read.
+
+Boundaries: buildings and ground are bounce-back walls; whatever enters from outside (sides
+and top) is the undisturbed power-law inflow profile (exponent 0.3). The inflow is 0.05
+lattice units at 10 m; with the flow taken as Reynolds-independent, the result is scaled to the
+speed slider. Turning the direction lets the running flow adapt (about 5–10 s to settle).
+The panel shows steps per second and whether the pedestrian-level mean speed has settled
+(at least two flow-throughs and < 0.5% change per second). The page gives the solver as many steps per frame as keep about
+60 fps, and at most 3 once it has settled.
+
+Checked in the Claude browser pane on an M4 Pro: about 1,400 steps/s while settling and 360/s
+once settled, at 100–120 fps (400k particles: about 100 fps); a restart settles in about 5 s.
+With a 5 m/s south-west wind the mean speed in the lowest cell is 0.63 m/s (about 20% of open
+terrain at 1.75 m) with peaks of 3.3 m/s, and above the roofs the wind stays within 1.4× the
+inflow. Not compared with measurements or another model.
+
+Caveats (why the banner says *not validated*): 5 m cells resolve blocks and streets, not the
+flow along walls, and the lowest cell spans 0–5 m, so "pedestrian level" is that cell's mean;
+buildings are staircased to 5 m in height; no wall functions or surface roughness; the inflow
+has no turbulence; no buoyancy, temperature or pollutant transport yet (the plume particles
+are coloured by age). Next steps: a passive scalar for the plume, finer cells (2.5 m cubes are
+4× the cells and memory), a sponge layer at the outflow, and a comparison with a PALM-4U run of
+the same area.
+
+### Precomputed placeholder field
+
+> **Placeholder physics.** The wind, temperature and concentration in this mode come from a
+> fake flow model (`scripts/windsim-fake.js`), not from a simulation. The page says so in a red
+> banner while the dataset's manifest has `"synthetic": true`.
 
 ```bash
 npm run dev            # writes the placeholder field first (≈ 15 s, once), then http://localhost:5173/windsim

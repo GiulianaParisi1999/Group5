@@ -7,8 +7,9 @@
 // velocity, coloured by wind speed or, for the plume, by concentration.
 //
 // Two particle sets share the wind textures: `wind` fills the whole grid, `plume` is released
-// along a street line. The wind of a direction between two precomputed cases is a weighted mix
-// of the two (an approximation, not a simulation).
+// along a street line. The wind comes either from precomputed cases (a direction between two
+// is a weighted mix of the two, an approximation) or, with `live`, from an LbmSolver that
+// runs a few time steps before each frame in the same WebGL context (see lbm.js).
 
 import * as maplibregl from 'maplibre-gl';
 
@@ -141,6 +142,8 @@ void main() {
 	vec3 rgb;
 	if (u_colorBy == 0) {
 		rgb = ramp(length(vel.xy) / u_speedMax);
+	} else if (u_colorBy == 2) {
+		rgb = plumeRamp(1.0 - age / 60.0);
 	} else {
 		float c = texture(u_conc, p.xy / u_size.xy).r;
 		rgb = plumeRamp((c - u_concRange.x) / (u_concRange.y - u_concRange.x));
@@ -189,7 +192,17 @@ export class WindParticleLayer {
 		this.map = null;
 		/** @type {WebGL2RenderingContext | null} */
 		this.gl = null;
-		this.params = { speedScale: 1, playing: true, windCount: 60000, plumeCount: 0, mix: 0, trail: 2.5, width: 1.3 };
+		this.params = { speedScale: 1, playing: true, windCount: 60000, plumeCount: 0, mix: 0, trail: 2.5, width: 1.3, live: false, liveSteps: 12, settled: false };
+		this.frameMs = 16.7; // smoothed frame interval, for the solver's step budget
+		this.steps = 8;
+		/** @type {import('./lbm.js').LbmSolver | null} the live solver, set by the page */
+		this.solver = null;
+		/** @type {((s: { u: Float32Array, v: Float32Array } | null) => void) | null} */
+		this.sliceRequest = null;
+		this.sliceHeight = 1.75;
+		/** @type {number | undefined} */
+		this.mixNow = undefined;
+		this.liveNow = false;
 		/** @type {Map<string, WebGLTexture>} */
 		this.fields = new Map();
 		/** @type {[string, string]} */
@@ -225,6 +238,13 @@ export class WindParticleLayer {
 		this.map?.triggerRepaint();
 	}
 
+	/** Read the live solver's wind at `height` m on the next frame. @param {number} height @param {(s: { u: Float32Array, v: Float32Array } | null) => void} done */
+	requestSlice(height, done) {
+		this.sliceHeight = height;
+		this.sliceRequest = done;
+		this.map?.triggerRepaint();
+	}
+
 	/** @param {Partial<typeof this.params>} p */
 	set(p) {
 		Object.assign(this.params, p);
@@ -253,6 +273,7 @@ export class WindParticleLayer {
 	/** @param {maplibregl.Map} _map @param {WebGL2RenderingContext} gl */
 	onRemove(_map, gl) {
 		for (const t of this.fields.values()) gl.deleteTexture(t);
+		this.solver?.dispose(gl);
 		for (const s of Object.values(this.sets ?? {})) if (s) freeSet(gl, s);
 		gl.deleteTexture(this.concTex ?? null);
 		gl.deleteBuffer(this.corners ?? null);
@@ -264,11 +285,34 @@ export class WindParticleLayer {
 	render(gl, options) {
 		if (!this.update || !this.draw || !this.sets) return;
 		this.upload(gl);
-		const a = this.fields.get(this.active[0]);
-		const b = this.fields.get(this.active[1]) ?? a;
+		let a = this.fields.get(this.active[0]);
+		let b = this.fields.get(this.active[1]) ?? a;
+		let mix = this.params.mix;
+		const live = this.params.live && this.solver && !this.solver.error;
+		if (live && this.solver) {
+			// Step budget: as many solver steps per frame as keep about 60 fps (fewer once the
+			// flow has settled, when extra steps only refine it).
+			const max = this.params.settled ? 3 : this.params.liveSteps;
+			if (this.frameMs > 18) this.steps = Math.max(1, this.steps - 1);
+			else if (this.frameMs < 15) this.steps = Math.min(max, this.steps + 1);
+			this.steps = Math.min(this.steps, max);
+			const tex = this.solver.update(gl, this.params.playing ? this.steps : 0);
+			if (tex) {
+				a = b = tex;
+				mix = 0;
+			}
+			if (this.sliceRequest) {
+				const done = this.sliceRequest;
+				this.sliceRequest = null;
+				done(this.solver.readSlice(gl, this.sliceHeight));
+			}
+		}
 		if (!a || !b) return;
+		this.mixNow = mix;
+		this.liveNow = Boolean(live);
 
 		const now = performance.now();
+		if (this.last) this.frameMs = 0.9 * this.frameMs + 0.1 * Math.min(now - this.last, 100);
 		const dt = this.params.playing && this.last ? Math.min((now - this.last) / 1000, 0.05) : 0;
 		this.last = now;
 
@@ -367,7 +411,8 @@ export class WindParticleLayer {
 		gl.uniform2f(prog.u('u_viewport'), viewport[0], viewport[1]);
 		gl.uniform1f(prog.u('u_trail'), plume ? 0.8 : this.params.trail);
 		gl.uniform1f(prog.u('u_width'), plume ? 2.2 : this.params.width);
-		gl.uniform1i(prog.u('u_colorBy'), plume ? 1 : 0);
+		// The live solver has no concentration yet: colour the plume by age instead.
+		gl.uniform1i(prog.u('u_colorBy'), plume ? (this.liveNow ? 2 : 1) : 0);
 		gl.uniform1f(prog.u('u_speedMax'), 10);
 		gl.uniform1i(prog.u('u_conc'), 2);
 		gl.uniform2f(prog.u('u_concRange'), this.concRange[0], this.concRange[1]);
@@ -385,7 +430,7 @@ export class WindParticleLayer {
 	fieldUniforms(gl, prog, plume) {
 		gl.uniform1i(prog.u('u_fieldA'), 0);
 		gl.uniform1i(prog.u('u_fieldB'), 1);
-		gl.uniform1f(prog.u('u_mix'), this.params.mix);
+		gl.uniform1f(prog.u('u_mix'), this.mixNow ?? this.params.mix);
 		gl.uniform3f(prog.u('u_size'), this.size[0], this.size[1], this.size[2]);
 		gl.uniform1f(prog.u('u_scale'), this.params.speedScale);
 		gl.uniform1f(prog.u('u_maxAge'), plume ? 90 : 25);

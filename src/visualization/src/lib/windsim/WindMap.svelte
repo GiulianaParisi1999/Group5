@@ -6,6 +6,7 @@
 	import { openDataset, casesAround } from './data.js';
 	import { localToLngLat, lngLatToLocal } from './format.js';
 	import { WindParticleLayer } from './particles.js';
+	import { LbmSolver } from './lbm.js';
 	import { LAWSON, HEAT_RANGE, heatColor, plumeColor, paint } from './overlays.js';
 	import { datasetBaseUrl } from './api.js';
 
@@ -26,6 +27,8 @@
 	let map = $state(null);
 	/** @type {WindParticleLayer | null} */
 	let particles = null;
+	/** @type {LbmSolver | null} */
+	let solver = null;
 	let error = $state('');
 	let loadedDistrict = $state('');
 
@@ -187,6 +190,8 @@
 			grid: manifest.grid,
 			line: line ? line.coordinates.map(([lon, lat]) => lngLatToLocal(o, lon, lat)) : []
 		});
+		solver = new LbmSolver({ grid: manifest.grid, mask: d.mask, refSpeed: manifest.cases[0].reference_speed });
+		particles.solver = solver;
 		m.addLayer(particles);
 
 		// Operational overlays: industrial emitters, Luchtmeetnet stations, hotspot, factory siting & receptors.
@@ -294,7 +299,8 @@
 	// Update GPU wind particles and ground raster overlays on control changes.
 	let token = 0;
 	$effect(() => {
-		const { direction, speed, time, comfort, heat, plume, count, playing } = ws;
+		const { direction, speed, time, comfort, heat, plume, count, playing, mode } = ws;
+		const live = mode === 'live';
 		if (!data || !particles || !map) return;
 		const d = data;
 		const p = particles;
@@ -311,13 +317,15 @@
 			p.addField(a, wa.rgba);
 			p.addField(b, wb.rgba);
 			p.useFields(a, b, mix);
-			p.set({ speedScale: scale, playing, windCount: count, plumeCount: plume ? Math.round(count / 3) : 0 });
+			p.set({ speedScale: scale, playing, windCount: count, plumeCount: plume ? Math.round(count / 3) : 0, live });
+			if (solver && solver.direction !== direction) p.set({ settled: false });
+			solver?.setDirection(direction);
 
 			const { nx, ny } = manifest.grid;
 			const n2 = nx * ny;
 			const lerp = (/** @type {Float32Array} */ x, /** @type {Float32Array} */ y, /** @type {number} */ c) => x[c] * (1 - mix) + y[c] * mix;
 
-			if (comfort) {
+			if (comfort && !live) {
 				paint(canvases.comfort, nx, ny, d.groundMask, (c) => {
 					const s = Math.hypot(lerp(wa.pedU, wb.pedU, c), lerp(wa.pedV, wb.pedV, c)) * scale;
 					const cls = LAWSON.find((l) => s < l.max) ?? LAWSON[LAWSON.length - 1];
@@ -325,7 +333,7 @@
 				});
 				updateImage(m, 'comfort');
 			}
-			if (heat && manifest.variables.T) {
+			if (heat && !live && manifest.variables.T) {
 				const [ta, tb] = await Promise.all([d.variable(a, 'T', time), d.variable(b, 'T', time)]);
 				if (mine !== token) return;
 				paint(canvases.heat, nx, ny, d.groundMask, (c) => [
@@ -334,7 +342,7 @@
 				]);
 				updateImage(m, 'heat');
 			}
-			if (plume && manifest.variables.c) {
+			if (plume && !live && manifest.variables.c) {
 				const [ca, cb] = await Promise.all([d.variable(a, 'c', time), d.variable(b, 'c', time)]);
 				if (mine !== token) return;
 				const conc = new Float32Array(n2);
@@ -351,7 +359,8 @@
 				});
 				updateImage(m, 'plume');
 			}
-			for (const id of OVERLAYS) m.setLayoutProperty(`ws-${id}`, 'visibility', ws[id] ? 'visible' : 'none');
+			// Live: only comfort (from the solver, below); heat and concentration are precomputed only.
+			for (const id of OVERLAYS) m.setLayoutProperty(`ws-${id}`, 'visibility', ws[id] && (!live || id === 'comfort') ? 'visible' : 'none');
 			if (m.getLayer('ws-source')) m.setLayoutProperty('ws-source', 'visibility', plume ? 'visible' : 'none');
 		})().catch((err) => (error = err.message));
 	});
@@ -428,6 +437,61 @@
 		}
 	});
 
+	// Live solver: once a second, read the pedestrian-level wind back from the GPU for the
+	// comfort map and the panel's progress numbers.
+	$effect(() => {
+		if (ws.mode !== 'live' || !data || !particles || !map) return;
+		const d = data;
+		const p = particles;
+		const m = map;
+		const { nx, ny } = d.manifest.grid;
+		let lastSteps = solver?.steps ?? 0;
+		let lastTime = performance.now();
+		let lastMean = 0;
+		const id = setInterval(() => {
+			p.requestSlice(1.75, (s) => {
+				if (!solver) return;
+				const now = performance.now();
+				if (solver.steps < lastSteps) lastSteps = lastMean = 0; // restarted
+				const stepsPerSec = ((solver.steps - lastSteps) / (now - lastTime)) * 1000;
+				lastSteps = solver.steps;
+				lastTime = now;
+				if (!s) {
+					ws.solver = { steps: solver.steps, stepsPerSec: 0, change: 0, error: solver.error ?? '' };
+					return;
+				}
+				const scale = ws.speed / d.manifest.cases[0].reference_speed;
+				let sum = 0;
+				let n = 0;
+				for (let c = 0; c < nx * ny; c++)
+					if (!d.groundMask[c]) {
+						sum += Math.hypot(s.u[c], s.v[c]);
+						n++;
+					}
+				const mean = sum / Math.max(n, 1);
+				// Settled: at least two flow-throughs of the grid, and the mean barely changing.
+				const flowThroughs = (solver.steps * solver.u0) / nx;
+				const change = lastMean && flowThroughs >= 2 ? Math.abs(mean - lastMean) / mean : 1;
+				ws.solver = { steps: solver.steps, stepsPerSec, change, error: solver.error ?? '' };
+				p.set({ settled: change < 0.005 });
+				lastMean = mean;
+				if (ws.comfort) {
+					paint(canvases.comfort, nx, ny, d.groundMask, (c) => {
+						const speed = Math.hypot(s.u[c], s.v[c]) * scale;
+						const cls = LAWSON.find((l) => speed < l.max) ?? LAWSON[LAWSON.length - 1];
+						return [...cls.color, 255];
+					});
+					updateImage(m, 'comfort');
+				}
+			});
+		}, 1000);
+		return () => clearInterval(id);
+	});
+
+	/** Start the live solver again from the inflow profile. */
+	export function resetSolver() {
+		solver?.reset();
+	}
 	/** @param {maplibregl.Map} m @param {string} id */
 	function updateImage(m, id) {
 		const src = /** @type {maplibregl.ImageSource} */ (m.getSource(`ws-${id}`));
@@ -438,6 +502,10 @@
 <div class="map" class:crosshair={ws.tab === 'siting'} bind:this={container}></div>
 {#if info?.backendOffline}
 	<div class="banner">BACKEND OFFLINE: showing local Afrikaanderwijk fallback (start FastAPI on port 8000 for live Rotterdam checks)</div>
+{:else if ws.mode === 'live'}
+	<div class="banner live" title="D3Q19 lattice Boltzmann with a Smagorinsky LES on 5 m cells, in the browser. Not validated against measurements or PALM-4U.">
+		LIVE COARSE SOLVER: 5 m lattice Boltzmann, not validated
+	</div>
 {:else if info?.synthetic}
 	<div class="banner" title={info.notes}>PLACEHOLDER PHYSICS: synthetic wind, not simulation results</div>
 {/if}
@@ -467,6 +535,9 @@
 		white-space: nowrap;
 		border-radius: 4px;
 		box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+	}
+	.banner.live {
+		background: #a15c00;
 	}
 	.error {
 		position: absolute;

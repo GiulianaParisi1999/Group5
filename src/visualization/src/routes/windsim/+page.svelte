@@ -14,9 +14,11 @@
 	const FALLBACK_DATASET = asset(/** @type {any} */ ('windsim/afrikaanderwijk-fake/'));
 
 	const ws = $state({
+		mode: /** @type {'live' | 'precomputed'} */ ('live'),
+		solver: { steps: 0, stepsPerSec: 0, change: 1, error: '' },
 		district: 'waalhaven',
 		tab: /** @type {'wind' | 'alerts' | 'siting' | 'exposure'} */ ('wind'),
-		direction: 225,
+		direction: 225, // south-west, the prevailing wind in Rotterdam
 		speed: 5,
 		time: 1,
 		count: 30000,
@@ -36,6 +38,8 @@
 
 	/** @type {any} */
 	let info = $state(null);
+	/** @type {WindMap | undefined} */
+	let windMap = $state();
 	/** @type {any[]} */
 	let districts = $state([
 		{ id: 'waalhaven', name: 'Waalhaven / Maashaven Industrial Belt', center: [4.448, 51.8915] },
@@ -135,9 +139,9 @@
 		}
 	});
 
-	// Step time slider while playing.
+	// While playing, step through the output times (precomputed/backend mode only; the live GPU wind is steady).
 	$effect(() => {
-		if (!ws.playing || !info?.times?.length) return;
+		if (!ws.playing || ws.mode === 'live' || !info?.times?.length) return;
 		const n = info.times.length;
 		const id = setInterval(() => (ws.time = (ws.time + 1) % n), 6000);
 		return () => clearInterval(id);
@@ -149,7 +153,7 @@
 </svelte:head>
 
 <div class="page">
-	<WindMap {ws} bind:info fallbackDataset={FALLBACK_DATASET} {compliance} {sitingResult} {exposure} />
+	<WindMap bind:this={windMap} {ws} bind:info fallbackDataset={FALLBACK_DATASET} {compliance} {sitingResult} {exposure} />
 	<WindPanel
 		{ws}
 		{info}
@@ -159,6 +163,7 @@
 		{sitingResult}
 		{exposure}
 		{syncingWeather}
+		onreset={() => windMap?.resetSolver()}
 		onSyncWeather={syncWeather}
 		onTestSitingCenter={testSitingCenter}
 	/>
