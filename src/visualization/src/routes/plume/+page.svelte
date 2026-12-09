@@ -2,6 +2,7 @@
 	import { asset } from '$app/paths';
 	import PlumeMap from '#lib/plume/PlumeMap.svelte';
 	import PlumePanel from '#lib/plume/PlumePanel.svelte';
+	import { dataMode } from '#lib/data-source.js';
 	import { loadRegional } from '#lib/plume/regional.js';
 
 	// Regional industrial plumes: where the port's stacks blow, and who lives, learns or is cared
@@ -18,11 +19,20 @@
 		level: 1,
 		sites: true,
 		count: 60000,
-		playing: true,
+		playing: typeof window === 'undefined' || !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
 		/** @type {any} */
 		result: null
 	});
 	const loading = loadRegional(DATASET);
+    let observations = $state(null);
+    function receiveData(result) {
+        observations = result;
+        const wind = result?.weather?.current;
+        if (wind && $dataMode === 'live') {
+            ps.direction = Math.round(wind.wind_direction_deg) % 360;
+            ps.speed = Math.min(15, Math.max(1, Number(wind.wind_speed_m_s.toFixed(1))));
+        }
+    }
 </script>
 
 <svelte:head>
@@ -33,8 +43,8 @@
 	{#await loading}
 		<p class="msg">Loading the regional dataset…</p>
 	{:then dataset}
-		<PlumeMap {ps} {dataset} />
-		<PlumePanel {ps} {dataset} />
+		<PlumeMap {ps} {dataset} {observations} />
+		<PlumePanel {ps} {dataset} ondata={receiveData} />
 	{:catch err}
 		<p class="msg err">{err.message}</p>
 	{/await}

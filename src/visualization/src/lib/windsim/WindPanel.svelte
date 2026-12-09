@@ -1,4 +1,6 @@
 <script>
+	import DataSourcePanel from '../DataSourcePanel.svelte';
+	import { dataMode } from '../data-source.js';
 	import { LAWSON, HEAT_RANGE, heatColor, plumeColor } from './overlays.js';
 
 	let {
@@ -9,9 +11,9 @@
 		compliance = null,
 		sitingResult = null,
 		exposure = null,
-		syncingWeather = false,
+		checkerError = '',
 		onreset = () => {},
-		onSyncWeather = () => {},
+		ondata = (data) => {},
 		onTestSitingCenter = () => {}
 	} = $props();
 
@@ -29,16 +31,18 @@
 	});
 </script>
 
-<section class="panel">
+<section class="analysis-panel wind-panel">
 	<button class="head" onclick={() => (open = !open)} aria-expanded={open}>
-		<span>Rotterdam Wind &amp; Pollution</span>
+		<span><small class="eyebrow">DISTRICT WORKSPACE</small>Local wind &amp; exposure</span>
 		<span>{open ? '▾' : '▸'}</span>
 	</button>
 
 	{#if open}
-		<div class="modes" role="radiogroup" aria-label="Wind source">
-			<button class:active={live} role="radio" aria-checked={live} onclick={() => (ws.mode = 'live')}>Live GPU (LBM)</button>
-			<button class:active={!live} role="radio" aria-checked={!live} onclick={() => (ws.mode = 'precomputed')}>Backend 3D (NO₂ / Heat)</button>
+		<DataSourcePanel district={ws.district} {ondata} />
+		<div class="section-label">Computation</div>
+		<div class="modes" role="group" aria-label="Computation">
+			<button class:active={live} aria-pressed={live} onclick={() => (ws.mode = 'live')}>GPU wind</button>
+			<button class:active={!live} aria-pressed={!live} onclick={() => (ws.mode = 'precomputed')}>Saved fields / model</button>
 		</div>
 		{#if live}
 			<div class="solver">
@@ -54,31 +58,22 @@
 		{/if}
 		<label class="row">
 			<span>District</span>
-			<select bind:value={ws.district}>
+			<select bind:value={ws.district} disabled={$dataMode === 'dataset'}>
 				{#each districts as d (d.id)}
 					<option value={d.id}>{d.name}</option>
 				{/each}
 			</select>
 		</label>
 
-		<div class="tabs" role="tablist">
-			<button class:active={ws.tab === 'wind'} onclick={() => (ws.tab = 'wind')}>Wind</button>
-			<button class:active={ws.tab === 'alerts'} onclick={() => (ws.tab = 'alerts')}>Alerts</button>
-			<button class:active={ws.tab === 'siting'} onclick={() => (ws.tab = 'siting')}>Factory</button>
-			<button class:active={ws.tab === 'exposure'} onclick={() => (ws.tab = 'exposure')}>Public</button>
+		<div class="tabs" role="group" aria-label="Analysis view">
+			<button aria-pressed={ws.tab === 'wind'} class:active={ws.tab === 'wind'} onclick={() => (ws.tab = 'wind')}>Wind</button>
+			<button aria-pressed={ws.tab === 'alerts'} class:active={ws.tab === 'alerts'} onclick={() => (ws.tab = 'alerts')}>Alerts</button>
+			<button aria-pressed={ws.tab === 'siting'} class:active={ws.tab === 'siting'} onclick={() => (ws.tab = 'siting')}>Factory</button>
+			<button aria-pressed={ws.tab === 'exposure'} class:active={ws.tab === 'exposure'} onclick={() => (ws.tab = 'exposure')}>Public</button>
 		</div>
 
+		{#if checkerError && ws.tab !== 'wind'}<p class="fake" role="status">{checkerError}</p>{/if}
 		{#if ws.tab === 'wind'}
-			<button class="sync" onclick={onSyncWeather} disabled={syncingWeather}>
-				{syncingWeather ? 'Syncing HARMONIE + Luchtmeetnet…' : 'Sync Live Rotterdam Wind'}
-			</button>
-			{#if weatherData?.weather}
-				<p class="meta">
-					{weatherData.weather.source} ({weatherData.weather.source_mode}) ·
-					{weatherData.weather.current.temperature_c}°C ·
-					{weatherData.weather.current.wind_speed_m_s} m/s @ {weatherData.weather.current.wind_direction_deg}°
-				</p>
-			{/if}
 
 			<label class="row">
 				<span>Direction <b>{ws.direction}° {compass}</b></span>
@@ -98,7 +93,7 @@
 				<span>Particles <b>{(ws.count / 1000).toFixed(0)}k</b></span>
 				<input type="range" min="5000" max="400000" step="5000" bind:value={ws.count} />
 			</label>
-			<button class="play" onclick={() => (ws.playing = !ws.playing)}>{ws.playing ? '❚❚ Pause' : '▶ Play'}</button>
+			<button class="play" onclick={() => (ws.playing = !ws.playing)}>{ws.playing ? 'Pause particles' : 'Play particles'}</button>
 
 			<div class="legend">
 				<span>Wind speed</span>
@@ -118,7 +113,7 @@
 				</ul>
 			{/if}
 
-			<label class="check"><input type="checkbox" bind:checked={ws.heat} disabled={live} /> Coupled heat map (1.75 m){live ? ' · switch to Backend 3D' : ''}</label>
+			<label class="check"><input type="checkbox" bind:checked={ws.heat} disabled={live} /> Coupled heat map (1.75 m){live ? ' · use saved fields / model' : ''}</label>
 			{#if ws.heat && !live}
 				<div class="legend">
 					<div class="bar" style:background={gradient(heatColor)}></div>
@@ -128,7 +123,7 @@
 
 			<label class="check"><input type="checkbox" bind:checked={ws.plume} /> Industrial &amp; road plumes (NO₂)</label>
 			{#if ws.plume && live}
-				<p class="note">Live GPU: particles show flow paths (switch to Backend 3D for NO₂ µg/m³ concentration grid).</p>
+				<p class="note">Live GPU: particles show flow paths (use saved fields / model for NO₂ µg/m³ concentration grid).</p>
 			{:else if ws.plume}
 				<div class="legend">
 					<div class="bar" style:background={gradient(plumeColor)}></div>
@@ -139,7 +134,7 @@
 			{#if live}
 				<p class="fake live">Live wind from a coarse, unvalidated 5 m GPU LBM solver. Comfort classes are for this one wind.</p>
 			{:else if info?.synthetic}
-				<p class="fake">Offline fallback active: all values are synthetic placeholders, not simulation results.</p>
+				<p class="fake">Saved dataset: wind, heat and NO₂ fields are illustrative placeholders, not measurements.</p>
 			{/if}
 		{:else if ws.tab === 'alerts'}
 			<label class="row">
@@ -244,236 +239,35 @@
 </section>
 
 <style>
-	.panel {
-		position: absolute;
-		top: 10px;
-		left: 10px;
-		z-index: 10;
-		width: 19.5rem;
-		max-height: calc(100% - 40px);
-		overflow-y: auto;
-		padding: 0.6rem 0.8rem;
-		background: rgba(255, 255, 255, 0.96);
-		border-radius: 6px;
-		box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
-		font-size: 0.84rem;
-	}
-	.head {
-		all: unset;
-		cursor: pointer;
-		display: flex;
-		justify-content: space-between;
-		width: 100%;
-		font-weight: 700;
-		color: #17324a;
-	}
-	.tabs {
-		display: grid;
-		grid-template-columns: repeat(4, 1fr);
-		gap: 0.25rem;
-		margin-top: 0.55rem;
-	}
-	.tabs button {
-		padding: 0.3rem 0.2rem;
-		border: 1px solid #cbd5e1;
-		border-radius: 4px;
-		background: #f8fafc;
-		font-size: 0.76rem;
-		cursor: pointer;
-	}
-	.tabs button.active {
-		background: #17324a;
-		color: #fff;
-		border-color: #17324a;
-		font-weight: 600;
-	}
-	.modes {
-		display: flex;
-		gap: 0.25rem;
-		margin-top: 0.5rem;
-	}
-	.modes button {
-		flex: 1;
-		padding: 0.2rem 0.3rem;
-		border: 1px solid #17324a;
-		border-radius: 4px;
-		background: #fff;
-		color: #17324a;
-		cursor: pointer;
-		font-size: 0.78rem;
-	}
-	.modes button.active {
-		background: #17324a;
-		color: #fff;
-	}
-	.solver {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.2rem 0.6rem;
-		margin-top: 0.4rem;
-		font-size: 0.75rem;
-		color: #444;
-	}
-	.solver .settled {
-		color: #2e7d32;
-		font-weight: 600;
-	}
-	.solver .err {
-		color: #b3261e;
-	}
-	.reset {
-		margin-left: auto;
-		padding: 0.05rem 0.4rem;
-		border: 1px solid #999;
-		border-radius: 3px;
-		background: #fff;
-		cursor: pointer;
-		font-size: 0.72rem;
-	}
-	.fake.live {
-		background: #fff3e0;
-		color: #a15c00;
-	}
-	.row {
-		display: block;
-		margin-top: 0.5rem;
-	}
-	.row span {
-		display: flex;
-		justify-content: space-between;
-		margin-bottom: 0.15rem;
-	}
-	.row input,
-	.row select {
-		width: 100%;
-		box-sizing: border-box;
-		padding: 0.2rem;
-	}
-	.sync,
-	.play {
-		margin-top: 0.55rem;
-		width: 100%;
-		padding: 0.35rem;
-		border: 1px solid #17324a;
-		border-radius: 4px;
-		background: #17324a;
-		color: #fff;
-		cursor: pointer;
-		font-size: 0.8rem;
-	}
-	.sync {
-		background: #0f4c81;
-		border-color: #0f4c81;
-	}
-	.check {
-		display: block;
-		margin-top: 0.55rem;
-		cursor: pointer;
-	}
-	.legend {
-		margin-top: 0.35rem;
-	}
-	.bar {
-		height: 8px;
-		border-radius: 2px;
-	}
-	.ticks {
-		display: flex;
-		justify-content: space-between;
-		color: #555;
-		font-size: 0.72rem;
-	}
-	.classes {
-		list-style: none;
-		margin: 0.3rem 0 0;
-		padding: 0;
-		font-size: 0.78rem;
-	}
-	.classes i {
-		display: inline-block;
-		width: 10px;
-		height: 10px;
-		margin-right: 0.35rem;
-		border-radius: 2px;
-	}
-	.classes small {
-		color: #666;
-	}
-	.meta {
-		margin: 0.45rem 0 0;
-		font-size: 0.77rem;
-		color: #334155;
-		line-height: 1.35;
-	}
-	.subhead {
-		margin: 0.55rem 0 0.25rem;
-		font-size: 0.78rem;
-		color: #17324a;
-	}
-	.list {
-		list-style: none;
-		padding: 0;
-		margin: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 0.3rem;
-	}
-	.list li {
-		padding: 0.3rem 0.4rem;
-		border-radius: 4px;
-		background: #f1f5f9;
-		font-size: 0.76rem;
-	}
-	.list li.flagged {
-		background: #fdecea;
-		border-left: 3px solid #b3261e;
-	}
-	.small {
-		color: #475569;
-		font-size: 0.71rem;
-	}
-	.badge {
-		margin-top: 0.55rem;
-		padding: 0.4rem 0.5rem;
-		border-radius: 4px;
-		font-weight: 700;
-		font-size: 0.8rem;
-		background: #e2e8f0;
-		color: #0f172a;
-	}
-	.badge.danger,
-	.shares .danger {
-		background: #fdecea;
-		color: #b3261e;
-	}
-	.badge.warn,
-	.shares .warn {
-		background: #fff3e0;
-		color: #c65102;
-	}
-	.badge.ok,
-	.shares .ok {
-		background: #e8f5e9;
-		color: #1b5e20;
-	}
-	.shares {
-		display: grid;
-		grid-template-columns: repeat(3, 1fr);
-		gap: 0.25rem;
-		margin-top: 0.45rem;
-		text-align: center;
-		font-size: 0.74rem;
-		font-weight: 600;
-	}
-	.shares span {
-		padding: 0.25rem;
-		border-radius: 4px;
-	}
-	.note {
-		margin: 0.45rem 0 0;
-		color: #64748b;
-		font-size: 0.71rem;
-		line-height: 1.3;
-	}
+    .solver { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; font-size: .75rem; color: var(--muted); }
+    .solver .settled { color: var(--accent); }
+    .reset { margin-left: auto; }
+    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 14px 0; margin-top: 8px; border-bottom: 1px solid var(--line); }
+    .tabs button { font-size: .75rem; padding: 8px 2px; }
+    .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .row { display: block; margin-top: 16px; }
+    .row span { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 7px; }
+    .row input, .row select { width: 100%; box-sizing: border-box; }
+    .sync, .play { width: 100%; margin-top: 16px; }
+    .check { display: block; margin-top: 14px; cursor: pointer; line-height: 1.6; }
+    .legend { margin-top: 12px; }
+    .bar { height: 7px; border-radius: 2px; }
+    .ticks { display: flex; justify-content: space-between; font-size: .6875rem; color: var(--muted); margin-top: 5px; }
+    .classes { list-style: none; padding: 0; line-height: 1.8; }
+    .classes i { display: inline-block; height: 9px; width: 9px; margin-right: 7px; border-radius: 2px; }
+    .classes small { margin-left: 5px; }
+    .meta { font-size: .8125rem; line-height: 1.6; margin-top: 14px; }
+    .subhead { font-size: .8125rem; margin: 20px 0 8px; }
+    .list { list-style: none; padding: 0; margin: 0; }
+    .list li { padding: 10px 0; border-bottom: 1px solid var(--line); font-size: .75rem; line-height: 1.6; }
+    .list li.flagged { color: var(--warning-ink); }
+    .small { font-size: .6875rem; color: var(--muted); }
+    .badge { padding: 12px; background: var(--surface-subtle); margin-top: 14px; border-radius: 5px; font-weight: 600; }
+    .badge.danger, .shares .danger { color: oklch(43% .12 30); background: oklch(95% .025 30); }
+    .badge.warn, .shares .warn { color: var(--warning-ink); background: var(--warning-bg); }
+    .badge.ok, .shares .ok { color: var(--accent); background: var(--accent-soft); }
+    .shares { display: flex; gap: 6px; margin-top: 14px; font-size: .6875rem; }
+    .shares span { flex: 1; padding: 9px 5px; border-radius: 4px; text-align: center; }
+    .note { font-size: .75rem; color: var(--muted); line-height: 1.55; margin: 10px 0 0; }
+    .fake { font-size: .75rem; padding: 12px; margin-top: 16px; border-radius: 5px; line-height: 1.55; background: var(--warning-bg); color: var(--warning-ink); }
 </style>

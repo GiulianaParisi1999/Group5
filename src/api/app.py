@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from src.windsim import sources
+from src.windsim.sources import DataMode
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query
@@ -21,10 +23,6 @@ from src.windsim.live_data import (
     DISTRICTS,
     DistrictConfig,
     district_emitters,
-    fetch_buildings,
-    fetch_live_weather,
-    fetch_luchtmeetnet_rotterdam,
-    load_sensitive_receptors,
 )
 from src.windsim.solver import (
     SimulationGrid,
@@ -54,6 +52,7 @@ app.add_middleware(
 
 
 class SitingRequest(BaseModel):
+    mode: DataMode = "dataset"
     district: str = Field(default="waalhaven", description="Rotterdam district preset ID")
     lon: float | None = Field(default=None, description="Proposed factory longitude (WGS84)")
     lat: float | None = Field(default=None, description="Proposed factory latitude (WGS84)")
@@ -72,22 +71,25 @@ def _get_district(district_id: str) -> DistrictConfig:
 
 
 @lru_cache(maxsize=16)
-def _cached_district_geometry(district_id: str) -> tuple[dict[str, Any], np.ndarray, list[dict[str, Any]], list[dict[str, Any]]]:
+def _cached_district_geometry(district_id: str, mode: DataMode = "dataset") -> tuple[dict[str, Any], np.ndarray, list[dict[str, Any]], list[dict[str, Any]]]:
     cfg = _get_district(district_id)
-    buildings = fetch_buildings(cfg)
+    try:
+        buildings = sources.buildings(cfg, mode)
+        receptors = sources.receptors(cfg, mode) if mode == "dataset" else []
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     origin_lon, origin_lat = grid_origin(cfg)
     nx = int(round(cfg.size_m / cfg.dx))
     ny = int(round(cfg.size_m / cfg.dy))
     mask = rasterize_buildings(buildings, origin_lon, origin_lat, nx, ny, cfg.nz, cfg.dx, cfg.dy, cfg.dz)
     emitters = district_emitters(cfg)
-    receptors = load_sensitive_receptors(cfg)
     return buildings, mask, emitters, receptors
 
 
 @lru_cache(maxsize=64)
-def _cached_sim(district_id: str, direction_deg: float, speed_m_s: float, ambient_temp_c: float) -> SimulationGrid:
+def _cached_sim(district_id: str, direction_deg: float, speed_m_s: float, ambient_temp_c: float, mode: DataMode = "dataset") -> SimulationGrid:
     cfg = _get_district(district_id)
-    buildings, mask, emitters, _ = _cached_district_geometry(district_id)
+    buildings, mask, emitters, _ = _cached_district_geometry(district_id, mode)
     return solve_wind_and_plume(
         cfg=cfg,
         buildings=buildings,
@@ -119,33 +121,46 @@ def list_districts() -> list[dict[str, Any]]:
     ]
 
 
+@app.get("/api/data/context")
+def data_context(district: str = "waalhaven", mode: DataMode = "dataset", refresh: bool = False):
+    return sources.context(_get_district(district), mode, refresh)
+
+
 @app.get("/api/weather/live")
-def live_weather(district: str = Query(default="waalhaven")) -> dict[str, Any]:
-    cfg = _get_district(district)
-    weather = fetch_live_weather(cfg)
-    stations = fetch_luchtmeetnet_rotterdam()
-    return {"district": cfg.id, "weather": weather, "air_stations": stations}
+def live_weather(district: str = "waalhaven", mode: DataMode = "live"):
+    return sources.context(_get_district(district), mode)
 
 
 @app.get("/api/compliance/alerts")
 def compliance_alerts(
     district: str = Query(default="waalhaven"),
+    mode: DataMode = "dataset",
     direction_deg: float = Query(default=225.0, ge=0.0, lt=360.0),
     speed_m_s: float = Query(default=5.0, ge=0.5, le=30.0),
     ambient_temp_c: float = Query(default=28.0),
     standard: str = Query(default="eu_2030", pattern="^(dutch|eu_2030)$"),
 ) -> dict[str, Any]:
-    sim = _cached_sim(district, round(direction_deg, 1), round(speed_m_s, 1), round(ambient_temp_c, 1))
-    stations = fetch_luchtmeetnet_rotterdam()
-    return check_compliance(sim, stations, standard=standard)
+    sim = _cached_sim(district, round(direction_deg, 1), round(speed_m_s, 1), round(ambient_temp_c, 1), mode)
+    try:
+        stations = sources.context(_get_district(district), mode)["air_stations"]
+        if stations is None:
+            raise ValueError("Chemical measurements unavailable. Select Saved datasets or retry the live source.")
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {**check_compliance(sim, stations, standard=standard), "data_source": sources.provenance(_get_district(district), mode)}
 
 
 @app.post("/api/siting/check")
 def siting_check(req: SitingRequest) -> dict[str, Any]:
-    _, _, _, receptors = _cached_district_geometry(req.district)
-    sim = _cached_sim(req.district, round(req.direction_deg, 1), round(req.speed_m_s, 1), 28.0)
+    _, _, _, receptors = _cached_district_geometry(req.district, req.mode)
+    sim = _cached_sim(req.district, round(req.direction_deg, 1), round(req.speed_m_s, 1), 28.0, req.mode)
     try:
-        return check_factory_siting(
+        if req.mode == "live":
+            try:
+                receptors = sources.receptors(_get_district(req.district), "live")
+            except ValueError as exc:
+                raise HTTPException(status_code=503, detail=str(exc)) from exc
+        result = check_factory_siting(
             sim=sim,
             receptors=receptors,
             lon=req.lon,
@@ -155,6 +170,7 @@ def siting_check(req: SitingRequest) -> dict[str, Any]:
             emission_class=req.emission_class,
             standard=req.standard,
         )
+        return {**result, "data_source": sources.provenance(_get_district(req.district), req.mode)}
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -162,23 +178,29 @@ def siting_check(req: SitingRequest) -> dict[str, Any]:
 @app.get("/api/exposure/advisory")
 def exposure_advisory(
     district: str = Query(default="waalhaven"),
+    mode: DataMode = "dataset",
     direction_deg: float = Query(default=225.0, ge=0.0, lt=360.0),
     speed_m_s: float = Query(default=5.0, ge=0.5, le=30.0),
     ambient_temp_c: float = Query(default=28.0),
     group: str = Query(default="pregnant", pattern="^(general|pregnant|respiratory)$"),
 ) -> dict[str, Any]:
-    sim = _cached_sim(district, round(direction_deg, 1), round(speed_m_s, 1), round(ambient_temp_c, 1))
-    stations = fetch_luchtmeetnet_rotterdam()
-    return compute_exposure_advisory(sim, stations, group=group)
+    sim = _cached_sim(district, round(direction_deg, 1), round(speed_m_s, 1), round(ambient_temp_c, 1), mode)
+    try:
+        stations = sources.context(_get_district(district), mode)["air_stations"]
+        if stations is None:
+            raise ValueError("Chemical measurements unavailable. Select Saved datasets or retry the live source.")
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {**compute_exposure_advisory(sim, stations, group=group), "data_source": sources.provenance(_get_district(district), mode)}
 
 
 # ── windsim-grid v1 dynamic endpoints (consumed directly by WindMap.svelte / format.js) ─────
 
 
 @app.get("/api/windsim/{district}/manifest.json")
-def windsim_manifest(district: str) -> JSONResponse:
+def windsim_manifest(district: str, mode: DataMode = "dataset") -> JSONResponse:
     cfg = _get_district(district)
-    _, _, emitters, _ = _cached_district_geometry(district)
+    _, _, emitters, _ = _cached_district_geometry(district, mode)
     times = [
         {"t": 0, "label": "12:00"},
         {"t": 7200, "label": "14:00"},
@@ -186,23 +208,24 @@ def windsim_manifest(district: str) -> JSONResponse:
         {"t": 21600, "label": "18:00"},
     ]
     manifest = build_windsim_manifest(cfg, emitters, COMPASS_CASES, times, synthetic=False)
+    manifest["data_source"] = sources.provenance(cfg, mode)
     return JSONResponse(manifest)
 
 
 @app.get("/api/windsim/{district}/mask.bin")
-def windsim_mask(district: str) -> Response:
-    _, mask, _, _ = _cached_district_geometry(district)
+def windsim_mask(district: str, mode: DataMode = "dataset") -> Response:
+    _, mask, _, _ = _cached_district_geometry(district, mode)
     return Response(content=np.ascontiguousarray(mask, dtype=np.uint8).tobytes(), media_type="application/octet-stream")
 
 
 @app.get("/api/windsim/{district}/buildings.geojson")
-def windsim_buildings(district: str) -> JSONResponse:
-    buildings, _, _, _ = _cached_district_geometry(district)
+def windsim_buildings(district: str, mode: DataMode = "dataset") -> JSONResponse:
+    buildings, _, _, _ = _cached_district_geometry(district, mode)
     return JSONResponse(buildings)
 
 
 @app.get("/api/windsim/{district}/{case_id}/{filename}")
-def windsim_variable(district: str, case_id: str, filename: str) -> Response:
+def windsim_variable(district: str, case_id: str, filename: str, mode: DataMode = "dataset") -> Response:
     if not filename.endswith(".bin") or "_" not in filename:
         raise HTTPException(status_code=404, detail="Invalid binary asset name.")
     var_name, step_part = filename[:-4].split("_", 1)
@@ -220,5 +243,23 @@ def windsim_variable(district: str, case_id: str, filename: str) -> Response:
     # Diurnal temperature curve across the 4 steps (12:00, 14:00, 16:00, 18:00).
     temp_by_step = {0: 27.5, 1: 30.0, 2: 32.5, 3: 29.0}
     ambient_temp = temp_by_step.get(t_idx, 28.0)
-    sim = _cached_sim(district, float(case["direction_deg"]), float(case["reference_speed"]), ambient_temp)
+    sim = _cached_sim(district, float(case["direction_deg"]), float(case["reference_speed"]), ambient_temp, mode)
     return Response(content=encode_variable(sim, var_name), media_type="application/octet-stream")
+
+
+# Path-based mode keeps every relative binary/building URL in the chosen source namespace.
+@app.get("/api/windsim-data/{mode}/{district}/manifest.json")
+def mode_manifest(mode: DataMode, district: str):
+    return windsim_manifest(district, mode)
+
+@app.get("/api/windsim-data/{mode}/{district}/mask.bin")
+def mode_mask(mode: DataMode, district: str):
+    return windsim_mask(district, mode)
+
+@app.get("/api/windsim-data/{mode}/{district}/buildings.geojson")
+def mode_buildings(mode: DataMode, district: str):
+    return windsim_buildings(district, mode)
+
+@app.get("/api/windsim-data/{mode}/{district}/{case_id}/{filename}")
+def mode_variable(mode: DataMode, district: str, case_id: str, filename: str):
+    return windsim_variable(district, case_id, filename, mode)

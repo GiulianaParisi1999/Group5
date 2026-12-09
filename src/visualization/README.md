@@ -1,5 +1,34 @@
 # Visualization: Rotterdam map and urban wind prototype
 
+## Data modes and current application
+
+The app opens on **Regional plumes** (`/plume`). **Saved datasets** and **Live APIs** are independent of the local GPU/model computation control. The choice persists between maps and browser visits.
+
+- **Saved datasets** uses the checked-in 2024 Emissieregistratie inventory, CBS population and sensitive sites. It makes no weather or chemical provider requests. The local wind view uses the existing Afrikaanderwijk 3DBAG sample and explicitly illustrative wind, temperature and NO₂ fields. The optional local checkers require FastAPI even in saved mode; their geometry, station and emission fixtures are labelled in API provenance. Basemap tiles still need Internet access.
+- **Live APIs** adds real Open-Meteo HARMONIE forecast wind and Luchtmeetnet hourly NO₂, PM₂.₅ and PM₁₀ observations at four selected Rijnmond stations. Wind is requested in **m/s**. Each chemical keeps its own observation timestamp; missing values stay empty, and readings older than three hours show as stale. Stations appear as green map markers. Measurements remain separate from the modelled plume and its 2024 emission inventory. Local emission profiles and heat scenarios remain illustrative.
+- **Refresh** bypasses the five-minute observation cache. A failed provider produces a visible partial/unavailable state, never invented live readings. Switch explicitly to Saved datasets to keep exploring when the backend or providers are unavailable.
+
+Start the backend from the repository root:
+
+```powershell
+uv run --no-project --with fastapi --with httpx --with numpy --with scipy --with shapely --with uvicorn python -m uvicorn src.api.app:app --host 127.0.0.1 --port 8000
+```
+
+Then start the frontend from `src/visualization`:
+
+```powershell
+npm.cmd ci
+npm.cmd run dev
+```
+
+The Vite proxy defaults to port 8000. Set `WINDSIM_API_URL` before starting Vite to use a different backend. For a static production build, set `VITE_API_BASE_URL` to the backend origin before `npm.cmd run build`; otherwise it defaults to `http://127.0.0.1:8000`. Keep `KNMI_EDR_API_KEY`, if used, only in the backend environment. HARMONIE and Luchtmeetnet work without that key.
+
+`GET /api/data/context?district=waalhaven&mode=live&refresh=true` returns source status, weather, chemical observations and provider errors. All checker routes accept `mode=dataset|live`; the factory POST accepts `mode` in JSON. Binary datasets use `/api/windsim-data/{mode}/{district}/` so relative geometry and grid requests cannot mix source modes. Live factory checks report unavailable receptor data explicitly, without blocking the wind view.
+
+Provider contracts: [Open-Meteo weather units](https://open-meteo.com/en/docs), [Luchtmeetnet station measurements](https://api-docs.luchtmeetnet.nl/). These inputs support screening; instantaneous model values and hourly observations do not establish annual legal compliance.
+
+The remaining sections describe the original city viewer and GPU solver internals.
+
 A SvelteKit + MapLibre GL web map of Rotterdam, set up like the flood-twin-lab viewer
 (Svelte 5 runes, `#lib/*` imports, static build, MapLibre worker fix). 3D city models are
 drawn by deck.gl inside the map.
@@ -63,7 +92,7 @@ Krugerstraat. The wind comes from one of two sources, switched in the panel:
   OpenLB or ENVI-met runs. Red banner: *placeholder physics*. Only this mode has temperature
   and concentration so far.
 
-The site stays static either way: no backend.
+The saved regional map and GPU view can run on a static host. Live data and local decision checkers require the FastAPI backend described above.
 
 ### Live solver
 

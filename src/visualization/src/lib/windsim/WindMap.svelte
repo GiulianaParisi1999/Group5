@@ -9,6 +9,7 @@
 	import { LbmSolver } from './lbm.js';
 	import { LAWSON, HEAT_RANGE, heatColor, plumeColor, paint } from './overlays.js';
 	import { datasetBaseUrl } from './api.js';
+	import { dataMode } from '../data-source.js';
 
 	let {
 		ws,
@@ -30,7 +31,7 @@
 	/** @type {LbmSolver | null} */
 	let solver = null;
 	let error = $state('');
-	let loadedDistrict = $state('');
+	let loadedDistrict = '';
 
 	const OVERLAYS = /** @type {const} */ (['comfort', 'heat', 'plume']);
 	/** @type {Record<string, HTMLCanvasElement>} */
@@ -261,7 +262,7 @@
 		});
 
 		const center = corner(W / 2, H / 2);
-		m.flyTo({ center, zoom: 15.1, essential: true });
+		m.flyTo({ center, zoom: 15.1, essential: false });
 	}
 
 	// Reload windsim-grid dataset whenever the user switches district.
@@ -269,31 +270,33 @@
 	$effect(() => {
 		const m = map;
 		const district = ws.district;
-		if (!m || district === loadedDistrict) return;
+		const mode = $dataMode;
+		const key = `${mode}/${district}`;
+		if (!m || key === loadedDistrict) return;
 		const mine = ++loadToken;
 		error = '';
+		loadedDistrict = '';
+		data = null;
+		token++;
+		info = null;
+		clearDatasetLayers(m);
 		(async () => {
-			let d;
-			let offline = false;
-			try {
-				d = await openDataset(datasetBaseUrl(district));
-			} catch {
-				d = await openDataset(fallbackDataset);
-				offline = true;
-			}
+			const d = await openDataset(mode === 'dataset' ? fallbackDataset : datasetBaseUrl(district, 'live'));
 			if (mine !== loadToken) return;
 			setUp(m, d);
 			data = d;
-			loadedDistrict = district;
+			loadedDistrict = key;
 			info = {
 				title: d.manifest.title,
 				synthetic: d.manifest.synthetic,
-				backendOffline: offline,
+				dataMode: mode,
+				dataSource: d.manifest.data_source,
 				notes: d.manifest.notes,
 				times: d.manifest.times,
 				referenceSpeed: d.manifest.cases[0].reference_speed
 			};
-		})().catch((err) => (error = err.message));
+		})().catch(() => { if (mine === loadToken) error = mode === 'live' ? 'Live geometry unavailable. Retry the source or select Saved datasets.' : 'Saved dataset unavailable. Regenerate the local wind files.'; });
+		return () => { loadToken++; };
 	});
 
 	// Update GPU wind particles and ground raster overlays on control changes.
@@ -362,7 +365,7 @@
 			// Live: only comfort (from the solver, below); heat and concentration are precomputed only.
 			for (const id of OVERLAYS) m.setLayoutProperty(`ws-${id}`, 'visibility', ws[id] && (!live || id === 'comfort') ? 'visible' : 'none');
 			if (m.getLayer('ws-source')) m.setLayoutProperty('ws-source', 'visibility', plume ? 'visible' : 'none');
-		})().catch((err) => (error = err.message));
+		})().catch((err) => { if (mine === token) error = err.message; });
 	});
 
 	// Sync GeoJSON markers for compliance emitters/stations, exposure tiers, and factory siting.
@@ -500,17 +503,15 @@
 </script>
 
 <div class="map" class:crosshair={ws.tab === 'siting'} bind:this={container}></div>
-{#if info?.backendOffline}
-	<div class="banner">BACKEND OFFLINE: showing local Afrikaanderwijk fallback (start FastAPI on port 8000 for live Rotterdam checks)</div>
-{:else if ws.mode === 'live'}
+{#if ws.mode === 'live' && info}
 	<div class="banner live" title="D3Q19 lattice Boltzmann with a Smagorinsky LES on 5 m cells, in the browser. Not validated against measurements or PALM-4U.">
-		LIVE COARSE SOLVER: 5 m lattice Boltzmann, not validated
+		GPU wind model · 5 m cells · Not validated
 	</div>
 {:else if info?.synthetic}
-	<div class="banner" title={info.notes}>PLACEHOLDER PHYSICS: synthetic wind, not simulation results</div>
+	<div class="banner" title={info.notes}>Saved illustrative fields · Not measured wind or air quality</div>
 {/if}
 {#if error}
-	<div class="error">{error}</div>
+	<div class="error" role="alert">{error}</div>
 {/if}
 
 <style>
@@ -526,27 +527,37 @@
 		bottom: 36px;
 		left: 50%;
 		transform: translateX(-50%);
-		z-index: 10;
+		z-index: 3;
 		padding: 0.35rem 0.8rem;
-		background: #b3261e;
-		color: #fff;
-		font-weight: 700;
-		font-size: 0.82rem;
-		white-space: nowrap;
+		background: var(--warning-bg);
+        border: 1px solid var(--line);
+		color: var(--warning-ink);
+		font-weight: 600;
+		font-size: 0.75rem;
+		white-space: normal;
+        width: max-content;
+        max-width: calc(100% - 32px);
+        text-align: center;
+        line-height: 1.5;
 		border-radius: 4px;
 		box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 	}
 	.banner.live {
-		background: #a15c00;
+		background: var(--warning-bg);
+        color: var(--warning-ink);
+        border: 1px solid var(--line);
 	}
 	.error {
 		position: absolute;
-		bottom: 40px;
+		bottom: 80px;
+        width: max-content;
+        max-width: calc(100% - 32px);
+        font-size: .8125rem;
 		left: 50%;
 		transform: translateX(-50%);
 		z-index: 10;
 		padding: 0.4rem 0.8rem;
-		background: #fff;
+		background: var(--surface);
 		color: #b3261e;
 		border: 1px solid #b3261e;
 		border-radius: 4px;

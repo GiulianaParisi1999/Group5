@@ -1,10 +1,11 @@
 <script>
+	import DataSourcePanel from '../DataSourcePanel.svelte';
 	import { STABILITY } from './gaussian.js';
 	import { SITE_TYPES, concColor } from './regional.js';
 
 	// Floats over the map: weather, pollutant and sector controls, the exposure summary and the
 	// sites with the highest modelled contribution.
-	let { ps, dataset } = $props();
+	let { ps, dataset, ondata = (data) => {} } = $props();
 	let open = $state(true);
 
 	const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -28,14 +29,16 @@
 	let r = $derived(ps.result);
 </script>
 
-<section class="panel">
+<section class="analysis-panel plume-panel">
 	<button class="head" onclick={() => (open = !open)} aria-expanded={open}>
-		Industrial plumes <span>{open ? '▾' : '▸'}</span>
+		<span><small class="eyebrow">ROTTERDAM &amp; RIJNMOND</small>Industrial plume screening</span><span>{open ? '▾' : '▸'}</span>
 	</button>
 
 	{#if open}
+		<DataSourcePanel inventoryYear={dataset.emission_year} {ondata} />
+		<div class="section-label">Model scenario</div>
 		<label class="row">
-			<span>Pollutant</span>
+			<span>Inventory pollutant</span>
 			<select bind:value={ps.pollutant}>
 				{#each dataset.pollutants as p (p)}<option value={p}>{p}</option>{/each}
 			</select>
@@ -67,12 +70,12 @@
 		</div>
 
 		<div class="row two">
-			<button class="play" onclick={() => (ps.playing = !ps.playing)}>{ps.playing ? '❚❚ Pause' : '▶ Play'}</button>
+			<button class="play" onclick={() => (ps.playing = !ps.playing)}>{ps.playing ? 'Pause particles' : 'Play particles'}</button>
 			<label class="check"><input type="checkbox" bind:checked={ps.sites} /> Show sensitive sites</label>
 		</div>
 
 		<label class="row">
-			<span>"Exposed" from <b>{LEVELS[levelIndex]} µg/m³</b></span>
+			<span>Screening level <b>{LEVELS[levelIndex]} µg/m³</b></span>
 			<input type="range" min="0" max={LEVELS.length - 1} step="1" bind:value={levelIndex} />
 		</label>
 		<div class="legend">
@@ -83,11 +86,11 @@
 		{#if r}
 			<div class="result">
 				<p>
-					Highest ground level: <b>{conc(r.max)} µg/m³</b> {ps.pollutant}
+					Peak modelled contribution: <b>{conc(r.max)} µg/m³</b> {ps.pollutant}
 				</p>
 				<table>
 					<tbody>
-						<tr><td>Residents ≥ level</td><td>{fmt(r.people.exposed)}</td><td class="of">of {fmt(r.people.total)}</td></tr>
+						<tr><td>Residents above level</td><td>{fmt(r.people.exposed)}</td><td class="of">of {fmt(r.people.total)}</td></tr>
 						<tr><td>· under 15</td><td>{fmt(r.people.exposedYoung)}</td><td class="of">of {fmt(r.people.young)}</td></tr>
 						<tr><td>· 65 and over</td><td>{fmt(r.people.exposedOld)}</td><td class="of">of {fmt(r.people.old)}</td></tr>
 						{#each Object.entries(r.byType) as [type, n] (type)}
@@ -114,7 +117,7 @@
 			only some care homes.
 		</p>
 		<details class="sources">
-			<summary>Data</summary>
+			<summary>Sources &amp; reporting year</summary>
 			<ul>
 				{#each dataset.attribution as a (a.name)}
 					<li><a href={a.url} target="_blank" rel="noreferrer">{a.name}</a> · {a.licence}</li>
@@ -125,139 +128,27 @@
 </section>
 
 <style>
-	.panel {
-		position: absolute;
-		top: 10px;
-		left: 10px;
-		z-index: 5;
-		width: 270px;
-		max-height: calc(100% - 80px);
-		overflow-y: auto;
-		padding: 0.5rem 0.7rem 0.7rem;
-		background: rgba(255, 255, 255, 0.96);
-		border-radius: 6px;
-		box-shadow: 0 1px 6px rgba(0, 0, 0, 0.25);
-		font-size: 0.85rem;
-	}
-	.head {
-		display: flex;
-		justify-content: space-between;
-		width: 100%;
-		padding: 0;
-		border: 0;
-		background: none;
-		font: inherit;
-		font-weight: 700;
-		cursor: pointer;
-	}
-	.row {
-		display: block;
-		margin-top: 0.5rem;
-	}
-	.row span {
-		display: flex;
-		justify-content: space-between;
-	}
-	.row input[type='range'],
-	.row select {
-		width: 100%;
-	}
-	.row.two {
-		display: flex;
-		align-items: center;
-		gap: 0.6rem;
-	}
-	.sectors {
-		margin-top: 0.5rem;
-		display: grid;
-		gap: 0.1rem;
-	}
-	.sectors label {
-		display: flex;
-		align-items: center;
-		gap: 0.3rem;
-	}
-	.sectors i,
-	.dot {
-		display: inline-block;
-		width: 10px;
-		height: 10px;
-		border-radius: 50%;
-		margin-right: 0.25rem;
-	}
-	.sectors small {
-		margin-left: auto;
-		color: #666;
-	}
-	.play {
-		padding: 0.25rem 0.6rem;
-		border: 0;
-		border-radius: 4px;
-		background: #17324a;
-		color: #fff;
-		cursor: pointer;
-	}
-	.check {
-		display: flex;
-		align-items: center;
-		gap: 0.3rem;
-	}
-	.legend {
-		margin-top: 0.3rem;
-	}
-	.bar {
-		height: 8px;
-		border-radius: 2px;
-	}
-	.ticks {
-		display: flex;
-		justify-content: space-between;
-		font-size: 0.72rem;
-		color: #555;
-	}
-	.result {
-		margin-top: 0.5rem;
-		padding-top: 0.4rem;
-		border-top: 1px solid #ddd;
-	}
-	.result p {
-		margin: 0 0 0.3rem;
-	}
-	table {
-		width: 100%;
-		border-collapse: collapse;
-		font-size: 0.8rem;
-	}
-	td:nth-child(2) {
-		text-align: right;
-		font-weight: 600;
-	}
-	td.of {
-		color: #777;
-		padding-left: 0.3rem;
-	}
-	ol {
-		margin: 0.3rem 0 0;
-		padding-left: 1.3rem;
-		font-size: 0.78rem;
-	}
-	ol small {
-		color: #666;
-	}
-	.fake {
-		margin: 0.6rem 0 0;
-		padding: 0.35rem 0.45rem;
-		background: #fff3e0;
-		color: #a15c00;
-		border-radius: 4px;
-		font-size: 0.75rem;
-	}
-	.sources {
-		margin-top: 0.4rem;
-		font-size: 0.75rem;
-	}
-	.sources ul {
-		margin: 0.2rem 0 0;
-		padding-left: 1.1rem;
-	}
+    .row { display: block; margin-top: 16px; }
+    .row span { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 7px; }
+    .row input[type='range'], .row select { width: 100%; }
+    .row.two { display: flex; align-items: center; gap: 12px; margin: 20px 0; }
+    .sectors { display: grid; gap: 4px; padding: 16px 0; margin-top: 14px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+    .sectors label { display: flex; align-items: center; gap: 7px; min-height: 30px; cursor: pointer; }
+    .sectors i, .dot { display: inline-block; height: 8px; width: 8px; flex-shrink: 0; border-radius: 50%; margin-right: 3px; }
+    .sectors small { margin-left: auto; font-size: .6875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .check { display: flex; align-items: center; gap: 5px; font-size: .75rem; cursor: pointer; }
+    .legend { margin: 12px 0 22px; }
+    .bar { height: 7px; border-radius: 2px; }
+    .ticks { display: flex; justify-content: space-between; font-size: .6875rem; margin-top: 5px; color: var(--muted); }
+    .result { border-top: 1px solid var(--line); padding-top: 16px; }
+    .result p { font-size: .8125rem; line-height: 1.6; margin: 0 0 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: .75rem; font-variant-numeric: tabular-nums; }
+    td { padding: 7px 0; border-bottom: 1px solid var(--line); }
+    td:nth-child(2) { text-align: right; font-weight: 650; }
+    td.of { color: var(--muted); padding-left: 8px; text-align: right; }
+    ol { padding-left: 20px; font-size: .75rem; line-height: 1.8; }
+    ol small { color: var(--muted); }
+    .fake { margin: 18px 0 0; padding: 12px; color: var(--warning-ink); background: var(--warning-bg); border-radius: 5px; font-size: .75rem; line-height: 1.55; }
+    .sources { margin-top: 16px; font-size: .75rem; }
+    .sources ul { padding-left: 18px; line-height: 1.8; }
 </style>

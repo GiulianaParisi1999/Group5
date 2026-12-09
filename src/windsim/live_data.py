@@ -207,12 +207,14 @@ ROTTERDAM_EMITTERS: list[dict[str, Any]] = [
     },
 ]
 
+# Station IDs, names and coordinates checked against Luchtmeetnet station metadata
+# on 2026-12-09. Concentrations in this table remain illustrative fixtures.
 FALLBACK_STATIONS: list[dict[str, Any]] = [
     {
         "station_id": "NL01485",
-        "name": "Rotterdam-Schiedamsevest",
-        "lon": 4.4810,
-        "lat": 51.9163,
+        "name": "Rotterdam-Hoogvliet",
+        "lon": 4.35524,
+        "lat": 51.86742,
         "no2_ug_m3": 24.8,
         "pm25_ug_m3": 11.9,
         "pm10_ug_m3": 20.6,
@@ -221,8 +223,8 @@ FALLBACK_STATIONS: list[dict[str, Any]] = [
     {
         "station_id": "NL01487",
         "name": "Rotterdam-Pleinweg",
-        "lon": 4.4859,
-        "lat": 51.8943,
+        "lon": 4.48066,
+        "lat": 51.89113,
         "no2_ug_m3": 29.4,
         "pm25_ug_m3": 13.6,
         "pm10_ug_m3": 23.1,
@@ -231,8 +233,8 @@ FALLBACK_STATIONS: list[dict[str, Any]] = [
     {
         "station_id": "NL01488",
         "name": "Rotterdam-Zwartewaalstraat",
-        "lon": 4.4712,
-        "lat": 51.8947,
+        "lon": 4.48759,
+        "lat": 51.89361,
         "no2_ug_m3": 26.2,
         "pm25_ug_m3": 12.1,
         "pm10_ug_m3": 21.0,
@@ -240,9 +242,9 @@ FALLBACK_STATIONS: list[dict[str, Any]] = [
     },
     {
         "station_id": "NL01491",
-        "name": "Hoogvliet-Leemkuil / Pernis Edge",
-        "lon": 4.3578,
-        "lat": 51.8726,
+        "name": "Overschie-A13",
+        "lon": 4.4307,
+        "lat": 51.93858,
         "no2_ug_m3": 27.6,
         "pm25_ug_m3": 12.8,
         "pm10_ug_m3": 22.7,
@@ -363,7 +365,8 @@ def fetch_live_weather(cfg: DistrictConfig, timeout_s: float = 5.0) -> dict[str,
         "hourly": "wind_speed_10m,wind_direction_10m,temperature_2m,cloud_cover",
         "models": "knmi_harmonie_arome_netherlands",
         "forecast_hours": 24,
-        "timezone": "Europe/Amsterdam",
+        "timezone": "UTC",
+        "wind_speed_unit": "ms",
     }
     try:
         with httpx.Client(timeout=timeout_s) as client:
@@ -374,7 +377,7 @@ def fetch_live_weather(cfg: DistrictConfig, timeout_s: float = 5.0) -> dict[str,
         times = hourly["time"]
         series = [
             {
-                "time": times[i],
+                "time": times[i] + "+00:00",
                 "label": times[i][-5:],
                 "wind_speed_m_s": float(hourly["wind_speed_10m"][i]),
                 "wind_direction_deg": float(hourly["wind_direction_10m"][i]),
@@ -395,7 +398,7 @@ def fetch_live_weather(cfg: DistrictConfig, timeout_s: float = 5.0) -> dict[str,
                 "forecast_24h": series,
                 "knmi_edr": knmi_edr,
             }
-    except (httpx.HTTPError, ValueError, KeyError):
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError):
         pass
 
     fallback_series = [
@@ -410,7 +413,7 @@ def fetch_live_weather(cfg: DistrictConfig, timeout_s: float = 5.0) -> dict[str,
         for h in range(12, 20)
     ]
     return {
-        "source": "KNMI Rotterdam Airport #344 fallback snapshot (1 July 2025 16:00 CEST)",
+        "source": "Illustrative saved weather scenario (not a current observation)",
         "source_mode": "fallback",
         "fetched_at_utc": now_utc.isoformat(),
         "stale": True,
@@ -444,47 +447,67 @@ def _try_knmi_edr(timeout_s: float) -> dict[str, Any]:
 
 
 def fetch_luchtmeetnet_rotterdam(timeout_s: float = 5.0) -> dict[str, Any]:
-    """Fetch latest Rotterdam station NO2 / PM2.5 / PM10 readings from Luchtmeetnet Open API."""
-    now_utc = datetime.now(timezone.utc)
-    try:
-        with httpx.Client(timeout=timeout_s) as client:
-            resp = client.get(f"{LUCHTMEETNET_BASE}/measurements", params={"plaats": "Rotterdam", "formula": "NO2"})
-            resp.raise_for_status()
-            payload = resp.json()
-            rows = payload.get("data", [])
-            if rows:
-                by_station: dict[str, dict[str, Any]] = {}
-                for row in rows[:24]:
-                    st = row.get("station_number")
-                    if st and st not in by_station:
-                        by_station[st] = {
-                            "station_id": st,
-                            "name": st,
-                            "no2_ug_m3": float(row["value"]),
-                            "timestamp": row.get("timestamp_measured"),
-                            "source": "Luchtmeetnet Open API (live)",
-                        }
-                # Enrich coordinates from fallback station table where known.
-                known = {s["station_id"]: s for s in FALLBACK_STATIONS}
-                stations = []
-                for st_id, item in by_station.items():
-                    base = known.get(st_id, {"lon": 4.48, "lat": 51.90, "pm25_ug_m3": None, "pm10_ug_m3": None, "name": st_id})
-                    stations.append({**base, **item})
-                if stations:
-                    return {
-                        "source": "Luchtmeetnet Open API",
-                        "source_mode": "live",
-                        "fetched_at_utc": now_utc.isoformat(),
-                        "stations": stations,
-                    }
-    except (httpx.HTTPError, ValueError, KeyError, TypeError):
-        pass
+    """Fetch measured NO2, PM2.5 and PM10 at known Rijnmond stations.
 
+    Never merge illustrative concentrations into observed rows. Each chemical
+    retains its own observation time; missing components remain null.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+    import math
+
+    def read(station, formula):
+        try:
+            with httpx.Client(timeout=timeout_s, follow_redirects=True) as client:
+                resp = client.get(
+                    f"{LUCHTMEETNET_BASE}/stations/{station['station_id']}/measurements",
+                    params={"formula": formula, "order_by": "timestamp_measured", "order_direction": "desc", "page": 1},
+                )
+                resp.raise_for_status()
+                rows = resp.json().get("data", [])
+            for row in rows:
+                if row.get("formula", formula) != formula:
+                    continue
+                if row.get("station_number", station["station_id"]) != station["station_id"]:
+                    continue
+                value = float(row["value"])
+                timestamp = row.get("timestamp_measured")
+                if not math.isfinite(value) or value < 0 or not timestamp:
+                    continue
+                return station, formula, value, timestamp
+        except (httpx.HTTPError, ValueError, KeyError, TypeError):
+            pass
+        return station, formula, None, None
+
+    jobs = [(s, f) for s in FALLBACK_STATIONS for f in ("NO2", "PM25", "PM10")]
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        readings = list(pool.map(lambda job: read(*job), jobs))
+    stations = {}
+    fields = {"NO2": "no2_ug_m3", "PM25": "pm25_ug_m3", "PM10": "pm10_ug_m3"}
+    for meta, formula, value, timestamp in readings:
+        if value is None:
+            continue
+        sid = meta["station_id"]
+        if sid not in stations:
+            stations[sid] = {
+                "station_id": sid, "name": meta["name"], "lon": meta["lon"], "lat": meta["lat"],
+                "no2_ug_m3": None, "pm25_ug_m3": None, "pm10_ug_m3": None,
+                "timestamp": None, "timestamps": {}, "source": "Luchtmeetnet Open API",
+            }
+        item = stations[sid]
+        item[fields[formula]] = value
+        item["timestamps"][formula] = timestamp
+        if formula == "NO2":
+            item["timestamp"] = timestamp
     return {
-        "source": "Luchtmeetnet Rotterdam stations (cached fallback)",
-        "source_mode": "fallback",
-        "fetched_at_utc": now_utc.isoformat(),
-        "stations": FALLBACK_STATIONS,
+        "source": "Luchtmeetnet Open API (selected Rijnmond stations)",
+        "source_mode": "live" if stations else "unavailable",
+        "measurement_kind": "observed",
+        "units": "µg/m³",
+        "fetched_at_utc": datetime.now(timezone.utc).isoformat(),
+        "stations": list(stations.values()),
+        "expected_readings": len(jobs),
+        "available_readings": sum(v is not None for _, _, v, _ in readings),
+        "coverage": f"{sum(v is not None for _, _, v, _ in readings)}/{len(jobs)} station/component readings",
     }
 
 

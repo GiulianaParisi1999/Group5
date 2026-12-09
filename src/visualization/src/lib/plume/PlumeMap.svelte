@@ -11,7 +11,7 @@
 	// The regional view: stacks, their plumes as particles and a ground-level concentration
 	// overlay, CBS squares and sensitive sites. `ps` holds the controls and receives the results
 	// (see PlumePanel.svelte); `dataset` is the regional dataset (see regional.js).
-	let { ps, dataset } = $props();
+	let { ps, dataset, observations = null } = $props();
 
 	/** @type {HTMLDivElement} */
 	let container;
@@ -132,9 +132,28 @@
 			});
 		}
 
+        m.addSource('pl-observed', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+        m.addLayer({ id: 'pl-observed', type: 'circle', source: 'pl-observed', paint: {
+            'circle-radius': 7, 'circle-color': '#256c50', 'circle-stroke-width': 2, 'circle-stroke-color': '#fafcfb'
+        }});
+        m.on('click', 'pl-observed', (e) => {
+            const feature = e.features?.[0];
+            if (!feature) return;
+            const props = feature.properties;
+            new maplibregl.Popup().setLngLat(e.lngLat).setText(`${props.name}: NO₂ ${props.no2 ?? 'unavailable'}, PM₂.₅ ${props.pm25 ?? 'unavailable'}, PM₁₀ ${props.pm10 ?? 'unavailable'} µg/m³. Observation times are in the data panel.`).addTo(m);
+        });
+
 		particles = new PlumeParticleLayer({ id: 'pl-particles', origin });
 		m.addLayer(particles);
 	}
+
+    $effect(() => {
+        const source = map?.getSource('pl-observed');
+        if (source) source.setData({ type: 'FeatureCollection', features: (observations?.air_stations?.stations ?? []).map(s => ({
+            type: 'Feature', properties: { name: s.name, no2: s.no2_ug_m3, pm25: s.pm25_ug_m3, pm10: s.pm10_ug_m3 },
+            geometry: { type: 'Point', coordinates: [s.lon, s.lat] }
+        })) });
+    });
 
 	// Everything that depends on the controls.
 	let exposedIds = new Set();
@@ -208,13 +227,19 @@
 		bottom: 36px;
 		left: 50%;
 		transform: translateX(-50%);
-		z-index: 10;
+		z-index: 3;
 		padding: 0.35rem 0.8rem;
-		background: #a15c00;
-		color: #fff;
-		font-weight: 700;
-		font-size: 0.85rem;
-		white-space: nowrap;
+		background: var(--warning-bg);
+        color: var(--warning-ink);
+        border: 1px solid var(--line);
+		color: var(--warning-ink);
+		font-weight: 600;
+		font-size: 0.75rem;
+		white-space: normal;
+        width: max-content;
+        max-width: calc(100% - 32px);
+        text-align: center;
+        line-height: 1.5;
 		border-radius: 4px;
 		box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 	}
