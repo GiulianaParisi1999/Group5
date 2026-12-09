@@ -6,7 +6,7 @@
 
 	// Floats over the map: weather, pollutant and sector controls, the exposure summary and the
 	// sites with the highest modelled contribution.
-	let { ps, dataset, ondata = (data) => {} } = $props();
+	let { ps, dataset, citywide = false, ondata = (data) => {} } = $props();
 
 	const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 	let compass = $derived(COMPASS[Math.round(ps.direction / 45) % 8]);
@@ -29,9 +29,12 @@
 	let r = $derived(ps.result);
 </script>
 
-<MapPanel title="Industrial plume screening" eyebrow="ROTTERDAM &amp; RIJNMOND">
+<MapPanel title={citywide ? 'Citywide wind' : 'Industrial plume screening'} eyebrow={citywide ? 'ROTTERDAM' : 'ROTTERDAM & RIJNMOND'}>
 	<DataSourcePanel inventoryYear={dataset.emission_year} {ondata} />
 	<div class="section-label">Model scenario</div>
+	{#if citywide}
+		<p class="wind-note">Arrows show the prevailing wind used across Rotterdam and the port. The live forecast samples Waalhaven, and the model applies that wind uniformly across the study area.</p>
+	{/if}
 	<label class="row">
 		<span>Inventory pollutant</span>
 		<select bind:value={ps.pollutant}>
@@ -122,6 +125,7 @@
 </MapPanel>
 
 <style>
+    .wind-note { margin: 0; color: var(--muted); line-height: 1.55; }
     .row { display: block; margin-top: 16px; }
     .row span { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 7px; }
     .row input[type='range'], .row select { width: 100%; }

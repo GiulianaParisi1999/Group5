@@ -11,7 +11,7 @@
 	// The regional view: stacks, their plumes as particles and a ground-level concentration
 	// overlay, CBS squares and sensitive sites. `ps` holds the controls and receives the results
 	// (see PlumePanel.svelte); `dataset` is the regional dataset (see regional.js).
-	let { ps, dataset, observations = null } = $props();
+	let { ps, dataset, observations = null, fitStudyArea = false } = $props();
 
 	/** @type {HTMLDivElement} */
 	let container;
@@ -31,6 +31,13 @@
 			bearing: 0,
 			maxPitch: 70
 		});
+		if (fitStudyArea) {
+			const { grid, origin } = dataset;
+			const southwest = toLngLat(origin, grid.x0, grid.y0);
+			const northeast = toLngLat(origin, grid.x0 + grid.nx * grid.dx, grid.y0 + grid.ny * grid.dx);
+			m.jumpTo({ pitch: 0 });
+			m.fitBounds([southwest, northeast], { padding: 28, duration: 0 });
+		}
 		m.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
 		m.addControl(new maplibregl.ScaleControl(), 'bottom-left');
 		m.on('load', () => {
@@ -143,9 +150,36 @@
             new maplibregl.Popup().setLngLat(e.lngLat).setText(`${props.name}: NO₂ ${props.no2 ?? 'unavailable'}, PM₂.₅ ${props.pm25 ?? 'unavailable'}, PM₁₀ ${props.pm10 ?? 'unavailable'} µg/m³. Observation times are in the data panel.`).addTo(m);
         });
 
+		if (fitStudyArea) {
+			m.addSource('pl-wind', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+			m.addLayer({ id: 'pl-wind', type: 'line', source: 'pl-wind', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: {
+				'line-color': '#205641', 'line-width': 2, 'line-opacity': 0.9
+			} });
+		}
 		particles = new PlumeParticleLayer({ id: 'pl-particles', origin });
 		m.addLayer(particles);
 	}
+
+	$effect(() => {
+		const source = /** @type {maplibregl.GeoJSONSource | undefined} */ (map?.getSource('pl-wind'));
+		if (!source) return;
+		const { grid, origin } = dataset;
+		const angle = (ps.direction + 180) * Math.PI / 180;
+		const east = Math.sin(angle);
+		const north = Math.cos(angle);
+		const length = 850 + ps.speed * 85;
+		/** @type {import('geojson').MultiLineString['coordinates']} */
+		const arrows = [];
+		for (let row = 1; row <= 4; row++) {
+			for (let col = 1; col <= 7; col++) {
+				const x = grid.x0 + col / 8 * grid.nx * grid.dx;
+				const y = grid.y0 + row / 5 * grid.ny * grid.dx;
+				const point = (forward, side = 0) => toLngLat(origin, x + forward * east + side * north, y + forward * north - side * east);
+				arrows.push([point(-length / 2), point(length / 2)], [point(length * .2, -300), point(length / 2), point(length * .2, 300)]);
+			}
+		}
+		source.setData({ type: 'MultiLineString', coordinates: arrows });
+	});
 
     $effect(() => {
         const source = map?.getSource('pl-observed');

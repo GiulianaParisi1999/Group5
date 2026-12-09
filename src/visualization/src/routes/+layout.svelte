@@ -14,7 +14,7 @@
         </a>
         <nav aria-label="Workspace">
             <a href={resolve('/plume')} aria-current={page.url.pathname.startsWith(resolve('/plume')) ? 'page' : undefined}>Regional plumes</a>
-            <a href={resolve('/windsim')} aria-current={page.url.pathname.startsWith(resolve('/windsim')) ? 'page' : undefined}>Local wind <span class="nav-tag">Experimental</span></a>
+            <a href={resolve('/windsim')} aria-current={page.url.pathname.startsWith(resolve('/windsim')) ? 'page' : undefined}>Citywide wind</a>
             <a href={resolve('/city')} aria-current={page.url.pathname.startsWith(resolve('/city')) ? 'page' : undefined}>3D city</a>
         </nav>
         <span class="project-label">4TU · GROUP 05</span>
@@ -32,9 +32,8 @@
     nav a { display: flex; align-items: center; gap: 8px; border-bottom: 2px solid transparent; text-decoration: none; font-size: .8125rem; font-weight: 550; color: var(--muted); white-space: nowrap; }
     nav a:hover { color: var(--ink); }
     nav a[aria-current='page'] { color: var(--accent); border-bottom-color: var(--accent); }
-    .nav-tag { font-size: .5625rem; letter-spacing: .025em; padding: 4px 5px; background: var(--surface-subtle); border: 1px solid var(--line); border-radius: 3px; color: var(--muted); }
     .project-label { font-size: .625rem; letter-spacing: .1em; color: var(--muted); border-left: 1px solid var(--line); padding-left: 24px; }
     main { flex: 1; min-height: 0; position: relative; }
     @media (max-width: 1024px) { .project-label { display: none; } .app-header { padding: 0 18px; } nav { gap: 18px; } }
-    @media (max-width: 620px) { .app-header { flex-wrap: wrap; gap: 0; padding: 14px 16px 0; min-height: 0; } .identity svg { width: 26px; height: 26px; } .identity strong { font-size: 1rem; } .identity small { font-size: .625rem; } nav { width: 100%; margin: 12px 0 0; justify-content: space-between; gap: 8px; } nav a { padding: 12px 0; font-size: .75rem; } .nav-tag { display: none; } }
+    @media (max-width: 620px) { .app-header { flex-wrap: wrap; gap: 0; padding: 14px 16px 0; min-height: 0; } .identity svg { width: 26px; height: 26px; } .identity strong { font-size: 1rem; } .identity small { font-size: .625rem; } nav { width: 100%; margin: 12px 0 0; justify-content: space-between; gap: 8px; } nav a { padding: 12px 0; font-size: .75rem; } }
 </style>

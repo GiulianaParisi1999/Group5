@@ -47,9 +47,10 @@ Centrum, Afrikaanderplein.
 The application opens at `/plume`: the full regional wind-driven industrial pollutant
 view from `regional-plume-01`, using the saved `data/plume/rotterdam.json` dataset.
 It is not restricted to the backend's district presets and does not require FastAPI.
-The 3D city map remains at `/city`; `/windsim` retains the separate experimental
-building-scale wind solver and backend tools. Regional plumes and local airflow are
-different models, not a coupled simulation.
+The 3D city map is at `/city`. `/windsim` opens the whole Rotterdam and port study
+area, with arrows showing the wind driving the regional screening model. It uses
+one uniform wind scenario, with a Waalhaven forecast sample in Live APIs mode.
+The building-scale solver and district API are retained as development tools.
 
 ```bash
 npm install
@@ -80,7 +81,7 @@ A layer: an entry in `src/lib/layers.svelte.js`, then draw and toggle it in
 `src/lib/MapLibreMap.svelte`. A 3D Tiles source: `src/lib/tiles3d.js`. A camera preset:
 `src/lib/places.js`.
 
-## Urban wind prototype (`/windsim`)
+## Earlier district wind prototype
 
 GPU wind particles over the Afrikaanderwijk (640 m × 640 m around the pilot area), with
 toggles for pedestrian wind comfort, air temperature and a traffic plume from Paul
@@ -134,7 +135,7 @@ the same area.
 > banner while the dataset's manifest has `"synthetic": true`.
 
 ```bash
-npm run dev            # writes the placeholder field first (≈ 15 s, once), then http://localhost:5173/windsim
+npm run windsim:fake   # generates the earlier district prototype dataset
 npm run windsim:fake -- --force   # write it again, e.g. after changing the script
 ```
 
@@ -218,8 +219,8 @@ Variables the viewer uses: `u`, `v`, `w` (m/s, 3D, steady) and optionally `T` (�
 Real output: `python src/windsim/convert_to_windsim.py palm OUT RUN.nc --case d225 --direction 225 --ref-speed 5`
 (or `openlb`), once per inflow direction into the same folder. The writer works
 (`… selftest`); the PALM-4U and OpenLB readers are stubs with TODO lists (unstaggering, uniform
-layers, rotation, averaging, units). Copy the result into `static/windsim/<name>/` and point
-`DATASET` in `src/routes/windsim/+page.svelte` at it.
+layers, rotation, averaging, units). The retained `src/lib/windsim/WindMap.svelte`
+component reads this format when supplied with a dataset URL.
 
 If the data outgrow static files, a server (for example Rust with axum) can serve the same
 URLs, slicing on request, without changing the viewer.
