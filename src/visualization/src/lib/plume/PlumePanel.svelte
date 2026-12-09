@@ -1,4 +1,5 @@
 <script>
+	import MapPanel from '../MapPanel.svelte';
 	import DataSourcePanel from '../DataSourcePanel.svelte';
 	import { STABILITY } from './gaussian.js';
 	import { SITE_TYPES, concColor } from './regional.js';
@@ -6,7 +7,6 @@
 	// Floats over the map: weather, pollutant and sector controls, the exposure summary and the
 	// sites with the highest modelled contribution.
 	let { ps, dataset, ondata = (data) => {} } = $props();
-	let open = $state(true);
 
 	const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 	let compass = $derived(COMPASS[Math.round(ps.direction / 45) % 8]);
@@ -29,103 +29,97 @@
 	let r = $derived(ps.result);
 </script>
 
-<section class="analysis-panel plume-panel">
-	<button class="head" onclick={() => (open = !open)} aria-expanded={open}>
-		<span><small class="eyebrow">ROTTERDAM &amp; RIJNMOND</small>Industrial plume screening</span><span>{open ? '▾' : '▸'}</span>
-	</button>
+<MapPanel title="Industrial plume screening" eyebrow="ROTTERDAM &amp; RIJNMOND">
+	<DataSourcePanel inventoryYear={dataset.emission_year} {ondata} />
+	<div class="section-label">Model scenario</div>
+	<label class="row">
+		<span>Inventory pollutant</span>
+		<select bind:value={ps.pollutant}>
+			{#each dataset.pollutants as p (p)}<option value={p}>{p}</option>{/each}
+		</select>
+	</label>
+	<label class="row">
+		<span>Wind from <b>{ps.direction}° {compass}</b></span>
+		<input type="range" min="0" max="355" step="5" bind:value={ps.direction} />
+	</label>
+	<label class="row">
+		<span>Speed at 10 m <b>{ps.speed.toFixed(1)} m/s</b></span>
+		<input type="range" min="1" max="15" step="0.5" bind:value={ps.speed} />
+	</label>
+	<label class="row">
+		<span>Atmosphere</span>
+		<select bind:value={ps.stability}>
+			{#each Object.entries(STABILITY) as [k, s] (k)}<option value={k}>{s.label}</option>{/each}
+		</select>
+	</label>
 
-	{#if open}
-		<DataSourcePanel inventoryYear={dataset.emission_year} {ondata} />
-		<div class="section-label">Model scenario</div>
-		<label class="row">
-			<span>Inventory pollutant</span>
-			<select bind:value={ps.pollutant}>
-				{#each dataset.pollutants as p (p)}<option value={p}>{p}</option>{/each}
-			</select>
-		</label>
-		<label class="row">
-			<span>Wind from <b>{ps.direction}° {compass}</b></span>
-			<input type="range" min="0" max="355" step="5" bind:value={ps.direction} />
-		</label>
-		<label class="row">
-			<span>Speed at 10 m <b>{ps.speed.toFixed(1)} m/s</b></span>
-			<input type="range" min="1" max="15" step="0.5" bind:value={ps.speed} />
-		</label>
-		<label class="row">
-			<span>Atmosphere</span>
-			<select bind:value={ps.stability}>
-				{#each Object.entries(STABILITY) as [k, s] (k)}<option value={k}>{s.label}</option>{/each}
-			</select>
-		</label>
+	<div class="sectors">
+		{#each dataset.sectors as s (s.id)}
+			<label>
+				<input type="checkbox" checked={ps.sectors[s.id] !== false} onchange={(e) => (ps.sectors = { ...ps.sectors, [s.id]: e.currentTarget.checked })} />
+				<i style:background={s.color}></i>
+				{s.label}
+				<small>{totals[s.id] >= 10 ? fmt(totals[s.id]) : (totals[s.id] ?? 0).toFixed(1)} t</small>
+			</label>
+		{/each}
+	</div>
 
-		<div class="sectors">
-			{#each dataset.sectors as s (s.id)}
-				<label>
-					<input type="checkbox" checked={ps.sectors[s.id] !== false} onchange={(e) => (ps.sectors = { ...ps.sectors, [s.id]: e.currentTarget.checked })} />
-					<i style:background={s.color}></i>
-					{s.label}
-					<small>{totals[s.id] >= 10 ? fmt(totals[s.id]) : (totals[s.id] ?? 0).toFixed(1)} t</small>
-				</label>
-			{/each}
-		</div>
+	<div class="row two">
+		<button class="play" onclick={() => (ps.playing = !ps.playing)}>{ps.playing ? 'Pause particles' : 'Play particles'}</button>
+		<label class="check"><input type="checkbox" bind:checked={ps.sites} /> Show sensitive sites</label>
+	</div>
 
-		<div class="row two">
-			<button class="play" onclick={() => (ps.playing = !ps.playing)}>{ps.playing ? 'Pause particles' : 'Play particles'}</button>
-			<label class="check"><input type="checkbox" bind:checked={ps.sites} /> Show sensitive sites</label>
-		</div>
+	<label class="row">
+		<span>Screening level <b>{LEVELS[levelIndex]} µg/m³</b></span>
+		<input type="range" min="0" max={LEVELS.length - 1} step="1" bind:value={levelIndex} />
+	</label>
+	<div class="legend">
+		<div class="bar" style:background={SCALE}></div>
+		<div class="ticks"><span>{LEVELS[levelIndex] / 1000}</span><span>{LEVELS[levelIndex]}</span><span>{LEVELS[levelIndex] * 10} µg/m³</span></div>
+	</div>
 
-		<label class="row">
-			<span>Screening level <b>{LEVELS[levelIndex]} µg/m³</b></span>
-			<input type="range" min="0" max={LEVELS.length - 1} step="1" bind:value={levelIndex} />
-		</label>
-		<div class="legend">
-			<div class="bar" style:background={SCALE}></div>
-			<div class="ticks"><span>{LEVELS[levelIndex] / 1000}</span><span>{LEVELS[levelIndex]}</span><span>{LEVELS[levelIndex] * 10} µg/m³</span></div>
-		</div>
-
-		{#if r}
-			<div class="result">
-				<p>
-					Peak modelled contribution: <b>{conc(r.max)} µg/m³</b> {ps.pollutant}
-				</p>
-				<table>
-					<tbody>
-						<tr><td>Residents above level</td><td>{fmt(r.people.exposed)}</td><td class="of">of {fmt(r.people.total)}</td></tr>
-						<tr><td>· under 15</td><td>{fmt(r.people.exposedYoung)}</td><td class="of">of {fmt(r.people.young)}</td></tr>
-						<tr><td>· 65 and over</td><td>{fmt(r.people.exposedOld)}</td><td class="of">of {fmt(r.people.old)}</td></tr>
-						{#each Object.entries(r.byType) as [type, n] (type)}
-							<tr><td><i class="dot" style:background={SITE_TYPES[type]?.color}></i>{SITE_TYPES[type]?.plural ?? type} ≥ level</td><td>{n.exposed}</td><td class="of">of {n.all}</td></tr>
+	{#if r}
+		<div class="result">
+			<p>
+				Peak modelled contribution: <b>{conc(r.max)} µg/m³</b> {ps.pollutant}
+			</p>
+			<table>
+				<tbody>
+					<tr><td>Residents above level</td><td>{fmt(r.people.exposed)}</td><td class="of">of {fmt(r.people.total)}</td></tr>
+					<tr><td>· under 15</td><td>{fmt(r.people.exposedYoung)}</td><td class="of">of {fmt(r.people.young)}</td></tr>
+					<tr><td>· 65 and over</td><td>{fmt(r.people.exposedOld)}</td><td class="of">of {fmt(r.people.old)}</td></tr>
+					{#each Object.entries(r.byType) as [type, n] (type)}
+						<tr><td><i class="dot" style:background={SITE_TYPES[type]?.color}></i>{SITE_TYPES[type]?.plural ?? type} ≥ level</td><td>{n.exposed}</td><td class="of">of {n.all}</td></tr>
+					{/each}
+				</tbody>
+			</table>
+			{#if r.ranked.length}
+				<details>
+					<summary>Sites with the highest contribution</summary>
+					<ol>
+						{#each r.ranked.slice(0, 10) as s (s.k)}
+							<li><i class="dot" style:background={SITE_TYPES[s.type]?.color}></i>{s.name} <small>{conc(s.c)} µg/m³</small></li>
 						{/each}
-					</tbody>
-				</table>
-				{#if r.ranked.length}
-					<details>
-						<summary>Sites with the highest contribution</summary>
-						<ol>
-							{#each r.ranked.slice(0, 10) as s (s.k)}
-								<li><i class="dot" style:background={SITE_TYPES[s.type]?.color}></i>{s.name} <small>{conc(s.c)} µg/m³</small></li>
-							{/each}
-						</ol>
-					</details>
-				{/if}
-			</div>
-		{/if}
-
-		<p class="fake">
-			Screening model of reported industrial stacks only: one steady wind, flat terrain, no chemistry (NOx as emitted), stack heights assumed per sector. Traffic, shipping and
-			background are not included, so this is not the air quality anyone breathes. Counts cover the dashed area only; CBS hides small counts, so the totals are low, and OSM lists
-			only some care homes.
-		</p>
-		<details class="sources">
-			<summary>Sources &amp; reporting year</summary>
-			<ul>
-				{#each dataset.attribution as a (a.name)}
-					<li><a href={a.url} target="_blank" rel="noreferrer">{a.name}</a> · {a.licence}</li>
-				{/each}
-			</ul>
-		</details>
+					</ol>
+				</details>
+			{/if}
+		</div>
 	{/if}
-</section>
+
+	<p class="fake">
+		Screening model of reported industrial stacks only: one steady wind, flat terrain, no chemistry (NOx as emitted), stack heights assumed per sector. Traffic, shipping and
+		background are not included, so this is not the air quality anyone breathes. Counts cover the dashed area only; CBS hides small counts, so the totals are low, and OSM lists
+		only some care homes.
+	</p>
+	<details class="sources">
+		<summary>Sources &amp; reporting year</summary>
+		<ul>
+			{#each dataset.attribution as a (a.name)}
+				<li><a href={a.url} target="_blank" rel="noreferrer">{a.name}</a> · {a.licence}</li>
+			{/each}
+		</ul>
+	</details>
+</MapPanel>
 
 <style>
     .row { display: block; margin-top: 16px; }
