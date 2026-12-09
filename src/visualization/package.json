@@ -9,12 +9,14 @@
 	},
 	"scripts": {
 		"windsim:fake": "node scripts/windsim-fake.js",
-		"predev": "node scripts/windsim-fake.js",
+		"predev": "node scripts/windsim-fake.js && node scripts/plume-data.js",
 		"dev": "vite dev",
-		"prebuild": "node scripts/windsim-fake.js",
+		"prebuild": "node scripts/windsim-fake.js && node scripts/plume-data.js",
 		"build": "vite build",
 		"preview": "vite preview",
-		"prepare": "svelte-kit sync || echo ''"
+		"prepare": "svelte-kit sync || echo ''",
+		"test": "node --test src/lib/**/*.test.js",
+		"plume:data": "node scripts/plume-data.js --fetch"
 	},
 	"devDependencies": {
 		"@sveltejs/adapter-static": "^4.0.1",

@@ -19,6 +19,7 @@
 		<nav>
 			<a href={resolve('/')} class:active={page.url.pathname === resolve('/')}>Map</a>
 			<a href={resolve('/windsim')} class:active={page.url.pathname.startsWith(resolve('/windsim'))}>Wind (prototype)</a>
+			<a href={resolve('/plume')} class:active={page.url.pathname.startsWith(resolve('/plume'))}>Industrial plumes</a>
 		</nav>
 	</header>
 
