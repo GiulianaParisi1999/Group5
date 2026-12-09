@@ -1,6 +1,6 @@
 # Specs: Autonomous Air and Heat Triage
 
-Status: Prototype specification for team review; not a validated environmental assessment.
+Status: Original Afrikaanderplein pilot specification. The [current citywide specification](docs/Hackathon4TU/Citywide%20Air%20and%20Tree%20Triage%20Specification.md) covers Rotterdam and Amsterdam and supersedes the pilot-only product scope.
 
 The [implementation plan](.scratch/air-heat-triage/plan.md) records the first-build decisions. The pilot uses Afrikaanderwijk, an offline browser briefing, KNMI station weather, RIVM annual background NO₂, and a published SimStadt comparison with its own planting scenario. The prototype screens locations for field inspection; ambient CO₂ and a neighbourhood air-temperature field are not measured.
 

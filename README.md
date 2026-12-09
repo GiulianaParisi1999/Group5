@@ -1,4 +1,6 @@
-# Rotterdam Air and Heat Triage
+# Citywide Air and Tree Triage
+
+Start at the [project context](docs/index.md) for the Rotterdam and Amsterdam specification, implementation plan, and diagrams. The citywide workflow is planned. The launch and rebuild instructions below are for the existing offline Afrikaanderplein demo.
 
 **Open [the offline 3D city viewer](data/pilot/viewer.html)** in a current browser. The viewer uses [CityJSON Ninja’s rendering library](https://github.com/cityjson/cityjson-threejs-loader) and real 3DBAG geometry for the 500 × 500 m Afrikaanderwijk pilot. Drag to orbit, scroll to zoom, and use **Objects** to search, expand buildings into parts, or inspect the detailed **LoD2.2** roofs. Switch to **Planting sites** or **Evidence** to show the ground map with the scenarios or evidence layers.
 
@@ -11,7 +13,7 @@ The [offline 2D briefing](data/pilot/briefing.html) has the same budgets, ranked
 3. **2:45–3:45:** Show the [SimStadt reference case](data/pilot/scenario.md). It found lower cooling and higher heating demand for its own planting scenario, separately from this recommendation map.
 4. **3:45–4:30:** Explain what the planner would check next: utilities, soil, permission and roadside ventilation. Hold the final 30 seconds for questions.
 
-See the [pilot sources](data/pilot/sources.md), [specification](Specs.md) and [implementation plan](.scratch/air-heat-triage/plan.md).
+See the [pilot sources](data/pilot/sources.md), [original pilot specification](Specs.md) and [first-build plan](.scratch/air-heat-triage/plan.md).
 
 The automated ranking is a transparent search: it favours each tree's additional crown area and locations with low surrounding green cover, subject to known exclusions and minimum spacing. You can trace every recommendation to a score and the remaining field checks.
 
