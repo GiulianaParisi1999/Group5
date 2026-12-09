@@ -12,4 +12,4 @@ CreaBIM
 [SimStadt Documentation](https://simstadt.hft-stuttgart.de/#whats-new)
 [3DBAG/3dbag-viewer](https://github.com/3DBAG/3dbag-viewer)
 
-[[Citywide Air and Tree Triage Overview|Citywide project overview]] · [[Citywide Air and Tree Triage Specification|Specification]]
+[[Rotterdam Wind and Pollution Triage Overview|Rotterdam project overview]] · [[Rotterdam Wind and Pollution Triage Specification|Specification]]

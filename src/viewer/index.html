@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D city viewer · $area</title>
+<style>$styles</style>
+</head>
+<body>
+<header class="masthead">
+  <div class="brand">
+    <svg width="25" height="25" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 10v10m9-15-9 5-9-5m4.5-2.5 9 5" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+    <h1>3D city viewer</h1><span class="brand-divider"></span><span class="brand-area">$area</span>
+  </div>
+  <div class="masthead-actions">
+    <a class="header-action" href="briefing.html">2D briefing</a>
+    <button class="header-action" type="button" id="open-help" aria-haspopup="dialog">Help</button>
+  </div>
+</header>
+<main class="workspace">
+  <nav class="rail" aria-label="Viewer panels">
+    <div class="rail-heading">ROTTERDAM / 01</div>
+    <button type="button" aria-pressed="true" aria-controls="objects-panel">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l6-4v16m0 0V3l7 4v14m0-13 5 3v10M2 21h20M6 11v2m0 3v2m6-12v2m0 3v2m0 3v2m7-5v2"/></svg>Objects
+    </button>
+    <button type="button" aria-pressed="false" aria-controls="trees-panel">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-6m0 0-3-3m3 3 3-4M12 3a4 4 0 0 1 4 4 4 4 0 0 1 1 8 4 4 0 0 1-5 3 4 4 0 0 1-5-3 4 4 0 0 1 1-8 4 4 0 0 1 4-4Z"/></svg>Planting sites
+    </button>
+    <button type="button" aria-pressed="false" aria-controls="evidence-panel">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8l10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>Evidence
+    </button>
+    <p class="rail-foot">GROUP 5<br>AIR + HEAT TRIAGE</p>
+  </nav>
+  <aside class="sidebar" id="viewer-sidebar" aria-label="City viewer information">
+    <section class="panel objects" id="objects-panel" aria-labelledby="objects-title">
+      <div class="panel-heading">
+        <div class="heading-row"><h2 id="objects-title">City Objects</h2><span class="tag" id="objects-count"></span></div>
+        <label class="search"><span class="sr-only">Search city objects</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input id="object-query" type="search" placeholder="Search IDs, types or attributes…" autocomplete="off" disabled></label>
+        <div class="object-actions">
+          <a class="primary-action" id="download-model" href="buildings.city.json.gz" download="afrikaanderwijk.city.json.gz">Download CityJSON (gzip)</a>
+          <button type="button" class="secondary-action" id="close-objects">Close</button>
+        </div>
+        <p class="subtext" id="objects-status" aria-live="polite">Loading the 3DBAG model…</p>
+      </div>
+      <div class="object-scroll">
+        <ul class="object-list" id="object-list" aria-label="3DBAG buildings"></ul>
+      </div>
+    </section>
+    <section class="panel planting" id="trees-panel" aria-labelledby="trees-title" hidden>
+      <div class="section-label">02 / Tree scenarios</div>
+      <h2 id="trees-title">Where to plant first</h2>
+      <p class="subtext">$scope_note</p>
+      <div class="segments budget" role="group" aria-label="Tree budget">
+        <button type="button" data-budget="0" aria-pressed="true">Baseline</button>
+        <button type="button" data-budget="10" aria-pressed="false">10 trees</button>
+        <button type="button" data-budget="20" aria-pressed="false">20 trees</button>
+      </div>
+      <div class="metrics" aria-live="polite">
+        <div><strong id="site-count">0</strong><span>Sites shown</span></div>
+        <div><strong id="crown-area">0 m²</strong><span>Illustrated crown area</span></div>
+      </div>
+      <p class="subtext">Existing canopy was not assessed. Tree shapes illustrate the 4 m crown radius; their heights are illustrative.</p>
+      <p class="subtext" id="budget-status">Choose a planting budget to show ranked sites.</p>
+      <ol class="site-list" id="site-list" aria-label="Ranked planting sites"></ol>
+    </section>
+    <section class="panel evidence" id="evidence-panel" aria-labelledby="evidence-title" hidden>
+      <div class="section-label">03 / Data and limitations</div>
+      <h2 id="evidence-title">Map evidence</h2>
+      <fieldset class="layer-options">
+        <legend class="sr-only">Ground overlay</legend>
+        <label><input type="radio" name="overlay" value="none" checked> Base map</label>
+        <label><input type="radio" name="overlay" value="heat_cells"> Low green cover</label>
+        <label><input type="radio" name="overlay" value="no2_cells"> Annual NO₂</label>
+      </fieldset>
+      <p class="subtext">Select a coloured cell to see its value. The 50 m green-cover grid screens for less mapped vegetation on the ground.</p>
+      <div class="evidence-cards" id="evidence-cards"></div>
+      <p class="panel-links"><a href="sources.md">Pilot sources</a><a href="scenario.md">SimStadt reference</a></p>
+    </section>
+  </aside>
+  <section class="viewport" id="viewport" aria-label="Interactive 3D model" aria-busy="true">
+    <div class="canvas-host" id="canvas-host"></div>
+    <div class="view-title"><span class="view-dot"></span><div><strong>Afrikaanderplein</strong><span>500 × 500 m · RD New / NAP</span></div></div>
+    <aside class="inspector" id="inspector" aria-label="Selection details" hidden>
+      <button type="button" class="close-inspector" id="clear-selection" aria-label="Clear selection">×</button>
+      <div id="inspector-content" aria-live="polite"></div>
+    </aside>
+    <div class="view-status" id="view-status" role="status">Loading offline city model…</div>
+    <div class="fallback" id="fallback" hidden>
+      <h2>3D view unavailable</h2>
+      <p id="fallback-note"></p>
+      <a class="primary-action" href="briefing.html">Open the 2D briefing</a>
+    </div>
+    <noscript><div class="fallback"><h2>3D view needs JavaScript</h2><a href="briefing.html">Open the 2D briefing</a></div></noscript>
+    <div class="camera-controls" id="camera-controls" role="group" aria-label="Camera controls" hidden>
+      <button type="button" id="north-view" title="North-up top view" aria-label="North-up top view"><span class="north-arrow"></span>N</button>
+      <button type="button" id="reset-view" title="Reset view" aria-label="Reset view">↺</button>
+      <button type="button" id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
+      <button type="button" id="zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
+    </div>
+    <fieldset class="model-controls" id="model-controls" disabled>
+      <legend class="sr-only">3D display</legend>
+      <div class="model-toggles">
+        <label><input type="checkbox" id="pick-surface"> Select surface</label>
+        <label><input type="checkbox" id="semantic-colors" checked> Semantics</label>
+      </div>
+      <div class="segments" id="lod-picker" role="group" aria-label="Level of detail">
+        <button type="button" data-lod="all" aria-pressed="false" title="Show all source levels together">All</button>
+        <button type="button" data-lod="0" aria-pressed="false" title="2D building footprint">LoD0</button>
+        <button type="button" data-lod="1.2" aria-pressed="false" title="Single-height building block">LoD1.2</button>
+        <button type="button" data-lod="1.3" aria-pressed="false" title="Stepped building blocks">LoD1.3</button>
+        <button type="button" data-lod="2.2" aria-pressed="true" title="Detailed roof geometry">LoD2.2</button>
+      </div>
+    </fieldset>
+    <div class="viewport-meta">
+      <div class="layer-key" id="active-layer-key" hidden></div>
+      <div class="attribution"><a href="https://3dbag.nl/en/viewer">3DBAG</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) · <a href="https://github.com/cityjson/ninja">CityJSON Ninja</a></div>
+    </div>
+  </section>
+</main>
+<dialog id="help-dialog" aria-labelledby="help-title">
+  <form method="dialog"><button class="close-inspector" aria-label="Close help">×</button></form>
+  <div class="section-label">Viewer guide</div>
+  <h2 id="help-title">Explore the neighbourhood</h2>
+  <dl class="help-list">
+    <dt>Orbit</dt><dd>Drag with the left mouse button or one finger.</dd>
+    <dt>Pan</dt><dd>Right-drag, drag with two fingers, or focus the canvas and use the arrow keys.</dd>
+    <dt>Zoom</dt><dd>Scroll, pinch, or use the + and − buttons.</dd>
+    <dt>Inspect</dt><dd>Select a 3DBAG building, a proposed tree, or a visible evidence cell. Turn on Select surface to pick an individual roof or wall.</dd>
+    <dt>Context</dt><dd>Expand a building in Objects to see its parts. Open Planting sites or Evidence to add the ground map.</dd>
+    <dt>Detail</dt><dd>LoD0 shows footprints; LoD2.2 shows detailed roofs. Choose one level for inspection or All to see the levels together.</dd>
+    <dt>Reset</dt><dd>Use ↺ to return to the pilot overview, or N to see it from above.</dd>
+  </dl>
+  <p class="subtext">The flat ground is a map for context. This viewer does not calculate shade, temperature, dispersion, or energy demand from the planting scenarios.</p>
+  <p class="subtext">Building geometry: 3DBAG by TU Delft’s 3D Geoinformation group and 3DGI, CC BY 4.0. The local export combines the API pages, re-encodes vertices and keeps selected attributes.</p>
+  <details class="licenses"><summary>Open-source software licences</summary><pre>$licenses</pre></details>
+</dialog>
+<template id="building-icon"><svg class="object-icon" viewBox="0 0 16 18" aria-hidden="true"><path fill-rule="evenodd" d="M3 1h10v15h2v1H1v-1h2zm2 2v2h2V3zm4 0v2h2V3zM5 7v2h2V7zm4 0v2h2V7zm-4 4v2h2v-2zm4 0v2h2v-2z"/></svg></template>
+<script type="application/json" id="pilot-data">$pilot</script>
+<script type="application/octet-stream" id="city-data">$city_model</script>
+<script type="module">$script</script>
+</body>
+</html>
