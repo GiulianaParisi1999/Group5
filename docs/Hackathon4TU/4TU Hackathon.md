@@ -132,6 +132,16 @@ Inside a street canyon, incoming wind over roofs normally drives a recirculation
    - Because crown drag ($F_{u_i}$) slows street-level wind speeds, dense continuous canopies can reduce convective cooling of warm surfaces and trap heat beneath the canopy at night.
    - Optimal street cooling pairs **overhead solar shading** with **clear under-canopy airflow paths** aligned with canyon geometry ($H/W$) and prevailing winds.
 
+### 4.4 Urban pollution sources and mitigations
+
+[[Citywide Air and Tree Triage Pollution Sources]] holds the full breakdown and diagrams.
+
+| Topic | Summary for Rotterdam and Afrikaanderwijk |
+| --- | --- |
+| Main pollutants | $\text{NO}_2$ (road traffic, shipping, Rijnmond port industry), $\text{PM}_{2.5}$ and $\text{PM}_{10}$ (more than 85% regional mass including $\text{NH}_3$ aerosols, plus wood heating and vehicle wear), summer $\text{O}_3$, and $\text{CO}$ / $\text{SO}_2$ |
+| Threshold pressure | RIVM GCN 2025 annual $\text{NO}_2$ in Afrikaanderwijk (`20.27` to `24.15 µg/m³`) meets the Dutch `40 µg/m³` limit but sits at or above the EU 2030 `20 µg/m³` limit |
+| Core mitigations | Rotterdam zero-emission logistics (*Stadslogistiek*), port shore power (*walstroom*), electric construction, heat pumps, open canyon ventilation, and spaced high-clearance trees |
+
 ---
 
 ## 5. Interactive Green-Area Builder & Simulator Implementation Plan
