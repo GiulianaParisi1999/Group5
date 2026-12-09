@@ -11,6 +11,8 @@
 	const DATASET = asset(/** @type {any} */ ('windsim/afrikaanderwijk-fake/'));
 
 	const ws = $state({
+		mode: /** @type {'live' | 'precomputed'} */ ('live'),
+		solver: { steps: 0, stepsPerSec: 0, change: 1, error: '' },
 		direction: 225, // south-west, the prevailing wind in Rotterdam
 		speed: 5,
 		time: 1,
@@ -23,10 +25,12 @@
 	});
 	/** @type {any} */
 	let info = $state(null);
+	/** @type {WindMap | undefined} */
+	let windMap = $state();
 
-	// While playing, step through the output times.
+	// While playing, step through the output times (precomputed mode only; the live wind is steady).
 	$effect(() => {
-		if (!ws.playing || !info?.times?.length) return;
+		if (!ws.playing || ws.mode === 'live' || !info?.times?.length) return;
 		const n = info.times.length;
 		const id = setInterval(() => (ws.time = (ws.time + 1) % n), 6000);
 		return () => clearInterval(id);
@@ -38,8 +42,8 @@
 </svelte:head>
 
 <div class="page">
-	<WindMap {ws} bind:info dataset={DATASET} />
-	<WindPanel {ws} {info} />
+	<WindMap bind:this={windMap} {ws} bind:info dataset={DATASET} />
+	<WindPanel {ws} {info} onreset={() => windMap?.resetSolver()} />
 </div>
 
 <style>

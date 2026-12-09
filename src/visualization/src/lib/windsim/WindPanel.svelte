@@ -2,7 +2,8 @@
 	import { LAWSON, HEAT_RANGE, heatColor, plumeColor } from './overlays.js';
 
 	// Floats over the map: the wind controls, overlay toggles and their legends.
-	let { ws, info } = $props();
+	let { ws, info, onreset } = $props();
+	let live = $derived(ws.mode === 'live');
 	let open = $state(true);
 
 	const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -23,6 +24,22 @@
 	</button>
 
 	{#if open}
+		<div class="modes" role="radiogroup" aria-label="Wind source">
+			<button class:active={live} role="radio" aria-checked={live} onclick={() => (ws.mode = 'live')}>Live solver</button>
+			<button class:active={!live} role="radio" aria-checked={!live} onclick={() => (ws.mode = 'precomputed')}>Precomputed (fake)</button>
+		</div>
+		{#if live}
+			<div class="solver">
+				{#if ws.solver.error}
+					<span class="err">{ws.solver.error}</span>
+				{:else}
+					<span>{ws.solver.steps.toLocaleString()} steps · {Math.round(ws.solver.stepsPerSec)}/s</span>
+					<span class:settled={ws.solver.change < 0.005}>{ws.solver.change < 0.005 ? 'settled' : `settling (${(ws.solver.change * 100).toFixed(1)}%/s)`}</span>
+				{/if}
+				<button class="reset" onclick={() => onreset?.()}>Restart</button>
+			</div>
+			<p class="note">Coarse 5 m lattice Boltzmann on your GPU. Turning the wind re-solves the flow live; speed only scales it.</p>
+		{/if}
 		<label class="row">
 			<span>Direction <b>{ws.direction}° {compass}</b></span>
 			<input type="range" min="0" max="359" step="1" bind:value={ws.direction} />
@@ -31,10 +48,12 @@
 			<span>Speed at 10 m <b>{ws.speed.toFixed(1)} m/s</b></span>
 			<input type="range" min="0.5" max="15" step="0.5" bind:value={ws.speed} />
 		</label>
-		<label class="row">
-			<span>Time <b>{timeLabel}</b></span>
-			<input type="range" min="0" max={(info?.times?.length ?? 1) - 1} step="1" bind:value={ws.time} />
-		</label>
+		{#if !live}
+			<label class="row">
+				<span>Time <b>{timeLabel}</b></span>
+				<input type="range" min="0" max={(info?.times?.length ?? 1) - 1} step="1" bind:value={ws.time} />
+			</label>
+		{/if}
 		<label class="row">
 			<span>Particles <b>{(ws.count / 1000).toFixed(0)}k</b></span>
 			<input type="range" min="5000" max="400000" step="5000" bind:value={ws.count} />
@@ -60,8 +79,8 @@
 			<p class="note">Lawson classes for this one wind, not the annual exceedance a real assessment needs.</p>
 		{/if}
 
-		<label class="check"><input type="checkbox" bind:checked={ws.heat} /> Air temperature (1.75 m)</label>
-		{#if ws.heat}
+		<label class="check"><input type="checkbox" bind:checked={ws.heat} disabled={live} /> Air temperature (1.75 m){live ? ' · precomputed only' : ''}</label>
+		{#if ws.heat && !live}
 			<div class="legend">
 				<div class="bar" style:background={gradient(heatColor)}></div>
 				<div class="ticks"><span>{HEAT_RANGE[0]}</span><span>{(HEAT_RANGE[0] + HEAT_RANGE[1]) / 2}</span><span>{HEAT_RANGE[1]} °C</span></div>
@@ -69,14 +88,18 @@
 		{/if}
 
 		<label class="check"><input type="checkbox" bind:checked={ws.plume} /> Traffic plume, Paul Krugerstraat</label>
-		{#if ws.plume}
+		{#if ws.plume && live}
+			<p class="note">Live: particles released along the street, coloured by age (no concentration yet).</p>
+		{:else if ws.plume}
 			<div class="legend">
 				<div class="bar" style:background={gradient(plumeColor)}></div>
 				<div class="ticks"><span>{ws.concRange[0].toFixed(0)}</span><span>{(ws.concRange[0] + 30).toFixed(0)}</span><span>{ws.concRange[1].toFixed(0)} µg/m³</span></div>
 			</div>
 		{/if}
 
-		{#if info?.synthetic}
+		{#if live}
+			<p class="fake live">Live wind from a coarse, unvalidated solver. Comfort classes are for this one wind.</p>
+		{:else if info?.synthetic}
 			<p class="fake">All values are placeholders from a fake flow model, not simulation results.</p>
 		{/if}
 	{/if}
@@ -104,6 +127,54 @@
 		justify-content: space-between;
 		width: 100%;
 		font-weight: 600;
+	}
+	.modes {
+		display: flex;
+		gap: 0.25rem;
+		margin-top: 0.5rem;
+	}
+	.modes button {
+		flex: 1;
+		padding: 0.2rem 0.3rem;
+		border: 1px solid #17324a;
+		border-radius: 4px;
+		background: #fff;
+		color: #17324a;
+		cursor: pointer;
+		font-size: 0.78rem;
+	}
+	.modes button.active {
+		background: #17324a;
+		color: #fff;
+	}
+	.solver {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.2rem 0.6rem;
+		margin-top: 0.4rem;
+		font-size: 0.75rem;
+		color: #444;
+	}
+	.solver .settled {
+		color: #2e7d32;
+		font-weight: 600;
+	}
+	.solver .err {
+		color: #b3261e;
+	}
+	.reset {
+		margin-left: auto;
+		padding: 0.05rem 0.4rem;
+		border: 1px solid #999;
+		border-radius: 3px;
+		background: #fff;
+		cursor: pointer;
+		font-size: 0.72rem;
+	}
+	.fake.live {
+		background: #fff3e0;
+		color: #a15c00;
 	}
 	.row {
 		display: block;
