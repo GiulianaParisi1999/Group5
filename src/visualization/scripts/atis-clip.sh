@@ -1,6 +1,6 @@
 #!/bin/sh
-# The pitch clip: a teammate reads data/blackout/atis-pitch-260.txt (wind 260°, 4 kt, time 0645 UT
-# = 07:45 local; KNMI 344 slot HH 7 on 24 Jan 2017 had DD 260, FH 2.0 m/s ≈ 4 kt), and the clip is
+# The pitch clip: a teammate reads data/blackout/atis-pitch-260.txt (wind 260°, 4 kt, time 0655 UT
+# = 07:55 local, round 4; KNMI 344 slot HH 7 on 24 Jan 2017 had DD 260, FH 2.0 m/s ≈ 4 kt), and the clip is
 # run once through the offline chain with outbound network denied to the process.
 #
 #   sh src/visualization/scripts/atis-clip.sh record [seconds]   record from the laptop microphone

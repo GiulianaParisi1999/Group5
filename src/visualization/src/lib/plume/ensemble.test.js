@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { gridConcentration, kgPerYearToGPerS } from './gaussian.js';
 import { sample } from './exposure.js';
 import { TRAVEL_HOURS, unpackEpisode } from './episode.js';
-import { HEARD_HALF, LIDS, PERSISTENCE, WEIGHT_SHAPES, callOrder, memberWeights, coneDirections, coneHalfWidth, directionPersistence, envelope, heardSpeeds, persistenceFromStore, plausibleWeather, possibleClasses, classesForElevation, solarElevation } from './ensemble.js';
+import { DEFAULT_SHAPE, HEARD_HALF, HEARD_HOUR, fromBase64, heardDirections, heardHalfWidth, planKey, toBase64, LIDS, PERSISTENCE, WEIGHT_SHAPES, callOrder, memberWeights, coneDirections, coneHalfWidth, directionPersistence, envelope, heardSpeeds, persistenceFromStore, plausibleWeather, possibleClasses, classesForElevation, solarElevation } from './ensemble.js';
 import { LOW_SUN } from './climate.js';
 import { KT, parseAtis } from './atis.js';
 import { resolveWind } from '../windsim/station.js';
@@ -203,22 +203,56 @@ test('cautious, not typical: 4 h after the station falls silent, the site downwi
 	assert.ok(cone.votes[west] > 0);
 });
 
-test('heard wind: ±20° on a 5° grid and ±1 m/s when fresh, widening with age and never narrower than ±20°', () => {
+test('heard wind (round 4): the list cone is the p95 at the age to the END of the hour, 5° grid within ±45°, 10° beyond', () => {
 	const possible = /** @type {any[]} */ (['D', 'E', 'F']);
-	const at = (/** @type {number} */ ageMin) => plausibleWeather({ wind: { direction: 270, u10: 2, ageMin, heard: true }, stability: null, mix: null, possible });
+	const at = (/** @type {number} */ ageMin, hour = HEARD_HOUR) => plausibleWeather({ wind: { direction: 270, u10: 2, ageMin, heard: true }, stability: null, mix: null, possible }, { heardHour: hour });
+	// Fresh at the start of the hour: the hour's end is 60 min away → the 1-h p95, ±90°.
 	const fresh = at(0);
-	assert.equal(fresh.half, HEARD_HALF);
-	assert.deepEqual(fresh.directions, [250, 255, 260, 265, 270, 275, 280, 285, 290]);
+	assert.equal(fresh.half, 90);
+	assert.equal(heardHalfWidth(15), coneHalfWidth(75));
+	assert.equal(Math.round(heardHalfWidth(15)), 95);
+	assert.deepEqual(fresh.directions, [180, 190, 200, 210, 220, 225, 230, 235, 240, 245, 250, 255, 260, 265, 270, 275, 280, 285, 290, 295, 300, 305, 310, 315, 320, 330, 340, 350, 0]);
+	assert.deepEqual(heardDirections(5, 30), [335, 340, 345, 350, 355, 0, 5, 10, 15, 20, 25, 30, 35]);
 	assert.deepEqual(fresh.speeds, [1, 2, 3]);
 	assert.deepEqual(heardSpeeds(0.6, 0), [0.5, 0.6, 1.6]);
-	// Fresh heard reading vs the held reading 3 h old that it replaces: far fewer weathers.
+	// The round-3 cone (broadcast age only), kept for reconciliation: ±20° on the 5° grid.
+	const r3 = at(0, 0);
+	assert.equal(r3.half, HEARD_HALF);
+	assert.deepEqual(r3.directions, [250, 255, 260, 265, 270, 275, 280, 285, 290]);
+	// The heard cone is narrower than the held reading 3 h old that it replaces (±95° vs ±120°);
+	// with the finer grid near the heard value it has MORE weathers (2,610 vs 2,250 here).
 	const held = plausibleWeather({ wind: { direction: 310, u10: 3, ageMin: 180 }, stability: null, mix: null, possible });
-	assert.ok(fresh.members.length * 4 < held.members.length, `${fresh.members.length} vs ${held.members.length}`);
-	// Grows with age: every member at one age is a member later.
+	assert.ok(at(15).half < held.half, `${at(15).half} vs ${held.half}`);
+	// Grows with age: every member at one age is a member later, and the round-3 cone is inside the new one.
 	const ages = [0, 10, 30, 60, 180, 720, 2880];
 	for (let i = 1; i < ages.length; i++) assert.ok(subset(at(ages[i - 1]).members, at(ages[i]).members), `${ages[i - 1]} → ${ages[i]} min`);
+	for (const age of [0, 15, 60]) assert.ok(subset(at(age, 0).members, at(age).members), `round-3 cone at ${age} min`);
 	// A calm broadcast gives no direction: the cone stays open.
 	assert.equal(plausibleWeather({ wind: { direction: 0, u10: 0.5, calm: true, ageMin: 0, heard: true }, stability: null, mix: null, possible }).directions.length, 36);
+});
+
+test('heard wind (round 4): the 07:00-local hour (truth 260°, heard 310° 15 min before) has its true weather in the heard ensemble, so it misses 0 sites', () => {
+	// Ideator B's worst hour of round 3: the ±20° cone missed 258 NOx-1 sites here. The envelope is
+	// the maximum over the members, so a true weather that is itself a member cannot miss a site;
+	// the slow test computes the sites too.
+	const ep = unpackEpisode(readJson('../../../../../data/plume/episode-2017-01.json'));
+	const d = readJson('../../../../../data/plume/rotterdam.json');
+	const k = ep.hours.findIndex((/** @type {any} */ h) => h.t === '2017-01-24T06:00Z');
+	const h = ep.hours[k];
+	const said = ep.hours[k - 1];
+	assert.deepEqual([h.direction, said.direction], [260, 310]);
+	const kt = Math.round(said.u10 / KT);
+	const wind = { direction: said.direction, u10: Math.max(kt * KT, 0.5), ageMin: 15, heard: true };
+	const possible = possibleClasses(Date.parse(h.t), d.origin.lon, d.origin.lat);
+	const p = plausibleWeather({ wind, stability: null, mix: null, possible });
+	assert.ok(p.directions.includes(h.direction), `${p.directions}`);
+	assert.ok(p.speeds.includes(h.u10), `${p.speeds}`);
+	assert.ok(p.classes.includes(h.stability));
+	// The lid: the stored ERA5 lid is floored at URBAN_MIN_MIX (100 m), which is an ensemble lid.
+	assert.ok(h.mix <= 100 && p.lids.includes(100));
+	assert.ok(subset([{ direction: h.direction, u10: h.u10, stability: h.stability, mix: 100 }], p.members));
+	// The round-3 cone did not contain it.
+	assert.ok(!plausibleWeather({ wind, stability: null, mix: null, possible }, { heardHour: 0 }).directions.includes(h.direction));
 });
 
 test('heard wind: a fresh reading never drops a site that a wind within its own uncertainty warns (synthetic stack, off-grid winds)', () => {
@@ -240,7 +274,9 @@ test('weighted heard votes: weights fall with the distance from the heard direct
 	const w = memberWeights(members, 270, 'tri30');
 	members.forEach((m, i) => assert.ok(Math.abs(w[i] - WEIGHT_SHAPES.tri30(Math.abs(m.direction - 270))) < 1e-12));
 	assert.equal(Math.max(...w), 1);
-	assert.ok(Math.abs(Math.min(...w) - (1 - 20 / 30)) < 1e-12); // the cone edge, ±20°, gets 1/3
+	assert.equal(Math.min(...w), 0); // beyond 30°: weight 0, still in the list (votes)
+	const at20 = members.findIndex((m) => m.direction === 250);
+	assert.ok(Math.abs(w[at20] - (1 - 20 / 30)) < 1e-12); // 20° off gets 1/3
 	assert.deepEqual([...memberWeights(members, 270, 'uniform')], members.map(() => 1));
 	assert.throws(() => memberWeights(members, 270, 'gauss'));
 	// Two points 1.5 km downwind of a wind from 250° and from 270°: the weighted order puts the one
@@ -254,16 +290,59 @@ test('weighted heard votes: weights fall with the distance from the heard direct
 	assert.equal(callOrder(weighted, true)[0], 1, `scores ${[...weighted.score]}`);
 });
 
-test('the cached demo hour (scripts/story-hour.js): heard 260° at 07:45 scored against the 270° hour, nothing true missed in any case', () => {
+test('the cached demo hour (scripts/story-hour.js): heard 260° from the clip scored against the 270° hour, nothing true missed in any case', () => {
 	const s = readJson('../../../../../data/plume/story-hour.json');
 	assert.equal(s.hour.t, '2017-01-24T07:00Z');
 	assert.deepEqual([s.pollutant, s.level], ['NOx', 1]);
 	assert.deepEqual(s.possibleClasses, ['C', 'D', 'E', 'F']);
-	assert.deepEqual([s.clip.parsed.dirDeg, s.clip.parsed.speedKt, s.clip.parsed.time, s.clip.ageMin], [260, 4, '0645', 15]);
+	assert.deepEqual([s.clip.parsed.dirDeg, s.clip.parsed.speedKt], [260, 4]);
+	assert.ok(s.clip.ageMin > 0 && s.clip.ageMin <= 15, `${s.clip.ageMin}`); // 0645 or 0655 (Mentor T: the clip moves to 0655)
 	assert.equal(s.hour.stored.direction, 270); // the heard wind is not the true wind
 	const by = Object.fromEntries(s.cases.map((/** @type {any} */ c) => [c.id, c]));
 	for (const c of s.cases) assert.equal(c.missed, 0, c.id);
 	assert.ok(by.heard.list <= by.held.list && by.held.list <= by.silent.list);
 	assert.equal(s.truth.count, s.truth.sites.length);
 	for (const c of s.cases) for (const o of Object.values(c.orders)) assert.equal(/** @type {any} */ (o).top30.length, s.phonePage);
+});
+
+test('envelope bits (round 4): one bitset per member, consistent with the votes; base64 round trip', () => {
+	const members = plausibleWeather({ wind: { direction: 270, u10: 2, ageMin: 0, heard: true }, stability: 'D', mix: null, possible: ['D'] }).members;
+	const pts = Array.from({ length: 40 }, (_, k) => ({ x: 1500 * Math.sin((k * 9 * Math.PI) / 180), y: 1500 * Math.cos((k * 9 * Math.PI) / 180) }));
+	const env = envelope({ sources: stack, grid, members, points: pts, level: 5, bits: true });
+	const hits = /** @type {Uint32Array} */ (env.hits);
+	assert.equal(hits.length, members.length * 2);
+	for (let i = 0; i < pts.length; i++) {
+		let n = 0;
+		for (let m = 0; m < members.length; m++) n += (hits[m * 2 + (i >> 5)] >>> (i & 31)) & 1;
+		assert.equal(n, env.votes[i]);
+	}
+	assert.ok(env.votes.some((v) => v > 0));
+	assert.equal(envelope({ sources: stack, grid, members, points: pts, level: 5 }).hits, undefined);
+	for (const a of [env.field, env.votes, env.peak, env.score, hits]) assert.deepEqual([...fromBase64(toBase64(a), /** @type {any} */ (a.constructor))], [...a]);
+});
+
+test('the cached demo hour is keyed to exactly the plans /smog builds for held and heard (SmogView.svelte fromCache)', () => {
+	const s = readJson('../../../../../data/plume/story-hour.json');
+	const d = readJson('../../../../../data/plume/rotterdam.json');
+	const t = s.hour.t;
+	const possible = possibleClasses(Date.parse(t), d.origin.lon, d.origin.lat);
+	// Held: SmogView, silent from the 04:00 UTC hour (05:00 local), 3 h before; class unknown.
+	const held = plausibleWeather({ wind: { direction: s.silentFrom.direction, u10: s.silentFrom.u10, calm: false, ageMin: 180 }, stability: null, mix: null, possible });
+	const c = Object.fromEntries(s.cases.map((/** @type {any} */ x) => [x.id, x]));
+	assert.equal(planKey(held, { t, pollutant: 'NOx', level: 1 }), c.held.cache.key);
+	// Heard: the clip's wind and age, weighted around it with the app's shape.
+	const heard = plausibleWeather({ wind: { direction: 260, u10: +(4 * KT).toFixed(2), ageMin: s.clip.ageMin, heard: true }, stability: null, mix: null, possible });
+	assert.equal(planKey(heard, { t, pollutant: 'NOx', level: 1, center: 260, shape: DEFAULT_SHAPE }), c.heard.cache.key);
+	assert.notEqual(planKey(heard, { t, pollutant: 'NOx', level: 2, center: 260, shape: DEFAULT_SHAPE }), c.heard.cache.key);
+	// The cached arrays decode to the case's own numbers.
+	for (const id of ['silent', 'held', 'heard']) {
+		const votes = fromBase64(c[id].cache.votes, Uint16Array);
+		assert.equal(votes.length, d.sites.length);
+		assert.equal([...votes].filter((v) => v > 0).length, c[id].list, id);
+		assert.equal(fromBase64(c[id].cache.field, Float32Array).length, s.grid.nx * s.grid.ny);
+	}
+	// The heard list cone is the round-4 one, and narrower than held; the round-3 cone is kept only to reconcile.
+	assert.ok(c.heard.half > 90 && c.heard.half < c.held.half, `${c.heard.half}`);
+	assert.ok(c.heard_r3.half >= HEARD_HALF && c.heard_r3.half <= 22.5, `${c.heard_r3.half}`);
+	assert.equal(c.heard.voi.best, 'direction');
 });

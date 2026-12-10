@@ -3,12 +3,13 @@
 	import { SITE_TYPES } from './regional.js';
 	import { formatAge } from '../windsim/station.js';
 	import { parseAtis } from './atis.js';
+	import { valueOfInformation } from './voi.js';
 
 	// Blackout block of the smog panel: "inputs go silent now", then for the hour shown what the
 	// page still knows, the plausible weather it warns for (ensemble.js), and the sites ranked by
 	// how many plausible weathers put them at or above the level. In the replay it also checks the
 	// union against the hour's real inputs (which a real blackout would not have).
-	let { ps, dataset, episode, blackout, ens, progress, truthWarned } = $props();
+	let { ps, dataset, episode, blackout, ens, progress, truthWarned, siteWijk = null } = $props();
 
 	const fmt = (/** @type {number} */ x) => Math.round(x).toLocaleString('en-GB');
 	const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -30,6 +31,64 @@
 		const byType = {};
 		for (const s of sites) byType[s.type] = (byType[s.type] ?? 0) + 1;
 		return { n, sites, missed, byType, weighted };
+	});
+
+	// Blackout round 4: the most valuable missing input (voi.js), from the members' bitsets that the
+	// worker (or the cached hour) returns: the unknown input whose value, once known, would leave the
+	// shortest list on average (uniform over its values in the ensemble).
+	const INPUT_NAMES = /** @type {Record<string, string>} */ ({ direction: 'wind direction', u10: 'wind speed', stability: 'stability class', mix: 'lid (mixing height)' });
+	let voi = $derived.by(() => {
+		if (!blackout || !ens) return null;
+		// The cached demo hour carries its own (scripts/story-hour.js, the same voi.js), not the bitsets.
+		const r = ens.hits ? valueOfInformation({ members: blackout.plan.members, hits: ens.hits, words: Math.ceil(dataset.sites.length / 32), inputs: ['direction', 'u10', 'stability', 'mix'] }) : ens.voi;
+		return r?.best ? { ...r, name: INPUT_NAMES[r.best] ?? r.best, after: r.expected[r.best] } : null;
+	});
+	/** How old the wind the page holds is, in words, for the VOI line and the sheets. */
+	let windAge = $derived.by(() => {
+		if (!blackout) return '';
+		if (blackout.heard) return `last heard ${blackout.heard.ageMin ? `${formatAge(blackout.heard.ageMin)} ago` : 'this hour'}`;
+		return blackout.ageMin ? `last measured ${formatAge(blackout.ageMin)} ago` : 'measured this hour';
+	});
+
+	// The two sheets (blackout round 4). The broadcast page: every site on the list, by CBS wijk,
+	// printable in any state. The phone page: the first PHONE calls of the order, only once a wind
+	// was heard or measured (without a direction the order is no better than the list).
+	const PHONE = 30; // calls per caller [ASSUMED: one caller, about 3 minutes a call, 90 minutes]
+	let canPhone = $derived(!!blackout && (!!blackout.heard || blackout.ageMin === 0));
+	let byWijk = $derived.by(() => {
+		if (!result) return [];
+		/** @type {Map<string, { name: string, sites: any[] }>} */
+		const g = new Map();
+		for (const s of result.sites) {
+			const code = siteWijk?.wijk?.[s.k] ?? null;
+			const name = code ? (siteWijk.names?.[code] ?? code) : 'No wijk';
+			if (!g.has(name)) g.set(name, { name, sites: [] });
+			/** @type {any} */ (g.get(name)).sites.push(s);
+		}
+		for (const w of g.values()) w.sites.sort((a, b) => a.name.localeCompare(b.name));
+		return [...g.values()].sort((a, b) => a.name.localeCompare(b.name));
+	});
+	let sheet = $state(/** @type {'broadcast' | 'phone' | null} */ (null));
+	/** Moves a sheet to <body>, out of the scrolling panel, so print is not clipped by it. @param {HTMLElement} node */
+	function toBody(node) {
+		document.body.appendChild(node);
+		return { destroy: () => node.remove() };
+	}
+	/** @param {'broadcast' | 'phone'} which */
+	function printSheet(which) {
+		sheet = which;
+		// Let the sheet render before the print dialog opens.
+		requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
+	}
+	let stamp = $derived.by(() => {
+		if (!blackout) return '';
+		const hourT = localTime(episode.hours[ps.hour].t);
+		const wind = blackout.heard
+			? `wind heard ${blackout.heard.direction}°, ${ps.heard.kt} kt, ${blackout.heard.ageMin ? `${formatAge(blackout.heard.ageMin)} old` : 'fresh'} at the start of the hour; warned for ${blackout.desc.wind}`
+			: blackout.ageMin
+				? `wind measured ${formatAge(blackout.ageMin)} before this hour; warned for ${blackout.desc.wind}`
+				: 'wind measured this hour';
+		return `${hourT} · ${ps.pollutant} ≥ ${ps.level} µg/m³ · ${wind} · class and lid unknown`;
 	});
 
 	function silenceNow() {
@@ -131,8 +190,9 @@
 					{#if ps.heard}<button onclick={clearHeard}>Forget heard wind</button>{/if}
 				</div>
 				<p class="small">
-					A heard wind is a 2-minute mean in whole knots and tens of degrees (magnetic, about 2° off true; not corrected). The page warns for ±20° and ±1 m/s around it (assumed),
-					widening again as it gets older. The class and lid stay unknown.
+					A heard wind is a 2-minute mean in whole knots and tens of degrees (magnetic, about 2° off true; not corrected), and the page uses it for a whole hour. So the list warns
+					for the cone the wind can turn through by the <b>end</b> of that hour (the 10-year p95 of KNMI 344, about ±95° for a broadcast 15 min before the hour), and ±1 m/s;
+					the heard value sets the call order. The class and lid stay unknown.
 				</p>
 			</details>
 			{#if !result}
@@ -141,6 +201,15 @@
 					<span>{blackout.desc.members} plausible weathers: {Math.round(progress * 100)}%</span>
 				</div>
 			{:else}
+				{#if ens?.cached}
+					<p class="cached">Cached demo hour (scripts/story-hour.js): the same weathers, computed before the blackout.</p>
+				{/if}
+				{#if voi}
+					<p class="voi">
+						Most valuable missing input: <b>{voi.name}</b>{voi.best === 'direction' || voi.best === 'u10' ? ` (${windAge})` : ''}. Knowing it would leave about
+						<b>{fmt(voi.after)}</b> of {fmt(voi.now)} sites on average.
+					</p>
+				{/if}
 				<p class="sum">
 					<b>{fmt(result.sites.length)}</b> of {fmt(dataset.sites.length)} sites at or above {ps.level} µg/m³ in at least one of {fmt(result.n)} plausible weathers:
 					{Object.entries(result.byType)
@@ -166,13 +235,143 @@
 					{/each}
 				</ol>
 				<p class="small">Call order: by the share of plausible weathers that reach the site, then by the highest value.
-					{#if result.weighted}With a heard wind the weathers are weighted by how far their direction is from the heard one (a triangle falling to 0 at 30°: <b>assumed</b>, not measured); the list itself still holds every site any of them reaches.{/if} The map shows the highest value of all of them; the residents count on the right is for that map too. The weather row above is the replay's, shown for checking.</p>
+					{#if result.weighted}With a heard wind the weathers are weighted by how far their direction is from the heard one (a triangle falling to 0 at 30°: <b>assumed</b>, not measured); the list itself still holds every site any of them reaches.{/if} The map shows the highest value of all of them.</p>
+				<div class="print">
+					<button onclick={() => printSheet('broadcast')}>Print broadcast page (by wijk)</button>
+					<button onclick={() => printSheet('phone')} disabled={!canPhone} title={canPhone ? '' : 'Needs a heard or measured wind: without a direction the order is no better than the list'}>Print phone page ({PHONE})</button>
+				</div>
 			{/if}
 		{/if}
 	{/if}
 </div>
 
+{#if result && blackout}
+	<!-- The sheets: hidden on screen, the only thing printed (print CSS below). -->
+	<!-- Each sheet sits in a wrapper that stays in place; only the sheet itself moves to <body>. -->
+	<div hidden><section class="sheet" class:active={sheet === 'broadcast'} aria-hidden="true" use:toBody>
+		<h1>Smog warning, broadcast page</h1>
+		<p class="stamp">{stamp}</p>
+		<p>
+			{fmt(result.sites.length)} sites (schools, day nurseries, care homes, hospitals) in {byWijk.length} wijken: keep children and residents inside, windows shut, until the all-clear.
+			Read out by wijk.
+		</p>
+		{#each byWijk as w (w.name)}
+			<h2>{w.name} · {w.sites.length}</h2>
+			<p class="names">{w.sites.map((/** @type {any} */ s) => s.name).join(' · ')}</p>
+		{/each}
+		<p class="foot">Union of {fmt(result.n)} plausible weathers. Wijken: CBS Wijk- en Buurtkaart 2024 (CC BY 4.0). Screening model, not a measurement.</p>
+	</section></div>
+	<div hidden><section class="sheet" class:active={sheet === 'phone'} aria-hidden="true" use:toBody>
+		<h1>Smog warning, phone page</h1>
+		<p class="stamp">{stamp}</p>
+		<p>
+			The first {PHONE} calls of the order (N = {PHONE} per caller, <b>assumed</b>). The order comes from the wind {windAge}: it is a best guess of who is hit first, not a promise. Every site on the
+			list is on the broadcast page.
+		</p>
+		<table>
+			<thead><tr><th>#</th><th>Site</th><th>Type</th><th>Wijk</th><th>Share</th><th>Called</th></tr></thead>
+			<tbody>
+				{#each result.sites.slice(0, PHONE) as s, i (s.k)}
+					{@const code = siteWijk?.wijk?.[s.k] ?? null}
+					<tr>
+						<td>{i + 1}</td>
+						<td>{s.name}</td>
+						<td>{SITE_TYPES[s.type]?.label ?? s.type}</td>
+						<td>{code ? (siteWijk.names?.[code] ?? code) : ''}</td>
+						<td>{pct(s.share)}</td>
+						<td>☐</td>
+					</tr>
+				{/each}
+			</tbody>
+		</table>
+	</section></div>
+{/if}
+
 <style>
+	.sheet {
+		display: none;
+	}
+	@media print {
+		:global(body *) {
+			visibility: hidden;
+		}
+		.sheet.active,
+		.sheet.active :global(*) {
+			visibility: visible;
+		}
+		.sheet.active {
+			display: block;
+			position: absolute;
+			top: 0;
+			left: 0;
+			width: 100%;
+			color: #000;
+			background: #fff;
+			font: 10pt/1.3 system-ui, sans-serif;
+		}
+		.sheet h1 {
+			font-size: 14pt;
+			margin: 0 0 0.2rem;
+		}
+		.sheet h2 {
+			font-size: 10.5pt;
+			margin: 0.5rem 0 0.1rem;
+			break-after: avoid;
+		}
+		.sheet .stamp {
+			font-weight: 700;
+			border: 1px solid #000;
+			padding: 0.2rem 0.3rem;
+		}
+		.sheet .names {
+			margin: 0;
+			font-size: 8.5pt;
+		}
+		.sheet table {
+			width: 100%;
+			border-collapse: collapse;
+		}
+		.sheet td,
+		.sheet th {
+			border-bottom: 1px solid #999;
+			padding: 0.15rem 0.3rem;
+			text-align: left;
+		}
+		.sheet .foot {
+			margin-top: 0.6rem;
+			font-size: 8pt;
+		}
+	}
+	.cached {
+		margin: 0.3rem 0;
+		color: #555;
+		font-style: italic;
+	}
+	.voi {
+		margin: 0.3rem 0;
+		padding: 0.25rem 0.4rem;
+		border-radius: 4px;
+		background: #fff4e0;
+		color: #5d3a00;
+	}
+	.print {
+		display: flex;
+		gap: 0.4rem;
+		margin-top: 0.35rem;
+	}
+	.print button {
+		padding: 0.2rem 0.45rem;
+		border: 1px solid #17324a;
+		border-radius: 4px;
+		background: #fff;
+		color: #17324a;
+		font: inherit;
+		cursor: pointer;
+	}
+	.print button:disabled {
+		opacity: 0.45;
+		cursor: not-allowed;
+	}
 	.blackout {
 		margin: 0.5rem 0;
 		padding: 0.4rem 0.5rem;

@@ -8,6 +8,8 @@
 // envelope() in ensemble.js keeps only votes; the panel needs these bitsets (members × ⌈sites/32⌉
 // words, about 0.7 MB for 4,140 members and 1,369 sites).
 
+import { WEIGHT_SHAPES, callOrder as rankSites } from './ensemble.js';
+
 /** Number of set bits in a 32-bit word. @param {number} v */
 export const pop = (v) => {
 	v -= (v >>> 1) & 0x55555555;
@@ -75,39 +77,32 @@ export function valueOfInformation({ members, hits, words, inputs, weights = {} 
 	return { now, expected, best };
 }
 
-/** Smallest angle between two directions, degrees 0–180. @param {number} a @param {number} b */
-export const angleBetween = (a, b) => {
-	const x = Math.abs(a - b) % 360;
-	return x > 180 ? 360 - x : x;
-};
+// One home for the shared pieces: the angle, the weight shapes and the ranking live in
+// ensemble.js (the app's code path). This file only adds the bitset bookkeeping the scripts need,
+// so the stage's call order, Prokino's rank and the right calls all come from one function.
+export { angleBetween } from './ensemble.js';
 
 /**
- * Weight of a heard member by its distance Δ (degrees) from the heard direction. ASSUMED shapes:
- * we hold no ATIS recordings to measure the error of a heard reading against the hour's wind.
- * - uniform: every member of the heard cone counts the same (the app's votes today)
- * - tri20, tri30, tri45: 1 − Δ/w, zero from Δ = w (tri20 drops the ±20° edge members)
- * - gauss10: exp(−Δ²/(2·10²))
+ * Weight of a heard member by its distance Δ (degrees) from the heard direction: the app's own
+ * WEIGHT_SHAPES (uniform, tri30, tri45; ASSUMED shapes, see ensemble.js). The round-3 extras tri20
+ * and gauss10 are retired: they gave the same right calls within a point.
  * @type {Record<string, (delta: number) => number>}
  */
-export const HEARD_WEIGHTS = {
-	uniform: () => 1,
-	tri20: (d) => Math.max(0, 1 - d / 20),
-	tri30: (d) => Math.max(0, 1 - d / 30),
-	tri45: (d) => Math.max(0, 1 - d / 45),
-	gauss10: (d) => Math.exp(-(d * d) / 200)
-};
+export const HEARD_WEIGHTS = WEIGHT_SHAPES;
 
 /**
- * Call order: sites ranked by the weighted share of members that flag them, highest first; ties
- * by the highest value any member gives the site (`peak`, as ensemble.js callOrder does in the
- * app), then by site index. Sites no member flags are left out.
+ * Call order from bitsets: sites ranked by the weighted share of members that flag them, highest
+ * first; ties by `peak`, then by site index. The ranking itself is ensemble.js callOrder (the
+ * app's); this only turns the bitsets into its { votes, score, peak }. Sites with no weighted
+ * vote are left out (in the app they still sit on the list, ranked after, by peak).
  * @param {Uint32Array} hits @param {number} words @param {number} sites
- * @param {ArrayLike<number>} w weight per member (0 = not in the state)
+ * @param {ArrayLike<number>} w weight per member (0 = not in the state, or outside the shape)
  * @param {ArrayLike<number>} [peak] per site, the tie-break
  * @returns {number[]} site indices
  */
 export function callOrder(hits, words, sites, w, peak) {
-	const v = new Float64Array(sites);
+	const score = new Float64Array(sites);
+	const votes = new Uint32Array(sites);
 	for (let m = 0; m < w.length; m++) {
 		const wm = w[m];
 		if (!(wm > 0)) continue;
@@ -115,14 +110,14 @@ export function callOrder(hits, words, sites, w, peak) {
 			let b = hits[m * words + x];
 			while (b) {
 				const lo = b & -b;
-				v[x * 32 + (31 - Math.clz32(lo))] += wm;
+				const i = x * 32 + (31 - Math.clz32(lo));
+				score[i] += wm;
+				votes[i]++;
 				b ^= lo;
 			}
 		}
 	}
-	const out = [];
-	for (let i = 0; i < sites; i++) if (v[i] > 0) out.push(i);
-	return out.sort((a, b) => v[b] - v[a] || (peak ? peak[b] - peak[a] : 0) || a - b);
+	return rankSites({ votes, score, peak: peak ?? new Float32Array(sites) }, true).filter((i) => score[i] > 0);
 }
 
 /**

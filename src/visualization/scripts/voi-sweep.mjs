@@ -1,6 +1,6 @@
 // Right calls in the first 30 with an honest heard wind, per threshold and per heard-weight shape.
 //
-//   node scripts/voi-sweep.mjs [--hours=stagnant|103,…] [--classes=band|shipped] [--age=15] [--held=3]
+//   node scripts/voi-sweep.mjs [--hours=stagnant|103,…] [--classes=band|shipped] [--age=15] [--heard-hour=0] [--held=3]
 //                              [--threads=N] [--json=path] [--site=name]
 //   default: every stagnant hour of the January 2017 episode, classes by solar-elevation band, the
 //   heard reading 15 min old, held reading 3 h old, NOx 1/5/10/20 and PM10 2/5/10 µg/m³
@@ -22,7 +22,7 @@
 //            knowing the wind
 // Call orders: sites by the share of members that flag them (votes), with the members weighted:
 //   silentU / heldU / oracle uniform; silentC climate-weighted (direction, speed, lid; see voi.mjs);
-//   heard and self by HEARD_WEIGHTS (uniform, tri20, tri30, tri45, gauss10) of the distance to
+//   heard and self by HEARD_WEIGHTS (= ensemble.js WEIGHT_SHAPES: uniform, tri30, tri45) of the distance to
 //   the heard direction. ASSUMED shapes: no ATIS recordings to measure the heard error against.
 // Classes: `band` (default) is our reading of the round-2 must-fix, not the shipped
 //   possibleClasses(): per 10 minutes of the hour, sun ≤ 0° → D–F, 0–15° → C–F, 15–35° → B–D,
@@ -140,6 +140,9 @@ async function main() {
 	const opt = (/** @type {string} */ k, /** @type {string} */ dflt) => args.find((a) => a.startsWith(`--${k}=`))?.split('=').slice(1).join('=') ?? dflt;
 	const classMode = opt('classes', 'band');
 	const ageMin = +opt('age', '15');
+	// --heard-hour=0 rebuilds the round-3 heard cone (broadcast age only), for the before/after line;
+	// default: the app's HEARD_HOUR (the list cone is the p95 at the age to the END of the hour).
+	const heardHour = opt('heard-hour', '') === '' ? undefined : +opt('heard-hour', '');
 	const heldH = +opt('held', '3');
 	const threads = +opt('threads', String(Math.max(1, availableParallelism() - 2)));
 	const jsonOut = opt('json', '');
@@ -271,7 +274,7 @@ async function main() {
 	const hours = asked.filter((h) => h.k >= 1);
 	if (hours.length < asked.length) console.log(`# left out (no previous hour to hear): ${asked.filter((h) => h.k < 1).map((h) => h.t).join(', ')}`);
 	const t0 = performance.now();
-	console.log(`# voi-sweep.mjs  ${hours.length} hours, classes ${classMode}, heard = previous hour's wind ${ageMin} min old, held ${heldH} h, weights ${haveCache ? 'KNMI 344 + ERA5 2015–2024' : 'UNIFORM (no cache)'}, ${threads} threads`);
+	console.log(`# voi-sweep.mjs  ${hours.length} hours, classes ${classMode}, heard = previous hour's wind ${ageMin} min old (list cone ${heardHour === undefined ? 'app default, to the end of the hour' : `heardHour ${heardHour}`}), held ${heldH} h, weights ${haveCache ? 'KNMI 344 + ERA5 2015–2024' : 'UNIFORM (no cache)'}, ${threads} threads`);
 	const ORDERS = ['silentU', 'silentC', 'heldU', ...Object.keys(HEARD_WEIGHTS).map((w) => `heard_${w}`), ...Object.keys(HEARD_WEIGHTS).map((w) => `self_${w}`), 'oracle'];
 	// Exploratory (added in round 3 before its result was seen): order by the members' mean value at
 	// the site (the expected increment) instead of the share of members over the level.
@@ -287,7 +290,7 @@ async function main() {
 		const states = {
 			silent: plausibleWeather(K(null)).members,
 			held: old ? plausibleWeather(K({ direction: old.direction, u10: old.u10, calm: old.calm, ageMin: heldH * 60 })).members : [],
-			heard: plausibleWeather(K({ direction: prev.direction, u10: prev.u10, calm: prev.calm, ageMin, heard: true })).members,
+			heard: plausibleWeather(K({ direction: prev.direction, u10: prev.u10, calm: prev.calm, ageMin, heard: true }), heardHour === undefined ? {} : { heardHour }).members,
 			self: plausibleWeather(K({ direction: h.direction, u10: h.u10, calm: false, ageMin: 0, heard: true })).members,
 			oracle: plausibleWeather({ wind: { direction: h.direction, u10: h.u10, ageMin: 0 }, stability: null, mix: null, possible }).members
 		};
@@ -402,5 +405,5 @@ async function main() {
 			console.log(`  ${name.padEnd(14)} pooled ${hit}/${pos} = ${pos ? ((100 * hit) / pos).toFixed(0) : '–'}%, per hour (of 30) ${med(Ls.map((l) => l.calls[name].hit))}`);
 		}
 	}
-	if (jsonOut) writeFileSync(jsonOut, JSON.stringify({ args, classMode, ageMin, heldH, hours: rows }, null, 1));
+	if (jsonOut) writeFileSync(jsonOut, JSON.stringify({ args, classMode, ageMin, heardHour: heardHour ?? 'default', heldH, hours: rows }, null, 1));
 }

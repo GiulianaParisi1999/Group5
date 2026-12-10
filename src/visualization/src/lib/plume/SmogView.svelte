@@ -6,14 +6,16 @@
 	import { kgPerYearToGPerS } from './gaussian.js';
 	import { MEASURED_AS, TRAVEL_HOURS, episodeInWorker, isStagnant, metOf, samplePoints, summarise } from './episode.js';
 	import { CONE, median, traceSources } from './trace.js';
-	import { DEFAULT_SHAPE, describe, envelopeInWorker, memberWeights, plausibleWeather, possibleClasses } from './ensemble.js';
+	import { DEFAULT_SHAPE, describe, envelopeInWorker, fromBase64, memberWeights, planKey, plausibleWeather, possibleClasses } from './ensemble.js';
 	import { KT } from './atis.js';
 
 	// The smog episode over Rotterdam: the map at one hour, the episode controls and impact on the
 	// left, the triage list and the check against measurements on the right. The hourly fields are
 	// worked out in a worker whenever the pollutant or the sectors change (a few seconds).
 	// `basemap`: the map style (offline-style.js on /smog), passed on to PlumeMap.
-	let { ps, dataset, episode, basemap = undefined } = $props();
+	// `storyHour`: the cached demo hour (scripts/story-hour.js, data/plume/story-hour.json) or null;
+	// `siteWijk`: the CBS wijk of every site (data/blackout/site-wijk.json) or null, for the broadcast page.
+	let { ps, dataset, episode, basemap = undefined, storyHour = null, siteWijk = null } = $props();
 
 	/** @type {Float32Array[][] | null} */
 	let epFields = $state.raw(null);
@@ -120,9 +122,31 @@
 		const weights = heard ? memberWeights(plan.members, heard.direction, DEFAULT_SHAPE) : null;
 		return { from, last, ageMin, heard, know, plan, weights, shape: heard ? DEFAULT_SHAPE : null, desc: describe(plan) };
 	});
-	/** @type {{ field: Float32Array, votes: Uint16Array, peak: Float32Array, score: Float64Array } | null} */
+	/** @type {{ field: Float32Array, votes: Uint16Array, peak: Float32Array, score: Float64Array, hits?: Uint32Array, voi?: { now: number, best: string | null, expected: Record<string, number> } | null, cached?: boolean } | null} */
 	let ens = $state.raw(null);
 	let ensProgress = $state(0);
+	/**
+	 * The cached envelope for this plan, if the demo hour has exactly this one (same members in the
+	 * same order, same weights, pollutant, level and hour, every sector on). Blackout round 4: the
+	 * held step (9.0 s) and the heard step no longer wait on stage. Anything else is computed.
+	 * @param {NonNullable<typeof blackout>} b @param {string} pollutant @param {number} level @param {Record<string, boolean>} on
+	 */
+	function fromCache(b, pollutant, level, on) {
+		if (!storyHour?.cases || Object.values(on).some((v) => v === false)) return null;
+		const t = episode.hours[ps.hour].t;
+		if (t !== storyHour.hour?.t || episode.forecast) return null;
+		const key = planKey(b.plan, { t, pollutant, level, center: b.heard ? b.heard.direction : null, shape: b.heard ? b.shape : null });
+		const c = storyHour.cases.find((/** @type {any} */ c) => c.cache?.key === key);
+		if (!c) return null;
+		return {
+			field: fromBase64(c.cache.field, Float32Array),
+			votes: fromBase64(c.cache.votes, Uint16Array),
+			peak: fromBase64(c.cache.peak, Float32Array),
+			score: fromBase64(c.cache.score, Float64Array),
+			voi: c.voi ?? null,
+			cached: true
+		};
+	}
 	$effect(() => {
 		const b = blackout;
 		const level = ps.level;
@@ -130,6 +154,12 @@
 		const on = { ...ps.sectors };
 		ens = null;
 		if (!b) return;
+		const hit = fromCache(b, pollutant, level, on);
+		if (hit) {
+			ensProgress = 1;
+			ens = hit;
+			return;
+		}
 		ensProgress = 0;
 		const sources = dataset.sources
 			.filter((/** @type {any} */ s) => on[s.sector] !== false)
@@ -137,7 +167,7 @@
 		const points = dataset.sites.map((/** @type {any} */ s) => ({ x: s.x, y: s.y }));
 		let live = true;
 		const job = envelopeInWorker(
-			{ sources, grid: dataset.grid, members: $state.snapshot(b.plan.members), points, level, travel: TRAVEL_HOURS, weights: b.weights ?? undefined },
+			{ sources, grid: dataset.grid, members: $state.snapshot(b.plan.members), points, level, travel: TRAVEL_HOURS, weights: b.weights ?? undefined, bits: true },
 			(d) => (ensProgress = d)
 		);
 		job.result.then((r) => {
@@ -168,6 +198,6 @@
 
 <PlumeMap {ps} {dataset} {episode} {epFields} style={basemap} envelope={blackout ? (ens?.field ?? null) : null} silent={!!blackout} trace={traced} view={{ center: [4.33, 51.9], zoom: 10.4, pitch: 40, bearing: 0 }} />
 <SmogControls {ps} {dataset} {episode} {before} {after}>
-	<BlackoutPanel {ps} {dataset} {episode} {blackout} {ens} progress={ensProgress} {truthWarned} />
+	<BlackoutPanel {ps} {dataset} {episode} {blackout} {ens} progress={ensProgress} {truthWarned} {siteWijk} />
 </SmogControls>
 <SmogTriage {ps} {dataset} {episode} {before} {samples} {traced} />

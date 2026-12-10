@@ -21,6 +21,8 @@ is withdrawn: no-op under the 100 m floor), section E (the control room's own wo
 phone and pager path, assumed). New: section F (the offline demo checklist) and two small stored
 files, `data/blackout/knmi344-2017-01.csv` and `data/blackout/atis-whisper-cases.json`.
 
+**Round 4.** No rows added or changed (mentors: stop catalogue work). Clip time now 0655; stage steps for people are in `data/blackout/stage-checklist.md`; the wijk licence (CC BY 4.0) was checked on PDOK.
+
 **Round 3.** Catalogue work stopped (Mentor J). No row added, no row changed. Three stored files
 landed and belong to rows already here: A1 now also has a month × UTC-hour wind climatology
 (direction 36 bins, speed on the app's ladder, direction × speed) in

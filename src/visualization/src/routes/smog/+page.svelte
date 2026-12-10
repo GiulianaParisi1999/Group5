@@ -48,7 +48,17 @@
 		.then((r) => (r.ok ? r.json() : null))
 		.catch(() => null)
 		.then(offlineStyle);
-	const loading = Promise.all([loadRegional(DATASET), loadEpisode(EPISODE), basemap]);
+	// Blackout round 4: the cached demo hour (scripts/story-hour.js) and the CBS wijk per site (data
+	// scout), both served with the app; without them the page computes and the broadcast page is
+	// one list.
+	/** @param {string} url */
+	const optional = (url) =>
+		fetch(url)
+			.then((r) => (r.ok ? r.json() : null))
+			.catch(() => null);
+	const STORY = asset(/** @type {any} */ ('plume/story-hour.json'));
+	const SITE_WIJK = asset(/** @type {any} */ ('plume/site-wijk.json'));
+	const loading = Promise.all([loadRegional(DATASET), loadEpisode(EPISODE), basemap, optional(STORY), optional(SITE_WIJK)]);
 
 	// Replay of January 2017, or the same triage on the weather forecast (forecast.js), fetched
 	// the first time it is chosen.
@@ -84,7 +94,7 @@
 <div class="page">
 	{#await loading}
 		<p class="msg">Loading the regional dataset and the episode…</p>
-	{:then [dataset, replay, mapStyle]}
+	{:then [dataset, replay, mapStyle, storyHour, siteWijk]}
 		<div class="switch" role="group" aria-label="Which weather">
 			<button class:on={source === 'replay'} onclick={() => choose('replay')}>Replay January 2017</button>
 			<button class:on={source === 'forecast'} onclick={() => choose('forecast')}>Forecast, next 72 h</button>
@@ -93,7 +103,7 @@
 			{#await episodeFor(replay)}
 				<p class="msg">Fetching the forecast…</p>
 			{:then episode}
-				<SmogView {ps} {dataset} {episode} basemap={mapStyle} />
+				<SmogView {ps} {dataset} {episode} basemap={mapStyle} {storyHour} {siteWijk} />
 			{:catch err}
 				<p class="msg err">{err.message}. The replay still works: switch back above.</p>
 			{/await}

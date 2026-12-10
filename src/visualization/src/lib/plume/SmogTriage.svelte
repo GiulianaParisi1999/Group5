@@ -7,6 +7,12 @@
 	// what the Luchtmeetnet stations measured.
 	let { ps, dataset, episode, before, samples, traced } = $props();
 	let open = $state(true);
+	// Blackout round 4 (Mentor T): in a blackout this whole column is the replay's truth (the real
+	// wind, class and lid), which the room does not have. Labelled so, folded while it lasts and unfolded after.
+	let blackoutOn = $derived(ps.silentFrom !== null && ps.silentFrom !== undefined && ps.hour >= ps.silentFrom);
+	$effect(() => {
+		open = !blackoutOn;
+	});
 
 	const n = episode.hours.length;
 	const fmt = (/** @type {number} */ x) => Math.round(x).toLocaleString('en-GB');
@@ -62,8 +68,11 @@
 
 <section class="panel">
 	<button class="head" onclick={() => (open = !open)} aria-expanded={open}>
-		Who to warn first <span>{open ? '▾' : '▸'}</span>
+		{blackoutOn ? 'Replay truth: not known to the room' : 'Who to warn first'} <span>{open ? '▾' : '▸'}</span>
 	</button>
+	{#if blackoutOn}
+		<p class="truth">Everything in this column uses the replay's real weather, which nobody in the room has during the blackout. Shown only for checking.</p>
+	{/if}
 
 	{#if open}
 		{#if ps.result}
@@ -377,6 +386,14 @@
 		padding: 0.35rem 0.45rem;
 		background: #eef2fb;
 		border-radius: 4px;
+		font-size: 0.75rem;
+	}
+	.truth {
+		margin: 0.3rem 0 0;
+		padding: 0.25rem 0.4rem;
+		border-radius: 4px;
+		background: #fdecea;
+		color: #b3261e;
 		font-size: 0.75rem;
 	}
 </style>

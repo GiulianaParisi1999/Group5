@@ -13,6 +13,8 @@
 	let hour = $derived(episode.hours[ps.hour]);
 	let lid = $derived(mixingHeight(metOf(hour)));
 	let stagnant = $derived(isStagnant(hour));
+	// Blackout (BlackoutPanel): from ps.silentFrom on, the room does not know the hour's weather.
+	let blackoutOn = $derived(ps.silentFrom !== null && ps.silentFrom !== undefined && ps.hour >= ps.silentFrom);
 	const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 	const fmt = (/** @type {number} */ x) => Math.round(x).toLocaleString('en-GB');
 	const compact = new Intl.NumberFormat('en-GB', { notation: 'compact', maximumFractionDigits: 1 });
@@ -79,11 +81,17 @@
 			<b>{localTime(hour.t)}</b>
 			{#if stagnant}<span class="badge">Stagnant</span>{/if}
 		</div>
+		{#if blackoutOn}
+			<!-- Blackout round 4 (Mentors T and J): the replay's real wind, class and lid would give the
+			     answer away next to the "unknown" badges below. The room does not know them. -->
+			<div class="wx hidden">Weather: <b>not known to the room</b> (blackout). What the page still knows is below.</div>
+		{:else}
 		<div class="wx">
 			<span>Wind <b>{hour.calm ? 'calm' : `${hour.direction}° ${COMPASS[Math.round(hour.direction / 45) % 8]}`}</b> {hour.u10.toFixed(1)} m/s</span>
 			<span>Lid <b>{fmt(lid)} m</b>{hour.mix < lid ? ` (ERA5 ${hour.mix})` : ''}</span>
 			<span title={STABILITY[/** @type {import('./gaussian.js').Stability} */ (hour.stability)].label}>Class <b>{hour.stability}</b></span>
 		</div>
+		{/if}
 
 		{@render children?.()}
 
@@ -259,6 +267,9 @@
 		color: #fff;
 		font-size: 0.72rem;
 		font-weight: 700;
+	}
+	.wx.hidden {
+		color: #b3261e;
 	}
 	.wx {
 		display: flex;

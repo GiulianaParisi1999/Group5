@@ -331,7 +331,8 @@ async function main() {
 		// cached demo hour (scripts/story-hour.js), if they are there.
 		for (const [from, to] of [
 			['../../data/blackout/cbs-wijken-2024.geojson', 'static/plume/wijken.geojson'],
-			['../../data/plume/story-hour.json', 'static/plume/story-hour.json']
+			['../../data/plume/story-hour.json', 'static/plume/story-hour.json'],
+			['../../data/blackout/site-wijk.json', 'static/plume/site-wijk.json']
 		]) {
 			try {
 				await copyFile(join(ROOT, from), join(ROOT, to));

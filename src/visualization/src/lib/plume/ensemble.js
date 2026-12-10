@@ -219,15 +219,44 @@ export function possibleClasses(t, lon, lat, minutes = 60) {
  *   the variation with room for the averaging; the 10-year table (PERSISTENCE) says the light
  *   wind turns by up to 90° in an hour at p95, so this is only a fresh reading, not an hour-long one.
  * - speed ±HEARD_SPEED m/s: ATIS gives whole knots (±0.26 m/s) as a 2-minute mean.
- * As the broadcast gets older the cone widens like a held reading, never narrower than ±HEARD_HALF.
+ * The LIST cone (blackout round 4, Mentors T and J, Ideator B): the heard reading is used for a
+ * whole hour, and the hour's truth can be as late as its end. So the cone is the 10-year p95 at
+ * the age to the END of the triaged hour, coneHalfWidth(ageMin + HEARD_HOUR), never narrower than
+ * ±HEARD_HALF. A broadcast 15 min before the hour gives ±95°, not ±22.5°. Before round 4 the cone
+ * was the broadcast's own age (±22.5° at 15 min), and over the episode a wind heard 15 min before
+ * the hour missed 13–17% of the true NOx site-hours (rounds/round-3). The heard value still
+ * matters for the call ORDER: memberWeights centres the weights on it (WEIGHT_SHAPES).
+ * By construction this is a p95 cone, so "at most about 5% of the turns fall outside", not never.
  */
 export const HEARD_HALF = 20;
 export const HEARD_SPEED = 1;
-/** Direction grid of a heard wind, degrees: finer than DIRECTION_STEP, the cone is narrow. */
+/** Direction grid of a heard wind, degrees, within ±HEARD_FINE of the heard value: finer than DIRECTION_STEP. */
 export const HEARD_STEP = 5;
+/** Beyond ±HEARD_FINE the heard cone uses the coarse DIRECTION_STEP grid (round 4: keeps the weathers down). */
+export const HEARD_FINE = 45;
+/** Minutes the heard reading is used for: the triaged hour. */
+export const HEARD_HOUR = 60;
 
-/** @param {number} ageMin @param {[number, number][]} [table] */
-export const heardHalfWidth = (ageMin, table = PERSISTENCE) => Math.max(HEARD_HALF, coneHalfWidth(ageMin, table));
+/**
+ * Half-width of a heard wind's list cone, degrees: the p95 cone at the age to the end of the hour.
+ * @param {number} ageMin age of the broadcast at the START of the triaged hour
+ * @param {[number, number][]} [table] @param {number} [hourMin] default HEARD_HOUR; 0 gives the round-3 cone
+ */
+export const heardHalfWidth = (ageMin, table = PERSISTENCE, hourMin = HEARD_HOUR) => Math.max(HEARD_HALF, coneHalfWidth(Math.max(0, ageMin) + hourMin, table));
+
+/**
+ * Directions of a heard cone: every HEARD_STEP within ±HEARD_FINE of `center`, every
+ * DIRECTION_STEP beyond, out to ±half. Always contains `center` and the coarse grid through it.
+ * @param {number} center @param {number} half
+ */
+export function heardDirections(center, half) {
+	const fine = coneDirections(center, Math.min(half, HEARD_FINE), HEARD_STEP);
+	if (half <= HEARD_FINE) return fine;
+	const set = new Set(fine);
+	for (const d of coneDirections(center, half, DIRECTION_STEP)) set.add(d);
+	const off = (/** @type {number} */ d) => ((((d - center) % 360) + 540) % 360) - 180;
+	return [...set].sort((a, b) => off(a) - off(b));
+}
 
 /**
  * Speeds for a heard wind of `u` m/s: u − HEARD_SPEED (not below 0.5), u, u + HEARD_SPEED; once the
@@ -256,13 +285,14 @@ export function heardSpeeds(u, ageMin) {
  * The plausible weather for what is known: the sets per input and every combination. A held
  * reading (age > 0) spans the cone for its age and heldSpeeds; a calm reading or none spans every direction.
  * @param {Knowledge} k
- * @param {{ persistence?: [number, number][], step?: number }} [o] for checks: another cone table or grid
+ * @param {{ persistence?: [number, number][], step?: number, heardHour?: number }} [o] for checks: another
+ *   cone table or grid; heardHour 0 gives the round-3 heard cone (broadcast age only), for reconciliation
  */
-export function plausibleWeather(k, { persistence = PERSISTENCE, step = DIRECTION_STEP } = {}) {
+export function plausibleWeather(k, { persistence = PERSISTENCE, step = DIRECTION_STEP, heardHour = HEARD_HOUR } = {}) {
 	const w = k.wind;
 	const heard = !!w?.heard && !w.calm;
-	const half = !w || w.calm ? 180 : heard ? heardHalfWidth(w.ageMin, persistence) : coneHalfWidth(w.ageMin, persistence);
-	const directions = coneDirections(!w || w.calm ? 0 : w.direction, half, heard ? HEARD_STEP : step);
+	const half = !w || w.calm ? 180 : heard ? heardHalfWidth(w.ageMin, persistence, heardHour) : coneHalfWidth(w.ageMin, persistence);
+	const directions = heard ? heardDirections(/** @type {number} */ (w?.direction), half) : coneDirections(!w || w.calm ? 0 : w.direction, half, step);
 	const speeds = !w ? [...UNKNOWN_SPEEDS] : heard ? heardSpeeds(w.u10, w.ageMin) : w.ageMin > 0 ? heldSpeeds(w.u10) : [w.u10];
 	const classes = k.stability ? [k.stability] : [...k.possible];
 	/** @type {(number | undefined)[]} */
@@ -288,15 +318,20 @@ export function plausibleWeather(k, { persistence = PERSISTENCE, step = DIRECTIO
  * @param {number} [o.travel] hours of travel (episode.js TRAVEL_HOURS)
  * @param {ArrayLike<number>} [o.weights] one weight per member (memberWeights); default 1 each
  * @param {(done: number) => void} [o.progress]
- * @returns {{ field: Float32Array, votes: Uint16Array, peak: Float32Array, score: Float64Array }}
+ * @param {boolean} [o.bits] also return `hits`: per member a bitset over the points (voi.js), so
+ *   the page can say which missing input is worth most (blackout round 4)
+ * @returns {{ field: Float32Array, votes: Uint16Array, peak: Float32Array, score: Float64Array, hits?: Uint32Array }}
  *   votes[i]: members with point i at or above the level; peak[i]: its highest value;
- *   score[i]: the summed weight of those members (equal to votes without weights)
+ *   score[i]: the summed weight of those members (equal to votes without weights);
+ *   hits: members × ⌈points/32⌉ words, bit i of member m set when m puts point i at or above the level
  */
-export function envelope({ sources, grid, members, points, level, travel = Infinity, weights, progress }) {
+export function envelope({ sources, grid, members, points, level, travel = Infinity, weights, progress, bits = false }) {
 	const field = new Float32Array(grid.nx * grid.ny);
 	const votes = new Uint16Array(points.length);
 	const peak = new Float32Array(points.length);
 	const score = new Float64Array(points.length);
+	const words = Math.ceil(points.length / 32);
+	const hits = bits ? new Uint32Array(members.length * words) : undefined;
 	members.forEach((met, m) => {
 		const [f] = gridConcentration({ sources, grid, met, travel });
 		const w = weights ? weights[m] : 1;
@@ -307,11 +342,47 @@ export function envelope({ sources, grid, members, points, level, travel = Infin
 			if (v >= level) {
 				votes[i]++;
 				score[i] += w;
+				if (hits) hits[m * words + (i >> 5)] |= 1 << (i & 31);
 			}
 		}
 		progress?.((m + 1) / members.length);
 	});
-	return { field, votes, peak, score };
+	return hits ? { field, votes, peak, score, hits } : { field, votes, peak, score };
+}
+
+/**
+ * A key for a plan, so that a cached envelope (scripts/story-hour.js, data/plume/story-hour.json)
+ * is used only for exactly the weathers it was computed for: the members in order, the weights'
+ * centre and shape, the pollutant, the level and the hour. Blackout round 4.
+ * @param {{ members: Met[] }} plan
+ * @param {{ t: string, pollutant: string, level: number, center?: number | null, shape?: string | null }} o
+ */
+export function planKey(plan, { t, pollutant, level, center = null, shape = null }) {
+	let h = 2166136261;
+	const add = (/** @type {string} */ x) => {
+		for (let i = 0; i < x.length; i++) h = Math.imul(h ^ x.charCodeAt(i), 16777619) >>> 0;
+	};
+	for (const m of plan.members) add(`${m.direction}|${m.u10}|${m.stability}|${m.mix ?? '-'};`);
+	return `${t}|${pollutant}|${level}|${center ?? '-'}|${shape ?? '-'}|${plan.members.length}|${h.toString(16)}`;
+}
+
+/** Typed array → base64 (browser and Node). @param {ArrayBufferView} a */
+export function toBase64(a) {
+	const b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+	let s = '';
+	for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+	return btoa(s);
+}
+/**
+ * base64 → typed array. @template {Float32Array | Float64Array | Uint16Array | Uint32Array} T
+ * @param {string} s @param {new (b: ArrayBuffer) => T} Type
+ * @returns {T}
+ */
+export function fromBase64(s, Type) {
+	const bin = atob(s);
+	const b = new Uint8Array(bin.length);
+	for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+	return new Type(b.buffer);
 }
 
 /**
@@ -379,7 +450,7 @@ export function describe(p) {
  * @param {Omit<Parameters<typeof envelope>[0], 'progress'>} o
  * @param {(done: number) => void} progress
  * @param {number} [threads] default: the browser's core count less one, 1–8
- * @returns {{ result: Promise<{ field: Float32Array, votes: Uint16Array, peak: Float32Array, score: Float64Array }>, stop: () => void }}
+ * @returns {{ result: Promise<{ field: Float32Array, votes: Uint16Array, peak: Float32Array, score: Float64Array, hits?: Uint32Array }>, stop: () => void }}
  */
 export function envelopeInWorker(o, progress, threads = Math.min(8, Math.max(1, (globalThis.navigator?.hardwareConcurrency ?? 2) - 1))) {
 	const n = Math.max(1, Math.min(threads, o.members.length));
@@ -389,7 +460,7 @@ export function envelopeInWorker(o, progress, threads = Math.min(8, Math.max(1, 
 	const workers = chunks.map(() => new Worker(new URL('./ensemble-worker.js', import.meta.url), { type: 'module' }));
 	const parts = workers.map(
 		(worker, i) =>
-			/** @type {Promise<{ field: Float32Array, votes: Uint16Array, peak: Float32Array, score: Float64Array }>} */ (
+			/** @type {Promise<{ field: Float32Array, votes: Uint16Array, peak: Float32Array, score: Float64Array, hits?: Uint32Array }>} */ (
 				new Promise((resolve, reject) => {
 					worker.onmessage = (e) => {
 						if (e.data.field) {
@@ -406,6 +477,16 @@ export function envelopeInWorker(o, progress, threads = Math.min(8, Math.max(1, 
 			)
 	);
 	const result = Promise.all(parts).then((rs) => {
+		// The members' bitsets back in the members' own order (worker i had members m ≡ i mod n).
+		/** @type {Uint32Array | undefined} */
+		let hits;
+		if (o.bits) {
+			const words = Math.ceil(o.points.length / 32);
+			hits = new Uint32Array(o.members.length * words);
+			rs.forEach((r, i) => {
+				for (let j = 0; j * n + i < o.members.length; j++) /** @type {Uint32Array} */ (hits).set(/** @type {Uint32Array} */ (r.hits).subarray(j * words, (j + 1) * words), (j * n + i) * words);
+			});
+		}
 		const [first, ...rest] = rs;
 		for (const r of rest) {
 			for (let c = 0; c < r.field.length; c++) if (r.field[c] > first.field[c]) first.field[c] = r.field[c];
@@ -415,7 +496,7 @@ export function envelopeInWorker(o, progress, threads = Math.min(8, Math.max(1, 
 				if (r.peak[i] > first.peak[i]) first.peak[i] = r.peak[i];
 			}
 		}
-		return first;
+		return hits ? { ...first, hits } : first;
 	});
 	return { result, stop: () => workers.forEach((w) => w.terminate()) };
 }

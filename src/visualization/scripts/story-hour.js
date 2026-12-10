@@ -16,7 +16,10 @@
 // Cases (class and lid unknown in all of them, as in the blackout):
 //   silent    no wind at all: every direction, the unknown speeds
 //   held      the last station reading, 3 h old (cone ±120°)
-//   heard     260°, 4 kt, heard 15 min before the hour starts (cone max(±20°, the 15-min cone))
+//   heard     260°, 4 kt, heard before the hour starts. Round 4: the list cone is the 10-year p95
+//             at the age to the END of the hour (ensemble.js heardHalfWidth: ±95° at 15 min), the
+//             call order weighted toward 260° (tri30).
+//   heard_r3  the same with the round-3 cone (broadcast age only, ±22.5°), to reconcile.
 //   heard270  the round-2 case (heard = the hour's own 270°, fresh), ONLY to reconcile the old
 //             numbers 1,239 / 1,279 / 1,301; it is circular and must not be used on stage.
 // Per case: the list (sites any plausible weather puts at or above the level), the true list (the
@@ -24,15 +27,21 @@
 // first 30 of the call order, uniform and weighted by direction (ensemble.js WEIGHT_SHAPES,
 // ASSUMED shapes). Prokino Charlois KDV's rank in each order.
 //
+// Round 4: every case runs through the app's own envelope() (ensemble.js), and for silent, held
+// and heard the envelope itself is cached (field, votes, peak, tri30 score, base64) with a
+// planKey, so /smog shows those steps at once when its plan is exactly this one (SmogView.svelte).
+// Per case also the value of information (voi.js): the expected list if one input became known.
+//
 // Offline: reads static/plume/rotterdam.json, static/plume/episode-2017-01.json and
 // data/blackout/atis-pitch-260.txt. Writes data/plume/story-hour.json (tracked) and
-// static/plume/story-hour.json (served). About a minute.
+// static/plume/story-hour.json (served). A few minutes.
 
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { gridConcentration, kgPerYearToGPerS } from '../src/lib/plume/gaussian.js';
 import { sample } from '../src/lib/plume/exposure.js';
 import { TRAVEL_HOURS, unpackEpisode } from '../src/lib/plume/episode.js';
-import { WEIGHT_SHAPES, angleBetween, describe, plausibleWeather, possibleClasses } from '../src/lib/plume/ensemble.js';
+import { DEFAULT_SHAPE, WEIGHT_SHAPES, angleBetween, describe, envelope, memberWeights, planKey, plausibleWeather, possibleClasses, toBase64 } from '../src/lib/plume/ensemble.js';
+import { valueOfInformation } from '../src/lib/plume/voi.js';
 import { KT, parseAtis } from '../src/lib/plume/atis.js';
 
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
@@ -60,80 +69,77 @@ const person = sites.find((/** @type {any} */ s) => s.name === PERSON);
 const sources = d.sources.map((/** @type {any} */ s) => ({ x: s.x, y: s.y, height: s.height, buoyancy: s.buoyancy, q: kgPerYearToGPerS(s.emissions[pollutant] ?? 0) }));
 const possible = possibleClasses(Date.parse(h.t), d.origin.lon, d.origin.lat);
 
-/** Sites at or above the level for one weather, and their values; memoised (cases share members). */
-const memo = new Map();
-/** @param {any} met */
-function hits(met) {
-	const key = `${met.direction}|${met.u10}|${met.stability}|${met.mix}`;
-	let r = memo.get(key);
-	if (!r) {
-		const [f] = gridConcentration({ sources, grid: d.grid, met, travel: TRAVEL_HOURS });
-		const v = sites.map((/** @type {any} */ p) => sample(f, d.grid, p.x, p.y));
-		r = { on: v.map((x) => x >= level), v };
-		memo.set(key, r);
-	}
-	return r;
-}
-
 const t0 = performance.now();
-const truthHits = hits({ u10: h.u10, direction: h.direction, stability: h.stability, mix: h.mix });
-const truth = sites.filter((/** @type {any} */ s) => truthHits.on[s.i]);
+const points = sites.map((/** @type {any} */ p) => ({ x: p.x, y: p.y }));
+const [tf] = gridConcentration({ sources, grid: d.grid, met: { u10: h.u10, direction: h.direction, stability: h.stability, mix: h.mix }, travel: TRAVEL_HOURS });
+const truth = sites.filter((/** @type {any} */ s) => sample(tf, d.grid, s.x, s.y) >= level);
 const truthSet = new Set(truth.map((/** @type {any} */ s) => s.i));
 
+const heardWind = { direction: atis.dirDeg, u10: +(atis.speedKt * KT).toFixed(2), ageMin: heardAge, heard: true };
 const cases = [
-	{ id: 'silent', label: 'no wind at all (station silent, nothing heard)', wind: null },
-	{ id: 'held', label: `last station reading ${last.direction}°, ${last.u10} m/s, 3 h old`, wind: { direction: last.direction, u10: last.u10, calm: last.calm, ageMin: 180 } },
-	{ id: 'heard', label: `heard ${atis.dirDeg}°, ${atis.speedKt} kt at ${atis.time} UTC, ${heardAge} min before the hour`, wind: { direction: atis.dirDeg, u10: +(atis.speedKt * KT).toFixed(2), ageMin: heardAge, heard: true } },
+	{ id: 'silent', label: 'no wind at all (station silent, nothing heard)', wind: null, cache: true },
+	{ id: 'held', label: `last station reading ${last.direction}°, ${last.u10} m/s, 3 h old`, wind: { direction: last.direction, u10: last.u10, calm: last.calm, ageMin: 180 }, cache: true },
+	{ id: 'heard', label: `heard ${atis.dirDeg}°, ${atis.speedKt} kt at ${atis.time} UTC, ${heardAge} min before the hour; list cone aged to the end of the hour`, wind: heardWind, cache: true },
+	{ id: 'heard_r3', label: 'RECONCILIATION ONLY: the same heard wind with the round-3 cone (broadcast age only)', wind: heardWind, opts: { heardHour: 0 } },
 	{ id: 'heard270', label: 'CIRCULAR, reconciliation only: heard = the hour\'s own 270°, 4 kt, fresh', wind: { direction: 270, u10: +(4 * KT).toFixed(2), ageMin: 0, heard: true } }
 ];
+const words = Math.ceil(sites.length / 32);
 
 const out = [];
 for (const c of cases) {
-	const plan = plausibleWeather({ wind: c.wind, stability: null, mix: null, possible });
-	const votes = new Float64Array(sites.length);
-	const peak = new Float64Array(sites.length);
-	/** @type {Record<string, Float64Array>} */
-	const score = Object.fromEntries(Object.keys(WEIGHT_SHAPES).map((s) => [s, new Float64Array(sites.length)]));
-	/** @type {Record<string, number>} */
-	const total = Object.fromEntries(Object.keys(WEIGHT_SHAPES).map((s) => [s, 0]));
-	for (const m of plan.members) {
-		const r = hits(m);
-		// Weights by distance from the wind the page holds (heard or held); none without a wind.
-		const delta = c.wind ? angleBetween(m.direction, c.wind.direction) : 0;
-		const w = Object.fromEntries(Object.entries(WEIGHT_SHAPES).map(([s, f]) => [s, c.wind ? f(delta) : 1]));
-		for (const s of Object.keys(w)) total[s] += w[s];
-		for (let i = 0; i < sites.length; i++) {
-			if (r.v[i] > peak[i]) peak[i] = r.v[i];
-			if (r.on[i]) {
-				votes[i]++;
-				for (const s of Object.keys(w)) score[s][i] += w[s];
-			}
-		}
-	}
+	const plan = plausibleWeather({ wind: c.wind, stability: null, mix: null, possible }, c.opts);
+	// The app's code path: envelope() with the DEFAULT_SHAPE weights (a heard wind) or none (held
+	// and silent: in the page only a heard wind is weighted), plus the members' bitsets.
+	const appWeights = c.wind?.heard ? memberWeights(plan.members, c.wind.direction, DEFAULT_SHAPE) : undefined;
+	const env = /** @type {Required<ReturnType<typeof envelope>>} */ (envelope({ sources, grid: d.grid, members: plan.members, points, level, travel: TRAVEL_HOURS, weights: appWeights, bits: true }));
+	const { votes, peak, hits } = env;
+	const on = (/** @type {number} */ m, /** @type {number} */ i) => (hits[m * words + (i >> 5)] >>> (i & 31)) & 1;
 	const list = sites.filter((/** @type {any} */ s) => votes[s.i] > 0);
 	const missed = truth.filter((/** @type {any} */ s) => votes[s.i] === 0).length;
 	/** @type {Record<string, any>} */
 	const orders = {};
-	for (const s of Object.keys(WEIGHT_SHAPES)) {
+	for (const [shape, f] of Object.entries(WEIGHT_SHAPES)) {
+		// Weights by distance from the wind the page holds (heard or held); none without a wind.
+		const w = plan.members.map((m) => (c.wind ? f(angleBetween(m.direction, c.wind.direction)) : 1));
+		const total = w.reduce((a, b) => a + b, 0);
+		const score = new Float64Array(sites.length);
+		plan.members.forEach((_, m) => {
+			if (w[m]) for (let i = 0; i < sites.length; i++) if (on(m, i)) score[i] += w[m];
+		});
 		const order = sites
 			.map((/** @type {any} */ x) => x.i)
 			.filter((/** @type {number} */ i) => votes[i] > 0)
-			.sort((/** @type {number} */ a, /** @type {number} */ b) => score[s][b] - score[s][a] || peak[b] - peak[a] || a - b);
+			.sort((/** @type {number} */ a, /** @type {number} */ b) => score[b] - score[a] || peak[b] - peak[a] || a - b);
 		const top = order.slice(0, N);
-		orders[s] = {
+		orders[shape] = {
 			rightOf30: top.filter((i) => truthSet.has(i)).length,
 			personRank: person ? order.indexOf(person.i) + 1 || null : null,
-			top30: top.map((i) => ({ i, name: sites[i].name, type: sites[i].type, share: +(score[s][i] / total[s]).toFixed(4), right: truthSet.has(i) }))
+			top30: top.map((i) => ({ i, name: sites[i].name, type: sites[i].type, share: +(score[i] / total).toFixed(4), right: truthSet.has(i) }))
 		};
 	}
-	out.push({ id: c.id, label: c.label, knowledge: c.wind, sets: describe(plan), members: plan.members.length, list: list.length, missed, orders });
-	console.log(`${c.id.padEnd(9)} ${String(plan.members.length).padStart(5)} weathers, list ${String(list.length).padStart(5)}, missed ${missed} of ${truth.length}; right of ${N}: ${Object.entries(orders).map(([s, o]) => `${s} ${o.rightOf30}`).join(', ')}; ${PERSON} rank ${Object.entries(orders).map(([s, o]) => `${s} #${o.personRank ?? '–'}`).join(', ')}`);
+	// Value of information (voi.js): the expected list if one input became known, uniform over its values.
+	const inputs = ['direction', 'u10', 'stability', 'mix'];
+	const voi = valueOfInformation({ members: plan.members, hits, words, inputs });
+	const entry = /** @type {Record<string, any>} */ ({ id: c.id, label: c.label, knowledge: c.wind, sets: describe(plan), half: +plan.half.toFixed(1), members: plan.members.length, list: list.length, missed, orders, voi: { now: voi.now, best: voi.best, expected: Object.fromEntries(Object.entries(voi.expected).map(([k, v]) => [k, Math.round(v)])) } });
+	if (c.cache) {
+		const center = c.wind?.heard ? c.wind.direction : null;
+		entry.cache = {
+			key: planKey(plan, { t: h.t, pollutant, level, center, shape: center === null ? null : DEFAULT_SHAPE }),
+			field: toBase64(env.field),
+			votes: toBase64(env.votes),
+			peak: toBase64(env.peak),
+			score: toBase64(env.score)
+			// The bitsets are not cached (1.1 MB for the heard case alone): the page shows `voi` above.
+		};
+	}
+	out.push(entry);
+	console.log(`${c.id.padEnd(9)} ±${plan.half.toFixed(1)}° ${String(plan.members.length).padStart(5)} weathers, list ${String(list.length).padStart(5)}, missed ${missed} of ${truth.length}; right of ${N}: ${Object.entries(orders).map(([s, o]) => `${s} ${o.rightOf30}`).join(', ')}; ${PERSON} rank ${Object.entries(orders).map(([s, o]) => `${s} #${o.personRank ?? '–'}`).join(', ')}; VOI best ${voi.best} (${Object.entries(voi.expected).map(([k, v]) => `${k} ${Math.round(v)}`).join(', ')})`);
 }
 
 const result = {
 	format: 'story-hour',
-	version: 1,
-	generated: 'scripts/story-hour.js (blackout round 3, wind engineer)',
+	version: 2,
+	generated: 'scripts/story-hour.js (blackout round 4, wind engineer)',
 	hour: { t: h.t, local: '08:00–09:00 local, Tue 24 Jan 2017', stored: { direction: h.direction, u10: h.u10, stability: h.stability, mix: h.mix } },
 	pollutant,
 	level,
@@ -143,7 +149,8 @@ const result = {
 	phonePage: N,
 	person: person ? { name: PERSON, i: person.i, inTrueList: truthSet.has(person.i) } : null,
 	truth: { count: truth.length, byType: truth.reduce((/** @type {Record<string, number>} */ a, /** @type {any} */ s) => ((a[s.type] = (a[s.type] ?? 0) + 1), a), {}), sites: truth.map((/** @type {any} */ s) => s.i) },
-	weightShapes: { note: 'ASSUMED direction weights for the call order (ensemble.js WEIGHT_SHAPES); the list itself is unweighted', shapes: Object.keys(WEIGHT_SHAPES) },
+	weightShapes: { note: 'ASSUMED direction weights for the call order (ensemble.js WEIGHT_SHAPES); the list itself is unweighted', shapes: Object.keys(WEIGHT_SHAPES), app: DEFAULT_SHAPE },
+	grid: { nx: d.grid.nx, ny: d.grid.ny },
 	cases: out,
 	seconds: +((performance.now() - t0) / 1000).toFixed(1)
 };

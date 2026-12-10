@@ -5,6 +5,9 @@
 //   node scripts/ensemble-check.js [pollutant level ...]     default: PM10 5 NOx 1
 //   ONLY='p95 ±' node scripts/ensemble-check.js PM10 5          only the cases whose name matches
 //   STRIDE=6 ONLY='heard prev' node scripts/ensemble-check.js NOx 1   every 6th hour only
+//   SHARD=3/12 OUT=/tmp/x.ndjson ONLY='heard prev|silent' node scripts/ensemble-check.js NOx 1
+//             hours with k % 12 === 3 only, and one JSON line per case and hour appended to OUT
+//             (blackout round 4: run 12 shards side by side, then scripts/ensemble-merge.js OUT)
 //
 // Offline: reads static/plume/rotterdam.json and static/plume/episode-2017-01.json only. Sources
 // are built as SmogView.svelte builds them (all sectors on). Takes a few minutes.
@@ -26,7 +29,7 @@
 // "Top-30": per hour, of the first 30 sites of the call order, how many the full inputs warn
 // (summed over the hours), uniform and weighted by direction (ensemble.js DEFAULT_SHAPE).
 
-import { readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { gridConcentration, kgPerYearToGPerS } from '../src/lib/plume/gaussian.js';
 import { sample } from '../src/lib/plume/exposure.js';
 import { TRAVEL_HOURS, isStagnant, unpackEpisode } from '../src/lib/plume/episode.js';
@@ -38,6 +41,8 @@ const ep = unpackEpisode(JSON.parse(readFileSync(new URL('../static/plume/episod
 const sites = d.sites.map((/** @type {any[]} */ [x, y]) => ({ x, y }));
 // STRIDE=n checks every n-th hour only (the heavy heard cases); default every hour.
 const STRIDE = Number(process.env.STRIDE ?? 1);
+const [SHARD_I, SHARD_N] = (process.env.SHARD ?? '0/1').split('/').map(Number);
+const OUT = process.env.OUT ?? null;
 const args = process.argv.slice(2);
 const runs = args.length ? args.reduce((/** @type {[string, number][]} */ a, v, i) => (i % 2 ? a : [...a, [v, +args[i + 1]]]), []) : [['PM10', 5], ['NOx', 1]];
 
@@ -53,7 +58,7 @@ for (const [pollutant, level] of runs) {
 	/**
 	 * @param {string} name
 	 * @param {(h: any, k: number) => import('../src/lib/plume/ensemble.js').Knowledge | null} know
-	 * @param {{ persistence?: [number, number][], step?: number }} [opts]
+	 * @param {{ persistence?: [number, number][], step?: number, heardHour?: number }} [opts]
 	 */
 	const run = (name, know, opts) => {
 		if (process.env.ONLY && !new RegExp(process.env.ONLY).test(name)) return;
@@ -70,7 +75,7 @@ for (const [pollutant, level] of runs) {
 		let hoursW = 0;
 		const t0 = performance.now();
 		ep.hours.forEach((h, k) => {
-			if (k % STRIDE) return;
+			if (k % STRIDE || k % SHARD_N !== SHARD_I) return;
 			const kn = know(h, k);
 			if (!kn) return;
 			hours++;
@@ -88,22 +93,31 @@ for (const [pollutant, level] of runs) {
 			for (const i of order.slice(0, K)) if (truth[k][i]) topHit++;
 			// The phone page: the first 30, uniform, and weighted by direction around the wind held.
 			const env = { votes, peak, score };
-			for (const i of callOrder(env).slice(0, 30)) if (truth[k][i] && votes[i] > 0) top30++;
+			const rec = { case: name, pollutant, level, k, t: h.t, stagnant: isStagnant(h), members: p.members.length, half: p.half, truth: 0, union: 0, missed: 0, top30u: 0, top30w: /** @type {number | null} */ (null), trueIn30: 0 };
+			for (const i of callOrder(env).slice(0, 30)) if (truth[k][i] && votes[i] > 0) rec.top30u++;
+			top30 += rec.top30u;
 			if (weighted) {
 				hoursW++;
-				for (const i of callOrder(env, true).slice(0, 30)) if (truth[k][i] && votes[i] > 0) top30w++;
+				rec.top30w = 0;
+				for (const i of callOrder(env, true).slice(0, 30)) if (truth[k][i] && votes[i] > 0) rec.top30w++;
+				top30w += rec.top30w;
 			}
 			for (let i = 0; i < sites.length; i++) {
-				if (votes[i] > 0) unionSH++;
+				if (votes[i] > 0) rec.union++;
 				if (truth[k][i]) {
-					truthSH++;
-					if (isStagnant(h)) truthStag++;
-					if (votes[i] === 0) {
-						missed++;
-						if (isStagnant(h)) missedStag++;
-					}
+					rec.truth++;
+					if (votes[i] === 0) rec.missed++;
 				}
 			}
+			rec.trueIn30 = Math.min(30, rec.truth);
+			unionSH += rec.union;
+			truthSH += rec.truth;
+			missed += rec.missed;
+			if (isStagnant(h)) {
+				truthStag += rec.truth;
+				missedStag += rec.missed;
+			}
+			if (OUT) appendFileSync(OUT, JSON.stringify(rec) + '\n');
 		});
 		const pct = (/** @type {number} */ a, /** @type {number} */ b) => (b ? `${((100 * a) / b).toFixed(1)}%` : '–');
 		console.log(
@@ -147,10 +161,17 @@ for (const [pollutant, level] of runs) {
 			return { wind: { direction: said.direction, u10: Math.max(kt * KT, 0.5), calm: said.calm || kt === 0, ageMin: n * 60, heard: true }, stability: null, mix: null, possible: possible(h) };
 		});
 	}
-	run('heard prev: the previous hour heard 15 min ago, lid + class lost', (h, k) => {
+	/** @type {(h: any, k: number) => import('../src/lib/plume/ensemble.js').Knowledge | null} */
+	const heardPrev = (h, k) => {
 		if (k < 1) return null;
 		const said = ep.hours[k - 1];
 		const kt = Math.round(said.u10 / KT);
 		return { wind: { direction: said.direction, u10: Math.max(kt * KT, 0.5), calm: said.calm || kt === 0, ageMin: 15, heard: true }, stability: null, mix: null, possible: possible(h) };
-	});
+	};
+	// Round 4: the list cone is aged to the END of the hour (ensemble.js heardHalfWidth, the app's
+	// own code path). The round-3 cone (broadcast age only) is kept as a second row to reconcile.
+	run('heard prev: the previous hour heard 15 min ago, lid + class lost', heardPrev);
+	run('heard prev, round-3 cone (broadcast age only), lid + class lost', heardPrev, { heardHour: 0 });
+	// The baseline the radio is worth against: nothing heard, the station silent, class and lid lost.
+	run('silent: no wind, lid + class lost', (h, k) => (k < 1 ? null : { wind: null, stability: null, mix: null, possible: possible(h) }));
 }

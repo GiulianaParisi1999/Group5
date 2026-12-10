@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pop, unionSize, valueOfInformation, angleBetween, HEARD_WEIGHTS, callOrder, rightCalls, wordsFor } from './voi.js';
+import { WEIGHT_SHAPES, angleBetween as appAngle, callOrder as appOrder } from './ensemble.js';
 
 /** Bitsets from lists of site indices. @param {number[][]} sets @param {number} sites */
 function bits(sets, sites) {
@@ -68,15 +69,24 @@ test('angleBetween wraps around north', () => {
 	assert.equal(angleBetween(260, 270), 10);
 });
 
-test('heard weights: 1 at the heard value, falling, tri20 zero at the cone edge', () => {
+test('heard weights are the app\'s WEIGHT_SHAPES: 1 at the heard value, falling', () => {
+	assert.equal(HEARD_WEIGHTS, WEIGHT_SHAPES);
+	assert.equal(angleBetween, appAngle);
 	for (const [name, f] of Object.entries(HEARD_WEIGHTS)) {
 		assert.equal(f(0), 1, name);
 		assert.ok(f(10) <= f(5) && f(20) <= f(10), name);
 	}
-	assert.equal(HEARD_WEIGHTS.tri20(20), 0);
 	assert.ok(Math.abs(HEARD_WEIGHTS.tri30(15) - 0.5) < 1e-12);
-	assert.ok(Math.abs(HEARD_WEIGHTS.gauss10(10) - Math.exp(-0.5)) < 1e-12);
+	assert.equal(HEARD_WEIGHTS.tri30(30), 0);
 	assert.equal(HEARD_WEIGHTS.uniform(20), 1);
+});
+
+test('callOrder on bitsets gives the app\'s order (ensemble.js callOrder) for the same votes', () => {
+	const b = bits([[0, 1, 2], [1, 2, 3], [2, 3, 4]], 5);
+	const w = [0.1, 0.5, 1];
+	const score = [0.1, 0.6, 1.6, 1.5, 1];
+	const peak = [0, 1, 5, 2, 0];
+	assert.deepEqual(callOrder(b.hits, b.words, 5, w, peak), appOrder({ votes: [1, 2, 3, 2, 1], score, peak }, true));
 });
 
 test('callOrder ranks by weighted votes, ties by index; rightCalls counts the first n', () => {
