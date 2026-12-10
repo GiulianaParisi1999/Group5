@@ -1,202 +1,283 @@
-# Round 1 · Mentor T (technical)
+# Round 1 (second pass) · Mentor T (technical)
 
-Reviewer: Mentor T, urban air quality and dispersion, field sensor networks. I read the four
-participant files, `data-streams.md`, the harness README, the blackout condition, and the code in
-`lib/windsim/station.js`, `StationFeed.svelte`, `lib/plume/gaussian.js`, `episode.js`,
-`SmogView.svelte`, `forecast.js`, `MapLibreMap.svelte`, `vite.config.js`. There is no
-`concept.md` yet.
+Reviewer: Mentor T, urban air quality and dispersion, field sensor networks. The harness re-ran
+round 1; my first round-1 review is in git (`1ddc768`). This file replaces it and reviews the
+second pass: the four participant files, `concept.md`, `data-streams.md`, and the code the
+participants added (`lib/plume/ensemble.js`, `ensemble-worker.js`, `ensemble.test.js`,
+`BlackoutPanel.svelte`, the `SmogView`/`PlumeMap` changes, `scripts/ensemble-check.js`,
+`scripts/atis-parse.js`, `scripts/blackout-store.js`, `data/plume/blackout-store.json`). I also
+re-read `gaussian.js`, `climate.js` (`pasquill`) and `scripts/plume-episode.js`.
 
 What I ran myself:
 
-- `npm test` in `src/visualization`: **41 pass, 0 fail** (matches the wind engineer).
-- **The lid test Ideator B asked for** (scratch Node scripts outside the repo, using the repo's own
-  `episodeFields`, `samplePoints`, `summarise`, `isStagnant` on the bundled 2017 episode and
-  `rotterdam.json`; the sources are built as `SmogView.svelte` builds them). Three cases: the
-  stored ERA5 lid; no lid (`mix` undefined, so the per-class defaults E 400 m, F 200 m, which is
-  what the code does in a blackout today); and a fixed 100 m lid (Ideator A's "worst case").
-  Results below. I did not run a build, did not open any page, did not test anything with the
-  network off.
+- `npm test` in `src/visualization`: **53 pass, 0 fail** (matches the wind engineer).
+- `node scripts/atis-parse.js --test`: **7 of 7 pass**.
+- Read `data/plume/blackout-store.json`: the fields the scout names exist. Low-wind winter nights,
+  lid values `[30, 40, 65, 120, 220, 372, 480]` m, n = 2,747. Low-wind wind turn, p50/p75/p90/p95:
+  1 h 20/40/70/90°, 3 h 30/60/90/120°, 6 h 40/70/120/140°, 12 h 50/90/140/160°.
+- Read the story hours from `episode-2017-01.json` (below).
 
-## The lid result (the most important finding of this round)
+Not done by me: no build, no page opened, nothing with the network off, `ensemble-check.js` not
+re-run (I take the wind engineer's table as reported), Ideator A's and B's scratch scripts not
+re-run.
 
-NOx, level 1 µg/m³, one sector switched fully off in the stagnant hours. Share of person-hours
-avoided. "Own" uses the stagnant hours as that case defines them; "2017" uses the 72 stagnant
-hours of the stored lid, so the two cases are compared on the same hours.
+## Two physics findings this round
 
-| Sector switched off | Stored lid (own) | No lid, class defaults (own / 2017 hours) | Lid fixed at 100 m (own / 2017 hours) |
-| --- | --- | --- | --- |
-| energy (150 m stacks) | 0% | 7% / **14%** | 0% / 0% |
-| refining (100 m) | 0% | 1% / 8% | 0% / 0% |
-| metals (40 m) | 10% | 0% / 1% | 19% / 18% |
-| logistics (15 m) | **24%** | 0% / **3%** | 36% / 34% |
-| other (30 m) | 9% | 1% / 1% | 15% / 13% |
-| Total person-hours, no action | 11.65 M | 25.20 M | 7.88 M |
-| Stagnant hours (own definition) | 72 | 28 | 83 |
+### 1. The story hour's stability class is wrong (B/C on a January sunrise under a 30–40 m lid)
 
-**Ideator B is right: without the lid the headline finding flips.** With the class defaults,
-switching off energy becomes the best lever and logistics almost does nothing. With the lid at
-100 m the finding holds and gets stronger. So the insight is blackout-proof only if the page says
-what lid it assumes, and the choice of lid decides the advice.
+The stored hours around the story:
 
-**Ideator A's rule "no lid: take 100 m, the worst case; the list can only grow" is false.** In
-this model a plume that rises above the lid gives zero at the ground (full penetration), so a low
-lid removes the tall stacks from the map. Sensitive site-hours above the level:
-
-| | Stored lid | No lid | 100 m | Union of no lid and 100 m | Stored site-hours the union misses |
+| UTC (start) | local | dir | u10 | class | ERA5 lid |
 | --- | --- | --- | --- | --- | --- |
-| PM10 ≥ 5 µg/m³ | 3,082 | 413 | 3,366 | 3,377 | 0 |
-| NOx ≥ 1 µg/m³ | 10,388 | 23,224 | 7,069 | 24,008 | 532 (5%) |
+| 05:00Z | 06:00 | 310° | 2 | D | 60 |
+| 06:00Z | 07:00 | 260° | 2 | D | 50 |
+| **07:00Z** | **08:00** | **270°** | **2** | **C** | **40** |
+| 08:00Z | 09:00 | 270° | 1 | **B** | 30 |
+| 09:00Z | 10:00 | 270° | 1 | **B** | 20 |
 
-For PM10 a 100 m lid covers everything the stored lid finds; the class default would hide 87% of
-the site-hours (2,680 of 3,082). For NOx the 100 m lid misses 35% of the stored site-hours
-(3,630), and even the union of two lids misses 5%, because the true lid sits between them for
-some hours. **The honest blackout rule is a lid ensemble** (for example 100, 150, 200, 300, 400 m
-and the class default), warning on the union, with a test that removing an input never removes a
-site. This is cheap: concentration is linear in emission and the per-hour field takes well under
-a second per lid.
+Sunrise in Rotterdam on 24 January is about 08:35 local (07:35Z) **[from general knowledge, not
+looked up]**. `pasquill()` in `climate.js` treats **any** radiation above 0 W/m² as daytime and
+picks at least "slight insolation". With u < 2 m/s that gives class B, and with u = 2 m/s it gives
+class C. Turner's method keeps the night classes until about one hour after sunrise, and
+"slight insolation" means a solar elevation of 15–35°. In late January at 08:00–10:00 the sun
+stands at 0–10°. So the story hour is classed as slightly unstable, and the next two hours as
+unstable, while ERA5 puts the lid at 20–40 m, i.e. a strong surface inversion. A dispersion juror
+who asks "what class did you use at 08:00?" breaks the 386 / 203-nurseries figure with one
+question. The figure is the concept's headline number for the hour.
 
-A second physics warning, not computed: the measured SO₂ spike at Geulhaven (326 µg/m³, 13:00,
-21 January, "as the morning lid lifted") looks like **fumigation**: a rising lid reaching plumes
-from tall stacks that sat above it and mixing them down. Our model sets those plumes to zero.
-Do not put that spike next to "the low stacks, not the big emitters" in the same slide: a
-dispersion person on the jury will say it shows the opposite. Use it only as "it really happens
-here", or first check what the model gives at Geulhaven at 13:00.
+What it changes: the nursery counts, the lid result at that hour, Ideator A's Prokino ranks and
+Ideator B's value-of-information numbers all come from a class-C hour. The fix is cheap.
+Use solar elevation, not radiation > 0: night classes below about 15° (or a radiation threshold
+of tens of W/m²). Then regenerate the episode classes offline from the cached KNMI rows
+(`.cache/plume/`) and re-run the numbers. The wind engineer's `solarElevation` already exists.
+The ensemble partly hides the bug: in the sunrise hour `possibleClasses` allows all six
+classes, so the union is fine. But every "truth" row in `ensemble-check.js` uses the stored
+class. **I have not re-run anything with corrected classes; the size of the change is unknown.**
+
+### 2. The data scout's low lids (40, 65 m) are a no-op in this code
+
+`gaussian.js` floors every observed lid at `URBAN_MIN_MIX = 100` m (line 92, `mixingHeight`).
+A 40 m member and a 65 m member are computed as 100 m, the same member twice. The scout's
+proposal (40/65/120/220/370) does not change the model unless the floor is changed. Keep the
+floor: an urban mixed layer of at least about 100 m over a warm city is a defensible
+assumption, and ERA5's 30 km cells undershoot over cities. But **say on screen and in Q&A that
+the floor exists**, because ERA5 itself says 20–40 m at the story hours. Use the scout's
+distribution only for the top of the ensemble (p90 372 m, so 400 m covers it). Drop the 40/65 m
+proposal.
+
+### 3. Smaller physics notes
+
+- **All-or-nothing penetration makes the lid ranks jumpy.** In `plumeRise`, a plume that rises
+  above L contributes zero at the ground (`above`). Ideator A's "Prokino is 1st, 1st, 180th, 4th,
+  13th, 3rd across the six lids" is mostly this switch flipping single sources in and out.
+  Real penetration is partial (AERMOD-type schemes split the plume). "1st or 180th" as a stage
+  line invites "that is your model's step function, not the atmosphere". Use "flagged by 5 of 6
+  lids" (robust), not the 180th.
+- **The 6 h travel cap** (`TRAVEL_HOURS`, `gaussian.js` line 179) is why a lower speed shortens
+  the plume. Ideator B found it; the speed ladder 0.5/1/2/u/u+2 fixes the effect in the ensemble.
+  It is still a steady-state Gaussian applied to stagnant air at 0.5 m/s. Say "steady-plume
+  screening model" if asked, never "forecast of where the smog goes".
+- **Cone width: use the 10-year table, not the episode.** The wind engineer's cone is the p95
+  of the 2017 episode, fitted and checked on the same 144 hours (he says so). The scout's 10-year
+  low-wind table is out of sample, has about 20,000 pairs per lag and is **wider**: p95 is 90° at
+  1 h, 120° at 3 h and 140° at 6 h, against the cone's 80°, 110° and 120°. Use the 10-year p95 and
+  re-run `ensemble-check.js` on the 2023 series in `blackout-store.json`. Expect the PM10 miss
+  rate (1.0–2.8%) to fall and the union to grow further.
+- **Stale numbers are still in circulation.** `concept.md` and the scout still quote the p90 of
+  40/60/90°, which the wind engineer can no longer reproduce (he now gets 50/50/80/90°). Ideator
+  A uses a ±60° cone and Ideator B ±40/60/90°. So the team has three cone tables and three
+  different list sizes for the same hour: 411, 1,188–1,340 and 1,350. One cone, from one file,
+  from now on.
+
+## What the round got right
+
+- **The lid ensemble is real, in the app, tested and checked over the whole episode.** For PM10
+  no site-hour is missed when the lid and class are lost. For NOx 0.2% is missed, and the call
+  order holds at 84–88%. This is the strongest proof the team has, and it is honest
+  (in-sample is said).
+- **The wind engineer is honest about the bad news.** The wind-silent union is 25–35 times the
+  real list, the vote ranking recovers only 19–23% of the PM10 list, and 1–3% is still missed,
+  mostly in stagnant hours. He writes "do not pitch who to call first for a silent wind". He is
+  right.
+- **Ideator B's two findings are correct and important.** (a) "Warn wider" collapses to
+  "everyone" within an hour: the page itself showed 1,350 of 1,369 sites after 3 h. (b) "Low
+  speed" was not cautious, because of the travel cap. (b) is now fixed in code.
+- **The value-of-information twist is the way out of (a), and it is physically sound.** Direction
+  is the input that decides which sites a narrow plume reaches; lid and speed mostly scale it.
+  This also gives the ATIS clip a job: it buys back the direction.
+- **The adopter is sourced.** The scout found the DCMR control room in the Draaiboek Smog 2024:
+  staffed 24/7, with a chain that starts with an RIVM e-mail and a website. "Staffed but blind
+  in a blackout" is a good, checkable line.
+- **The ATIS chain works on the laptop.** A synthetic clip, honestly labelled, goes through
+  whisper-cli in 1.7 s, then the parser gives 270°/4 kt, the stored wind of the story hour.
+
+## What is still wrong or missing
+
+1. **Nothing has been run with the network off, and no production build of the current code
+   exists.** `build/` is from 00:22, before the ensemble. `prebuild` runs `plume-data.js` and
+   `plume-episode.js`, which fetch unless `.cache/plume` covers them; not tested offline.
+   This is the third time this is asked.
+2. **The map is still OpenFreeMap in all three map components.** The scout decided on "no tiles,
+   our own layers"; nobody has built it. Offline the purple envelope floats on nothing.
+3. **There is no way to put the ATIS wind into the page.** `BlackoutPanel` has "go silent" and
+   "inputs back", but no field for a typed or parsed wind. The demo's AI moment (clip, text,
+   wind, the list shrinks) has no path into the app. Whisper runs natively, so the honest
+   path is: transcript on screen, then the parsed wind is typed or pasted into a field, and a
+   person confirms.
+4. **The union is not a call sheet.** 1,350 sites is a regional broadcast. The page needs the
+   two tiers (phone and broadcast) and a cap, and the ranking within the phone tier has to be
+   defensible. With a known direction and only the lid and class lost, the ranking holds at
+   84–88%. That is the regime to pitch, which is why the fresh direction matters.
+5. **The story-hour class** (finding 1).
+6. **Value-of-information numbers are uniform over directions, for one hour, with the class
+   held at C** (the wrong class). They are not yet a slide number.
 
 ## Scores (0–10)
 
 | Item | Score | Why |
 | --- | --- | --- |
-| Problem | 6 | Rotterdam, a stagnant January, day nurseries at the school-run hour, a measured spike. The persona is invented, and who makes the call (DCMR, GGD, Veiligheidsregio) is still open. |
-| Insight | 4 | "Low stacks under the lid" is a good insight, but as coded it flips when the blackout removes the lid (above). It survives only as "under a low lid", stated as an assumption, or as an ensemble. |
-| Solution | 4 | Four directions (call sheet, smog atlas, ATIS plus speech, station chain), no sentence agreed, no concept file. AIR × AI fit still weak. |
-| Proof | 4 | Real model numbers from the repo's code, 41 green tests, a real fallback chain in code. But magnitudes are 6 to 400 times below the stations, hourly timing r ≈ 0, ranking checked on four stations, stacks assumed. |
-| Next step | 3 | No adopter named; every channel (NL-Alert, Rijnmond radio, DCMR control room, port sensors, ATIS at night) is assumed, not checked. |
-| Blackout resilience | 4 | The station chain is a real, tested, honest piece. But the map is remote on every page, the forecast is not cached, and the chain's last step is wrong for smog (below). Nothing has been run offline. |
-| Demo readiness | 3 | No offline run, no production build tested, blank base map offline, the USB-stick plan will not work as described (below), live printing is a risk. |
+| Problem | 6 | Rotterdam, a stagnant January morning, nurseries, and now a sourced adopter whose smog chain starts with an e-mail. The persona's district (Charlois) is not checked on a map. The story hour's numbers rest on a wrong stability class. |
+| Insight | 5 | The lid result is solid and in code. The value-of-information line ("the wind direction is worth more than every other input together") is the best candidate. But it is computed for one hour, uniformly weighted, with the wrong class, and not in the app. Three cone tables are in use. |
+| Solution | 5 | The product is clear: offline triage on `/smog`, ensemble on what is lost, call sheet. The sentence still promises "which nurseries to call first", and the code shows that is not true once the wind is lost. The VOI rewrite fixes this but is not yet adopted. |
+| Proof | 6 | 53 green tests, including monotonicity on real data. A whole-episode check script in the repo, honest in-sample caveats, a browser check (386 of 386 kept), and an ATIS parser with tests. Against: Ideator A's and B's numbers come from scratch scripts outside the repo, and the class bug. |
+| Next step | 5 | DCMR control room, with a source; "one laptop, one drill" is concrete. Phones, NL-Alert and radio in a blackout are still assumed. |
+| Blackout resilience | 5 | The ensemble runs client-side in workers, the data is stored, the ATIS chain works on the laptop, and missing inputs are badged. But the map is remote, there is no ATIS-to-page path, the forecast is still not cached, and there has been no offline run. |
+| Demo readiness | 3 | No offline dry run, no current build, a blank map offline, no wind entry field, 5 s compute per step on a 14-core machine (unknown on the pitch laptop), and the map turns uniformly purple, which is not a picture a jury reads. |
 
-**Confidence that this entry wins among eleven: 0.12.** The base is stronger than most teams
-will have (a real dispersion model, real Rotterdam data, tests), but nothing yet is shown working
-offline and the central insight is not robust to the blackout as coded.
+**Confidence that this entry wins among eleven: 0.2.** Up from 0.12: the ensemble is real,
+tested and honest, the adopter is sourced, and the value-of-information idea gives the AI and the
+blackout one shared story. It stays low because none of it has been shown offline, the AI moment
+has no path into the page, and a basic physics question (the class at 08:00) can still break the
+headline number.
 
 ## Verdict
 
-A good start with a real foundation and one honest piece of new code. The team has correctly
-found where the blackout hurts (inputs and outputs, not compute), and Ideator B found the real
-hole: the lid. I checked it: without the lid the advice flips, and with Ideator A's "100 m worst
-case" the NOx list shrinks rather than grows. That is not a reason to give up the insight; it is
-the best material for the blackout story if the page runs a lid ensemble and warns on the union,
-and says so on screen. The station chain is well built and tested, but its last step hands a
-ventilated south-westerly to a stagnant easterly smog night, which is the opposite of cautious.
-The demo is not yet runnable offline: OpenFreeMap is hard-coded in three map components and the
-forecast is not stored. Next round: one story, one adopter, offline map, lid ensemble, cautious
-wind fallback, and a full offline dry run on a production build.
+A strong engineering round. The lid ensemble with its monotonic tests and whole-episode check is
+exactly what was asked, and it holds up: losing the lid and the class costs almost nothing. The
+same honesty showed the hard truth: once the wind is lost, the union becomes the whole region and
+the ranking is weak. So "it knows which nurseries to call first" is false in a wind blackout,
+and "warns wider, never less" ends at "warn everyone". Ideator B's value-of-information turn is
+the right answer, and it is physically sound: the wind direction is the input that matters, the
+airport radio provides it, and the page should show the list collapsing when it arrives.
+Two physics problems must be fixed before any number reaches a slide. The story hour is class C
+(and the next hours B) on a January sunrise under a 30–40 m inversion, because of a radiation > 0
+rule. And the scout's 40/65 m lids are floored to 100 m in the code. The demo is still not
+runnable offline: map, build, and the ATIS-to-page path are all missing. Next round must close
+those three, with a written offline dry run.
 
 ## Must fix
 
-1. **Lid ensemble with a monotonic union.** Replace "missing lid → class default" (today's code)
-   and "missing lid → 100 m" (Ideator A) with an ensemble of lids, warn on the union of sites,
-   and add a test that dropping any input never removes a site or an hour. Show "lid unknown:
-   warning for every lid from 100 to 400 m" on screen.
-2. **The station chain's last step must be cautious, not typical.** After the hold limit it jumps
-   from 80°, 3.0 m/s to 240°, 3.6 m/s, class D: from the smog wind to a clean, ventilated wind,
-   which clears the map exactly when we know least. For warnings: widen a direction cone around
-   the last reading with age (the wind engineer already measured the spread: p90 40° at 1 h,
-   60° at 3 h, 90° at 6 h, 150° at 24 h, from one episode), keep a low speed, and warn on the
-   union. Show the climatological wind only as context. Also: a missing stability class
-   defaults to D; at night with light wind that is not cautious (E or F would be).
-3. **Offline base map.** `MapLibreMap.svelte`, `PlumeMap.svelte` and `WindMap.svelte` load
-   `https://tiles.openfreemap.org/styles/positron`. Offline the plume floats on nothing. Either a
-   local PMTiles extract with local glyphs and sprite, or a plain style built from data we hold
-   (CBS squares, site points, a stored river and city outline). The second is lower risk by
-   tomorrow.
-4. **Cache the last forecast** (`forecast.js` only fetches) with its issue time, and open it when
-   the fetch fails, with its age on screen.
-5. **The demo must be served, not opened from a USB stick by double-click.** The build is
-   SvelteKit with ES modules and `fetch` of `rotterdam.json` and the episode; from `file://` the
-   browser will block those (I did not test it; this is standard browser behaviour). Serve the
-   `build/` folder from the laptop itself (`npx vite preview` or any static server on
-   localhost) with Wi-Fi off. Do a full dry run that way, today.
-6. **Numbers in words a jury cannot break.** "401,080 residents above 5 µg/m³" is the industrial
-   contribution only, from a model 6 to 400 times below the stations. Say "in the plume
-   footprint" or "ranked first", never "exposed above a level", and never show the 5 µg/m³ as a
-   health threshold.
-7. **Separate the SO₂ spike from the low-stack insight** (fumigation, above), or check the model
-   at Geulhaven at that hour first.
-8. **One sentence, one story, one adopter** in `concept.md` before round 2 ends.
+1. **Stability at low sun.** In `pasquill()` (`climate.js`): night classes until the sun is above
+   about 15° (or a radiation threshold of tens of W/m², stated), not radiation > 0. Regenerate the
+   episode classes offline from the cache, re-run the tests and `ensemble-check.js`, and
+   re-compute the story-hour counts. Record the before and after numbers.
+2. **One cone, out of sample.** Replace `PERSISTENCE` with the 10-year low-wind p95 from
+   `blackout-store.json` (90/110/120/140/160° at 1/2/3/6/12 h). Keep a test that recomputes it from
+   the stored file. Re-run the check on the 2023 series, not only on the episode it was fitted
+   to. Remove 40/60/90° from `concept.md`.
+3. **A wind entry on the blackout panel.** A field for direction and speed, marked "typed / from
+   ATIS, confirmed by a person". On entry, the cone collapses to the reading's own uncertainty
+   (ATIS in 10° steps, a 2-minute mean: ±10–20°, stated) and the list shrinks. This is the demo's
+   AI moment. Without it the clip is a separate show.
+4. **Offline map.** A MapLibre style built only from stored GeoJSON (domain outline, CBS squares
+   or a coastline/river outline from data we hold, sources, sites), with no glyphs and no
+   sprite. In blackout mode, colour by vote share, not by "any member", so the map is not one
+   purple sheet.
+5. **Production build and offline dry run, written down.** `npm run build` now, while online.
+   Then serve `build/` on localhost, turn Wi-Fi off, run the exact demo steps, and record times
+   and what failed. If `prebuild` needs the network, say so and keep the built folder.
+6. **Precompute the demo hour.** Cache the ensemble result for the 08:00 demo steps (silent, then
+   direction known), so the stage does not depend on 4,140 members in 5 s on an unknown laptop.
+7. **Numbers from the repo only.** Ideator A's 20/66/411 and Ideator B's VOI table must come from
+   a script in `src/visualization/scripts/` with the shipped cone and the fixed classes, or they
+   do not go on a slide.
+8. **Pitch claim matches the code.** "Which nurseries to call first" only for the case where the
+   direction is known (radio or held fresh). For a silent wind the claim is "who could be
+   downwind, and what we need to know to narrow it".
 
 ## Drop
 
-- `/plume3d` and the remote 3D tiles from the demo.
-- NOAA APT in any slide (decommissioned 2025, the scout checked); EUMETCast as more than one line.
-- LoRa mesh as the lead; the "plants flare when the network fails" story (no evidence).
-- Live ATIS reception on stage (no hardware, airband reception indoors is unreliable). A recorded
-  or clearly labelled synthetic clip, or the wind typed in, is enough.
-- An LLM writing warnings live in an emergency. If language AI is used, texts per weather state
-  are generated beforehand, reviewed, and stored.
-- An unconditioned climatology ensemble ("in 8 of 10 plausible winds"): from the whole wind rose
-  almost every school is in some plume. Condition it on the last known wind and its age.
-- The two-thermometer inversion proxy as a lid height. As a yes/no "inversion tonight" flag it is
-  sound physics, but a roof sensor is biased by the roof surface and gives no height; use it only
-  to choose the low end of the lid ensemble.
-- Live printing on stage; bring the sheets printed from the same page.
+- The 40 m and 65 m lid members (no-op under the 100 m floor). Say the floor out loud instead.
+- "Prokino 1st or 180th" as a stage line (penetration step-function artefact); keep "flagged by
+  5 of 6 lids".
+- The p90 40/60/90° cone figures everywhere.
+- Ranking by vote share as the call order when the wind is silent (19–23% recovery; Ideator B's
+  earlier test showed agreement ranking points at the wrong place).
+- "Warns wider, never less" as the closing promise without the qualifier. The union keeps 97–99%
+  of the warned site-hours when the wind is lost, not 100%.
+- Coastguard VHF as a second voice source until someone checks that it exists; it is not needed
+  for the demo.
+- PMTiles for tomorrow (the scout already parked it).
 
-## Answers to the open questions put to me
+## Answers to the questions put to me
 
-- **AI.** The honest AI here is perception, not decision: offline speech-to-text that turns an
-  ATIS clip or a phoned-in observation into wind, cloud and a complaint point, with the parsed
-  values shown for a human to confirm. The physics decides. That is defensible to a technical
-  juror; an LLM deciding whom to warn is not.
-- **Ranking versus level.** Ranking only, with the measured spike as context. Never a level.
-- **Paper path.** Yes: the paper path is the only output that needs no assumption about SMS,
-  NL-Alert or radio. Keep the other channels as "assumed, to confirm with the Veiligheidsregio".
-- **ATIS details to get right if used.** Wind in knots; ATIS and tower winds are given in
-  magnetic degrees, METAR in true (a few degrees here, small against a 30° sector, but say it if
-  asked). The scout found "H24" in the eAIP; Rotterdam The Hague Airport has a night closure, and
-  the smog hours are at night, so check that the broadcast really runs then before building the
-  story on it. I have not checked this.
+- **Ideator B, speed ensemble or lift the travel cap?** The speed ladder (0.5/1/2/u/u+2) is the
+  right fix and is in code. Do not lift the cap: an unlimited steady plume at 0.5 m/s is worse
+  physics than a capped one. Close the last 1–3% by finding which hours miss (the wind engineer's
+  plan), not by stretching the plume.
+- **Ideator B, uniform weighting over directions?** Not for a slide. Weight by the KNMI 344
+  climatology for that month, or better, by the cone around the last known direction (the actual
+  blackout situation). The realised figure for the hour (1,340 → 545 → 386, recomputed with the
+  fixed class) is the stronger slide anyway: it is what happened, not an expectation.
+- **Ideator A, NOx in Charlois or PM10 near Maassluis?** NOx in Charlois is the better story,
+  because the lid matters there and it is Rotterdam. Check the district on a map, and re-run after
+  the class fix before you commit to it.
+- **Ideator A, stored weather as a "perfect forecast"?** Acceptable if said once on screen ("replay
+  of 2017: we use the observed weather as if it were last night's forecast"). Better: say the
+  replay is a hindcast and the panel's "check against the real inputs" is how we know the union
+  holds.
+- **Ideator A, say the stale-wind catch on stage?** Yes, in one line. It is the reason the radio
+  matters, and it sets up the VOI moment.
 
 ## Guidance per participant
 
-**Ideator A (users and impact).** Keep the nursery at 08:00 and the call sheet: it is the
-strongest human moment this round. Stop calling 100 m "the worst case" and stop claiming the list
-can only grow; my run shows it shrinks for NOx. Rewrite the story so the uncertain lid is part of
-it ("we do not know the lid tonight, so we warn for every lid"). Name one adopter and one caller
-and check who that really is. Replace "above 5 µg/m³" with ranking language. Drop the USB
-double-click; the laptop serves the page. Next round I expect: a 5-minute script with seconds per
-beat, the one sentence, the call sheet's exact content (which fields, which sites, from which
-run), and every channel claim marked checked or assumed.
+**Ideator A (users and impact).** Your NOx-in-Charlois persona and the phone/broadcast split are
+the right user story; keep them. Merge your counter with Ideator B's direction: the demo starts in
+the blackout with the list wide, then the ATIS wind arrives and the phone tier shrinks to what
+one room can call. Stop using "1st or 180th" (model artefact) and ±60° (not the shipped cone).
+Stop building numbers in scratch scripts. Give the wind engineer the exact steps and let him put
+them in `scripts/`. Next round I expect: the 285 s script re-timed around the shrinking list, the
+call sheet page 1 regenerated from the repo after the class fix, Charlois confirmed on a map, and
+the per-call capacity (sites per 90 minutes) stated as an assumption with one source or a clear
+"assumed".
 
-**Ideator B (contrarian and edge).** Your lid critique was the best contribution of the round,
-and it is now confirmed with numbers (see the tables above); use them. Next: attack the
-station chain's climatology step and the "ensemble" idea in the same way, and attack the demo's
-failure points one by one (map, build, file://, projector, printer). Narrow the smog atlas to the
-stagnant states and count the pages from real bins, or drop it to a lookup in the app. Stop
-adding alternatives (noses as sensors stays a 15-second closer at most). Expect: a ranked list of
-the three things most likely to lose us the jury's technical question, each with the fix.
+**Ideator B (contrarian and edge).** The value-of-information turn is the best idea of the round
+and it is physically right. Make it hold up: (1) re-run it with the shipped cone, the speed
+ladder, the class unknown and the fixed stability, for at least three stagnant hours, not one;
+(2) weight directions by the cone around the last reading (the realistic case) and separately by
+climatology; (3) give the wind engineer the function so "most valuable next input" can be one
+line on the panel. Stop the rival-team speculation and the Coastguard VHF idea. Next round I
+expect: a table of the realised list size (silent → direction known → direction and speed known)
+for three or more hours, from a repo script, and the three hardest technical questions
+re-ranked after the class fix (I would put "class C at sunrise?" on your list).
 
-**Data scout.** The catalogue is honest and useful; the NOAA and TTN corrections saved us from
-bad lines. Next: (1) find a stored lid source for the ensemble bounds: ERA5 boundary-layer height
-over Rotterdam per month and hour, or at least the 2017 episode's distribution, so the ensemble
-range is from data and not chosen; (2) the full-year KNMI 344 hourly series, if it is in
-`.cache/plume/` or can be fetched now, so the wind engineer can test the 3 h hold and the cone
-spread on more than one episode; (3) check ATIS night operation at Rotterdam and the PMTiles size
-for the city bbox. Stop widening the catalogue (20 streams is enough); deepen the three that the
-demo uses. Expect: files or numbers in the repo, each marked checked or assumed.
+**Data scout.** The DCMR source and the 10-year store are the most useful data work so far. Two
+corrections: the 40/65 m lid proposal is a no-op under the 100 m floor in `gaussian.js` (finding
+2), and your "episode p90 40/60/90°" is stale (the wind engineer gets 50/50/80/90°). Next: (1)
+give the wind engineer the cached KNMI rows needed to recompute the stability classes with a
+solar-elevation rule, and check the sunrise time for 24 Jan 2017 at Rotterdam from a stored
+almanac or a formula; (2) record exactly what the offline demo needs on disk (build folder size,
+whisper binary and model path and size, the clip) as a checklist; (3) one check that the DCMR
+control room has a non-Internet phone path, or mark it assumed. Stop new streams. Expect: the
+checklist, and the store's 10-year cone in a form the code can import.
 
-**Wind engineer.** The station chain is clean, tested and honest; good work. Two fixes before
-anything new: (1) the post-hold fallback for warnings must be a widening cone around the last
-direction at low speed, warning on the union, not a jump to the typical 240°; the typical wind
-stays on screen as context only; (2) wire the same chain into `/smog` and `/plume`, with the lid
-ensemble and the union (must fix 1, 2), and add tests that dropping an input never removes a
-site. The `/windsim` LBM stays as a 10-second wow, not the core. If time remains, the offline base
-style from stored data (must fix 3), coordinated with whoever owns the map components. Expect:
-`npm test` green with the new monotonicity tests, svelte-check 0 errors, and a production build
-served on localhost with the network off, with what you saw written down.
+**Wind engineer.** Excellent, honest round. The ensemble, the monotonic tests and the
+whole-episode check are the backbone of the proof. In order: (1) the `pasquill()` low-sun fix,
+regenerated classes and re-run checks, with before and after numbers (must fix 1); (2) the cone
+from the 10-year p95, checked on the 2023 series (must fix 2); (3) the wind entry field and the
+collapse of the cone on a fresh reading, with a test that a fresh reading never removes a site
+the reading's own ±uncertainty flags (must fix 3); (4) the offline base style and vote-share
+colouring (must fix 4); (5) `npm run build`, served on localhost with Wi-Fi off, steps timed and
+written down (must fix 5); (6) a cached result for the demo hour. Do not optimise the solver
+before 1–5 are done. Expect: tests green, svelte-check 0 errors, and a written offline dry run
+with what failed.
 
-**Documenter.** Write `concept.md` with one sentence, one adopter, one story, the decisions and
-the open checks. Record the lid result as a decision ("missing lid: ensemble and union"), with
-the table and how it was made (scratch script on the repo's `episode.js`, not in the repo). Keep a
-running list of every number we will say on stage, its source and whether it is model or
-measured. Start the demo runbook: what runs, from where, in what order, with the network off,
-and the fallback if a step fails. Expect: a concept a juror could repeat after one reading, and
-no number in it without its source.
+**Documenter.** Fix the numbers ledger first. Remove p90 40/60/90°, and mark every story-hour
+count (386, 203, 20/66/411, the VOI table) as "to recompute after the stability fix". Record two
+decisions: the cone comes from the 10-year store, and the lids keep the 100 m floor, said out
+loud. Record the open choice between Ideator B's sentence ("works out which single number it is
+missing, gets it from the airport radio") and the current one, and note that the current one
+over-claims for a silent wind. Update the runbook. Step 3 becomes: blackout, wide list, ATIS clip,
+transcript, typed wind, list shrinks, phone tier printed. Add a fallback per step. Expect: no
+number in `concept.md` without its script path, and the offline dry run as a named owner and a
+time.

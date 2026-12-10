@@ -1,133 +1,157 @@
-# Round 1 · Mentor J (jury and pitch)
+# Round 1 (second pass) · Mentor J (jury and pitch)
 
-I read the harness README, the brief, the blackout condition, the four round-1 files, the data
-scout's catalogue and the wind engineer's diff (commit 39541a2). There is no `concept.md` yet.
-What I checked myself: `npm test` in `src/visualization` gives 41 pass, 0 fail; `gaussian.js`
-has the lid defaults E 400 m and F 200 m when `met.mix` is missing (line 40–41, 98), as Ideator B
-says; nothing in `src/lib` uses `localStorage` or IndexedDB, so no forecast is cached; all three
-maps (`MapLibreMap.svelte`, `PlumeMap.svelte`, `WindMap.svelte`) load their style from
-`tiles.openfreemap.org`. What I did not check: the app with the network off, a production
-build, any of the figures Ideator A computed (I take them as reported, from a script that is not
-in the repo), the station panel in a browser.
+**Note on the round number.** The harness re-ran round 1 after the overnight gate was added. My
+first round-1 review is in git (`1ddc768`); this file replaces it and reviews the second pass of
+the four participants. The documenter decides how to log it.
+
+I read the harness README, the blackout condition, `concept.md`, and the four round-1 files of
+this pass. Checked myself: `npm test` in `src/visualization` gives **53 pass, 0 fail**;
+`node scripts/atis-parse.js --test` gives "all 7 examples pass"; all three map components
+(`MapLibreMap.svelte:24`, `PlumeMap.svelte:40`, `WindMap.svelte:42`) still load their style from
+`tiles.openfreemap.org`; `ensemble.js:73` still has the lids `[100, 150, 200, 300, 400]` (not the
+scout's 40/65 m low end); no code in `src/` reads the ATIS text or prints; `package.json` runs
+`prebuild` = `plume-data.js` + `plume-episode.js`, which the blackout condition lists as
+online-only. Not checked: the page in a browser, a production build, anything with the network
+off, Ideator A's and B's figures (scripts outside the repo; I take them as reported), the
+whole-episode table of the wind engineer.
 
 ## Scores (0–10)
 
 | Item | Score | Why |
 | --- | --- | --- |
-| Problem | 6 | Real and local: a measured 326 µg/m³ SO₂ at Geulhaven, a school-run hour, named site classes. But the "who suffers" is still a modelled count with a fictional manager, and the blackout problem (warnings stop reaching people) is stated by A and B, not yet owned by the team. |
-| Insight | 5 | "Under the lid the low stacks reach people, not the big ones" is a real jury-surprise line. It is not yet blackout-proof: without a stored lid the code uses 200–400 m and nobody has run whether the finding survives. Until then it is a liability in Q&A. |
-| Solution | 4 | Three different one-sentences this round (A: USB stick and call list; B: degrade from forecast to window to paper; scout: silence ladder). AIR × AI fit is weak: physics plus ranking. No team decision yet. |
-| Proof | 4 | Good honest numbers exist (401,080 residents, 203 nurseries at 08:00 Tue 24 Jan; 41 tests). But the model is 6–400× below measured levels, the curtailment percentages were not re-run, and nothing has been shown working offline. |
-| Next step | 2 | No adopter named. DCMR, GGD, Veiligheidsregio, schools are all floated. A juror wants one name and one first action. |
-| Blackout resilience | 4 | One real piece of code (wind station fallback with badges) and a strong design idea (a missing input makes the warning wider, never silent). But it was built on `/windsim`, not on `/smog` where the story lives; the map is blank offline; the forecast is not cached; nothing has been shown with Wi-Fi off. |
-| Demo readiness | 3 | Today an airplane-mode demo would show a blank map and a 2017 replay. No print path, no offline base layer, no rehearsed five-minute run. |
+| Problem | 7 | Up from 6. The data scout found the line a juror feels: the DCMR control room runs the province's smog protocol 24/7, and its chain starts with an RIVM e-mail and a website. In a blackout the room is staffed, responsible and blind. Plus a real register site (Prokino Charlois KDV) and an hour. Still to settle: which pollutant and which district carry the story. |
+| Insight | 6 | Two genuinely new candidates with numbers: B's "the wind direction is worth more than all other inputs: 1,340 → 97 expected, ~14×" and A's "one guessed lid ranks this nursery 1st or 180th". Neither is final: B's number weights 36 directions uniformly and is one hour, PM10; A's is one hour, NOx. They use different pollutants and point in opposite directions (list grows vs list shrinks). |
+| Solution | 5 | Real code on the right page now (`/smog`, BlackoutPanel, ensemble in workers). But the team's one sentence is under attack from its own members (B: "listens to the radio" is a commodity; "warns wider" ends at "warn everyone"). The AI answer improves with B's value-of-information agent, but it exists only in a scratch script. |
+| Proof | 6 | The best evidence round so far: 53 tests, an episode-wide check with misses said out loud (0% PM10 site-hours missed when lid and class are lost; 1.0–2.8% when the wind is 1–6 h old), a browser run (4,140 weathers in ~5 s, all 386 real sites kept), the ATIS clip transcribed in 1.7 s on the laptop. Weak spots: the cone is in-sample; ranking under silent wind is 19–23% (PM10); two of the headline candidates come from scripts not in the repo. |
+| Next step | 6 | Up from 2. One adopter with a source: the DCMR meldkamer, owner of the Draaiboek Smog run. First action (one laptop, one stagnant-night drill) is plausible but not yet said in DCMR's words. |
+| Blackout resilience | 5 | Shown in code, not yet in a demo. The ensemble and the "never narrowing" property are tested; the scout's offline store is built. But the map is still OpenFreeMap (blank offline), the ATIS text has no way into the page, nothing prints, `prebuild` may need the network, and nobody has opened the page with Wi-Fi off. |
+| Demo readiness | 4 | Up from 3. There is a button that makes the blackout visible. Today on stage with Wi-Fi off: blank map, a purple field over nothing, a list of 1,350 of 1,369 sites, and no radio moment. |
 
-**Confidence that this entry wins among eleven teams: 0.12.** The raw material is better than
-most teams will have (real Rotterdam data, a client-side model, a surprising finding, an honest
-team), but the entry has no single story, no shown blackout moment and no AI answer yet.
+**Confidence that this entry wins among eleven teams: 0.20.** Better raw material than most
+teams (a named blind control room, an offline AI chain that works, a tested ensemble, honest
+numbers). Still far from 0.9: no offline demo, no single story, and the current demo direction
+(the list grows until it is everyone) ends on the weakest image we have.
 
 ## Verdict
 
-A strong round of thinking and a weak round of convergence. Ideator A found the hour with a face
-(08:00, school run, after a stagnant night) and the paper-in-the-juror's-hand moment, which is
-the best wow idea so far. Ideator B found the two holes that would sink us in Q&A: the lid that
-a blackout removes, and "where is the AI". The data scout found the one AI element that exists
-*because* of the blackout (offline speech-to-text of the airport's ATIS voice broadcast) and
-killed a tempting false line (NOAA APT is gone). The wind engineer shipped clean, tested code,
-but on the wrong page for the pitch, and with a fallback (the most common wind, 240°) that is
-the least cautious choice in a smog episode: the 2017 smog wind was easterly, so falling back to
-a south-westerly moves the plume away from the people we are warning. That contradicts B's rule
-"less information never hides a site". Next round must pick one story, wire the ladder into
-`/smog`, and show the demo with the network off.
+This pass did the work the mentors asked for, and found the shape of the winning pitch without
+assembling it. The data scout delivered the problem line (a blind 24/7 control room) and the
+radio chain. The wind engineer delivered tested, honest blackout code on `/smog`, and the
+uncomfortable result that a lost wind turns the union into almost everyone (25–35× growth,
+1,350 of 1,369 sites after 3 h at sunrise). Ideator B turned that weakness into the insight:
+the ensemble itself tells the agent which missing number is worth most, and it is the wind
+direction. Ideator A gave the persona and the counter. Put together, the wow is clear: **start in
+the blackout with the list at "everyone", play the radio clip, and watch the list collapse to the
+real one, with none of the real sites lost.** That is the blackout shown, the AI shown, and a
+number, in 60 seconds. Ideator A's version (counter going 20 → 66 → 411) is honest but ends on
+"we call everyone"; reverse it.
 
-The sentence I want a juror to repeat, as a proposal for the team to test:
-**"When the Internet goes down, Rotterdam still knows which day nurseries to call first: our AI
-listens to the airport radio for the wind, and when even that goes silent, it warns wider,
-never less."**
+The sentence I now propose for the team to test (it replaces my round-1 proposal, which leaned
+on "warns wider", the claim B broke):
+
+**"When the Internet goes down, our AI knows which number it is missing: until the airport
+radio gives the wind, it warns every nursery that could be downwind; one sentence from the radio
+shrinks that list from almost all of Rijnmond to the few hundred that matter."**
+
+Short form for the slide: *"No Internet. One radio sentence. From 1,350 nurseries and schools to
+386."* (Numbers: PM10, 08:00 Tue 24 Jan 2017, wind engineer's browser run and B's script; to be
+re-run in the chosen pollutant before they go on a slide.)
 
 ## Must fix (before round 2 closes)
 
-1. **Decide one story and one sentence.** Recommendation: A's hour and persona as the spine, B's
-   rule "missing input → wider warning, never silence" as the blackout mechanic, the scout's ATIS
-   speech-to-text as the AI. Documenter writes it into `concept.md` as the decision.
-2. **Run the lid test.** The January 2017 stagnant hours with (a) the stored lid, (b) no lid
-   (class defaults), (c) a "low lid" fallback. Report whether "low stacks, not the big ones"
-   survives. If it flips under (b), the rule is "missing lid → assume low" and we say so.
-3. **Fix the fallback direction rule.** In a warning system the fallback for a silent wind is
-   not the most common wind; it is the union of plausible winds (held value ± measured
-   persistence spread, then the climatology ensemble), and a site warned under the held wind
-   stays warned. Show it as "X of N plausible winds".
-4. **Put the ladder on `/smog`,** the page of the story: cached forecast with its age, then held
-   or typed wind, then ensemble, each with the measured / held / typed / assumed badge.
-5. **Offline base layer.** Either a PMTiles extract or a plain outline from data we hold. A blank
-   map on stage after "turn Wi-Fi off" kills the wow.
-6. **Answer "where is the AI" in one sentence** that is honest. My view below.
-7. **Name one adopter** and the first thing they do with it on Monday.
+1. **Offline dry run, for real.** Production build served on localhost with Wi-Fi off, `/smog`
+   opened, blackout button pressed, screenshot or recording in the round file. Check first
+   whether `npm run build` works offline (`prebuild` calls `plume-data.js` and
+   `plume-episode.js`); if not, add a build path that uses the stored files.
+2. **A map that cannot go blank.** The scout's decision: a MapLibre style with only our own
+   GeoJSON layers, no tiles, no glyphs. In all three map components, or at least `PlumeMap`.
+3. **One story, one pollutant, one hour.** PM10 near Maassluis or NOx in Charlois: decide once.
+   My lean: NOx in Charlois (Rotterdam proper, the low-stack insight is NOx, and the call order
+   under silent wind holds better: 37–45% vs 19–23%). Then every number on stage is re-run in
+   that pollutant.
+4. **Reverse the demo: the list shrinks as the radio speaks.** Start silent (list ≈ everyone),
+   show "most valuable missing input: wind direction", play the labelled synthetic ATIS clip,
+   the parsed wind is confirmed by a person, the list collapses, the check line says "all N real
+   sites kept". This needs a way for the transcript into the page (paste field or file drop using
+   `atis-parse.js` logic in the browser) and the value-of-information numbers computed in the app,
+   weighted by the stored KNMI 344 climatology (`blackout-store.json`), not uniform.
+5. **One persistence table.** `concept.md` still quotes 40°/60°/90° p90, which the wind engineer
+   can no longer reproduce; the code uses p95 80°/110°/120° from the episode; the scout's ten
+   years give p90 70°/90°/120°/140° in light wind. Pick one, with its source, and quote only it.
+6. **The lid low end.** The scout's ten-year data put p10 at 40 m and p25 at 65 m on low-wind
+   winter nights; the ensemble starts at 100 m. Run `ensemble-check.js` with 40/65 m added and
+   say whether misses or the call order change. Adopt or reject with the number.
+7. **Cap the call sheet.** Phone page = top N that one room can phone before 08:00 (N marked
+   assumed), the rest = broadcast page by area. Printable from the page (print CSS), and one copy
+   pre-printed for the juror.
+8. **All stage numbers from scripts in the repo.** A's `callsheet/cone/sheet.mjs` and B's
+   `voi.mjs` go into `src/visualization/scripts/` (or are replaced by one script), so anyone can
+   re-run 20 / 66 / 411, 1,340 → 97 and 1,340 → 545 → 386.
+9. **Do not pitch "who to call first" under a silent wind** until the weighted call order beats
+   today's 19–23% (PM10). Under a lost lid it is 84–88%: that claim is safe.
 
 ## Drop
 
-- `/plume3d` and the 3D tiles from the pitch (remote, not blackout-safe, not the story).
-- The LBM street wind as a pitch section; keep at most one 10-second shot, and only if it runs
-  offline with a base layer.
-- An LLM that writes warning texts live during the emergency. If language AI appears, texts are
-  generated beforehand per state and checked by a person.
-- LoRa mesh, EUMETCast, Meteor LRPT, AIS ships as demo items: next-step lines at most.
-- "It runs offline because it is a static build" as the blackout answer: every team will say it.
-- "Noses as sensors" (B's option B) for this pitch: no smell-to-pollutant mapping, reactive,
-  eats time.
-- Any use of concentrations as health levels. Present the triage as a ranking (who first),
-  never as what people breathed.
-- The 432- or 72-page printed atlas. One printed call sheet for one hour is the prop.
-
-## Answers to the ideators' open questions (my view as juror)
-
-- **Where is the AI?** The brief's title is "Autonomous Triage": our triage is that, and we should
-  say the word. The visible AI should be one thing only, and blackout-native: an offline speech
-  model on the laptop turns the airport's ATIS voice ("wind 230 degrees 8 knots") into model
-  input. That is AI that exists because the Internet is gone, and it is checkable. Use a recorded
-  or synthetic clip and say which.
-- **Which hour:** the modelled PM10 08:00 Tue 24 Jan as the story, the measured 326 µg/m³ SO₂ as
-  the "it happens here" proof. Agree with A.
-- **Printed sheet on stage:** yes, printed beforehand from the same page, handed to one juror.
-  It survives a projector failure. Do not depend on a printer on site.
-- **SMS, NL-Alert, radio:** say "assumed to work, since they do not need the Internet", and show
-  a paper path so the story does not depend on the assumption.
-- **One adopter:** pick the one who already owns smog warnings in Rijnmond (data scout to find
-  out whether that is DCMR or GGD) and say "their control room".
+- **The source-throttling lever** ("which low stacks to cut back") from the five minutes. Agree
+  with B: a second message, and it flips with the lid. Q&A only.
+- **The lid table as the headline insight.** It becomes one Q&A answer and one line of proof
+  ("losing the lid misses 0 site-hours"). The headline is the value-of-information line.
+- **"Warns wider, never less" as the sentence.** True as a property, fatal as a promise: it ends
+  at "call all of Rijnmond". Keep it as the rule on the badges.
+- **A demo that only grows the list** (A's 20 → 66 → 411 as the climax). Keep growth for 10 s at
+  the start, then let the radio shrink it.
+- **"Low speed" as the silent-wind fallback** in the concept: wrong in this code (B 1b; the
+  travel cap shortens the plume). The engineer's speed ladder already replaced it in code; the
+  concept text must follow.
+- **The PM10 site near Maassluis as persona,** if the team picks NOx/Charlois; then also the
+  401,080 residents / 203 nurseries headline numbers.
+- **Coastguard VHF as a second ear, PMTiles, agreement-only ranking:** not for tomorrow.
+- **Whisper in the browser:** not needed; a native step that hands text to the page, said
+  openly, is fine.
 
 ## Guidance per participant
 
-**Ideator A.** Do: write the five-minute run as a timed script (problem 45 s, insight 45 s,
-solution and live blackout demo 2 min, proof 45 s, next step 30 s), using only figures from runs
-that are in the repo. Mock up the A4 call sheet (top ten sites, hour it starts, what to do, data
-badges). Pick the persona's site after the lid test, since the ranking may change. Stop: adding
-more output channels to the table; it is long enough. Expect: a script that a teammate could
-read aloud in under five minutes, and the sheet as a file.
+**Ideator A.** Do: rewrite the timed script around the reversed demo (silent → radio → list
+collapses), with Prokino Charlois KDV as the persona if NOx wins, and the DCMR control-room
+operator as the user on stage, the nursery manager as the person helped. One beat for the lid
+("1st or 180th") at most. Turn the call sheet into a two-page print layout (phone page capped at
+an assumed N, broadcast page by area) and hand it to the wind engineer as the spec for print CSS.
+Move your three scripts into the repo. Stop: the counter that only goes up as the climax; new
+channels. Expect: a script read aloud under 4:50, every number with its script, the sheet layout.
 
-**Ideator B.** Do: attack the converged concept from the jury's side: the three hardest questions
-a technical juror and an AI juror will ask, each with the answer we have or the gap. Check the
-rival claim from the brief (the matrix reading) and say what the AIR × Data-driven team is likely
-to show. Stop: generating new alternatives (atlas, noses, flares); the option space is open
-enough. Expect: a short list of Q&A attacks with answers, and one cut you would make from the
-pitch.
+**Ideator B.** Do: make value-of-information honest. Weight directions and speeds by the stored
+climatology (`blackout-store.json`, conditioned on month and hour) and by the held reading's age;
+run it on all stagnant hours of the episode, not one; in the chosen pollutant. Give the one
+number for the slide with its range. Then prepare the three hardest Q&A attacks against the
+reversed demo (e.g. "you just moved the problem to the radio", "is 386 still too many to call?",
+"airport wind vs port wind"). Stop: new twists; rival speculation beyond one line. Expect: a
+table "expected list if X becomes known", weighted, over the episode, plus your script in the
+repo.
 
-**Data scout.** Do: find out who issues smog warnings in Rijnmond (DCMR, GGD, Veiligheidsregio)
-and how, so we name one adopter. Get or make one ATIS sample we may use (a real recording if
-legal and available offline, otherwise a synthetic one, labelled) and the exact phrase format to
-parse. Get the size and licence of a Rotterdam PMTiles extract. Stop: widening the catalogue;
-20 streams is more than the pitch can use. Expect: one adopter with source, one ATIS sample, a
-map extract decision.
+**Data scout.** Do: (1) confirm the DCMR first action in their terms: what the meldkamer does
+today on an RIVM smog message, and what it could do with our page; one line of source. (2) Test
+the ATIS chain with Wi-Fi off end to end (clip → whisper-cli → parser → JSON) and time it.
+(3) Answer the Apple voice licence question, or re-record the clip with an open voice (e.g. a
+local Piper voice already on the laptop) and label it. (4) Help the wind engineer read the lid
+low end and the ten-year persistence into the ensemble check. Stop: catalogue growth, PMTiles.
+Expect: an offline timing, one licensed clip, one DCMR sentence with source.
 
-**Wind engineer.** Do, in this order: (1) the lid test on the 2017 stagnant hours (stored, none,
-low) and report whether the finding survives; (2) replace "typical wind" as a single fallback by
-the plausible-wind union for the regional model, with the "warned stays warned" property tested;
-(3) wire the ladder into `/smog`, including a cached forecast with its age. Stop: further
-`/windsim` work until `/smog` is blackout-ready. Expect: test output, the lid result as a table,
-and a check of the page with the network really off (or say plainly you could not).
+**Wind engineer.** Do, in this order: (1) a tile-free map style and a production build served
+on localhost with Wi-Fi off, `/smog` blackout button pressed, screenshot; fix `prebuild` if it
+needs the network. (2) An "ATIS reading" input in BlackoutPanel: paste the transcript, parse it
+in the browser, a person confirms, the hour gets a fresh direction and speed with the badge
+"heard", and the list re-runs. (3) "Most valuable missing input" in the panel (expected list
+size per input, climatology-weighted, from B's method). (4) The lid low end and weighted members
+in `ensemble-check.js`, with the call-order column. (5) Print CSS for the call sheet. Keep tests
+green and add a test that a fresh heard reading never drops a site that the true hour warns.
+Stop: `/windsim`, solver speed-ups unless the stage laptop needs them. Expect: an offline
+screenshot, the radio moment working in the browser, the updated episode table.
 
-**Documenter.** Do: write `concept.md` as one page with the decision taken (story, sentence,
-blackout mechanic, AI piece, adopter), the open risks (lid test, AI, offline map) and who owns
-each. Keep the three rejected one-sentences in a "considered" list so we do not relitigate them.
-Start the pitch skeleton now, five slides on the brief's structure, even if most are
-placeholders. Stop: summarising every file at length. Expect: a concept a juror would understand
-in 60 seconds of reading.
+**Documenter.** Do: rewrite `concept.md` to one decided story: blind DCMR control room →
+value-of-information insight → reversed demo with the radio → proof table → DCMR drill. Replace
+the sentence with the one above or the team's better version, and move "warns wider, never less"
+to "rule on the badges". Fix the persistence numbers (remove 40/60/90 until reconciled) and the
+"low speed" line. Keep one table of stage numbers, each with pollutant, hour, script and whether
+the script is in the repo. Start the five pitch slides with the real problem line from the
+scout. Stop: long summaries per file. Expect: a concept a juror understands in 60 seconds, with
+no number that contradicts another.
