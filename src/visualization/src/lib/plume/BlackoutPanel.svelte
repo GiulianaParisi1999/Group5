@@ -3,7 +3,7 @@
 	import { SITE_TYPES } from './regional.js';
 	import { formatAge } from '../windsim/station.js';
 	import { parseAtis, refusal } from './atis.js';
-	import { NO_PHONE, heardLine } from './panel-text.js';
+	import { NO_PHONE, heardLine, voiHeardName } from './panel-text.js';
 	import { valueOfInformation } from './voi.js';
 
 	// Blackout block of the smog panel: "inputs go silent now", then for the hour shown what the
@@ -203,7 +203,10 @@
 				{#if ens?.cached}
 					<p class="cached">Cached demo hour (scripts/story-hour.js): the same weathers, computed before the blackout.</p>
 				{/if}
-				{#if voi}
+				{#if voi && blackout.heard}
+					<!-- Blackout round 6: no count once a wind is heard (426 held vs 562 heard are different weather sets). -->
+					<p class="voi">Most valuable missing input: <b>{voiHeardName(voi.name)}</b> ({windAge}).</p>
+				{:else if voi}
 					<p class="voi">
 						Most valuable missing input: <b>{voi.name}</b>{voi.best === 'direction' || voi.best === 'u10' ? ` (${windAge})` : ''}. Knowing it would leave about
 						<b>{fmt(voi.after)}</b> of {fmt(voi.now)} sites on average.

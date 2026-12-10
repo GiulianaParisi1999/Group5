@@ -18,3 +18,12 @@ export function heardLine(before, after, direction) {
 	if (after === before) return `List unchanged (${fmt(after)}) · ${order}`;
 	return `List ${fmt(before)} → ${fmt(after)} sites · ${order}`;
 }
+
+/**
+ * The VOI line's input name once a heard wind is confirmed (blackout round 6, both mentors). The
+ * heard state is a different set of weathers (its own cone, speeds and centre), so its expected
+ * list is not comparable with the held state's: the count is hidden there and the line only says
+ * which input a fresher reading would improve.
+ * @param {string} name e.g. 'wind direction'
+ */
+export const voiHeardName = (name) => `a fresher ${name}`;
