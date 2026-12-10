@@ -1,6 +1,13 @@
 # Concept · Group 5, AIR × AI, Rotterdam
 
-This is the current version, after round 8. The documenter owns it.
+This is the current version, after round 8 and the final mentors' review. The documenter owns it.
+
+**Deck status (final step): BUILT, not opened offline. Human steps: 0 of 4 done.** The pitch deck
+is in `src/slides/pitch/` (`slides.md`, `demo-script.md`, built `dist/`), rebuilt after both
+mentors' final fixes (see `rounds/final/fixes.md`). Not opened in a browser, not served with
+Wi-Fi off, PDF not exported. Timing after the fixes: about **4:15 without cut 2**, estimate, not
+timed; cut 2 dropped by default; pre-agreed cuts 3 and 4 and a hard rule for slide 1 are in the
+slide-5 notes and the demo script. The round-8 state below is kept as it was written.
 
 **State at round 8 (06:10, the gate).** Nothing a juror will see changed in round 8, and the team
 reported that honestly. `src/visualization` is **frozen** (91 tests pass, re-run by Mentor T at
@@ -27,7 +34,7 @@ before any run-through, in this order, with the names written here.
 | Slot | **Task** | **Owner** | **Done?** |
 | --- | --- | --- | --- |
 | A | **Record the 260° clip** (`atis-clip.sh record 40`, then `run`; the text says "time zero six five five"). A teammate reads it, consents, and clicks Allow on the microphone prompt. `run` puts the transcript on the clipboard: copy nothing else before step B. Keep the transcript, the clip length and the offline time. | **______** | **not done** |
-| B | **One run with Wi-Fi physically off** on the stage laptop. **B0, online first:** `(cd src/slides/pitch && npm install && npm run build)`, then `npm run export` (PDF `slides-export.pdf`), PDF to a USB stick; `open -a Preview src/slides/pitch/slides-export.pdf`, every slide there? (`export` needs `playwright-chromium`, a download: do it online, T). Then the app: `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort`, the `curl -sI` MIME check, `/smog` at the story hour. Held → **type** `Wind to niner 0 degrees, 4 knots` → refusal → clear → ⌘V the real transcript → confirm → heard. Zoom about 150%, readable from about 5 m; write the zoom down. Heard VOI line has no count. **Print phone page** reachable by one scroll. Time beat 3b. **B11:** save the heard screenshot at stage zoom as `data/blackout/heard-150.png`. **B12:** with Wi-Fi off, serve the deck's `dist/` with the installed Vite (`src/visualization/node_modules/.bin/vite preview src/slides/pitch --outDir dist --host 127.0.0.1 --port 4174 --strictPort`, repo root), open it, switch to `/smog` and back once, write the seconds; if the deck is blank, open the PDF. | **______** | **not done** |
+| B | **One run with Wi-Fi physically off** on the stage laptop. **B0, online first:** `dist/` is already built, do not reinstall (T, final); only `npm run export` in `src/slides/pitch` (`npm ci` if a reinstall is unavoidable) (PDF `slides-export.pdf`), PDF to a USB stick; `open -a Preview src/slides/pitch/slides-export.pdf`, every slide there? (`export` needs `playwright-chromium`, a download: do it online, T). Then the app: `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort`, the `curl -sI` MIME check, `/smog` at the story hour. Held → **type** `Wind to niner 0 degrees, 4 knots` → refusal → clear → ⌘V the real transcript → confirm → heard. Zoom about 150%, readable from about 5 m; write the zoom down. Heard VOI line has no count. **Print phone page** reachable by one scroll. Time beat 3b. **B11:** save a held **and** a heard screenshot at stage zoom (T, final); to show them on slide 3, copy them as JPEGs over `src/slides/pitch/public/placeholder-held.jpg` / `placeholder-heard.jpg` and rebuild, or keep the earlier-build screenshots. **B12:** with Wi-Fi off, serve the deck's `dist/` with the installed Vite (`src/visualization/node_modules/.bin/vite preview src/slides/pitch --outDir dist --host 127.0.0.1 --port 4174 --strictPort`, repo root), open it, switch to `/smog` and back once, write the seconds; if the deck is blank, open the PDF. | **______** | **not done** |
 | D | **Print both sheets** from B's build: **Print broadcast page (by wijk)** in the held state, **Print phone page** in the heard state. Check the print preview first: one sheet per page, stamp visible. Also print A's stopwatch sheet (with the two switch boxes) for the step-C person. | **______** | **not done** |
 | C | **Read the final script aloud once with a stopwatch**, with the slides and the app, the laptop driver doing the real keystrokes and both switches. Limit **4:15** (255 s). Over 4:15: take cut 2. | **______** | **not done** |
 
@@ -266,24 +273,24 @@ slide on screen, **[APP]** = `/smog` on screen, **[D]** = laptop driver, **[H]**
 | # | Screen | Line |
 | --- | --- | --- |
 | 1 | S1 | "Five to eight, a Tuesday in January. The air over Rotterdam has not moved all night. The DCMR control room runs the smog protocol, and it starts with a website and an e-mail. Tonight the Internet is gone. The room is staffed, responsible, and blind. In Charlois, a day nursery has just opened." |
-| 2 | S2 | "One number: the wind direction. In all seventy-one stagnant hours of the January 2017 episode, it is the input worth most: knowing it cuts the warning list about three times." |
+| 2 | S2 | "One number: the wind direction. In all seventy-one stagnant hours of the January 2017 episode, it is the input worth most: knowing it exactly would cut the warning list about three times." (final: "exactly would", J and T) |
 | — | S3 → APP | [D] advances to S3, then switches to `/smog` at the 08:00 hour, zoom as recorded in step B (about 150%). **Switch 1, timed.** |
 | 3a | APP | *Only if a person did step B:* "This laptop has no Wi-Fi." *Otherwise:* "This page is served from this laptop's own address." |
 | 3a | APP | "The page's last wind reading is three hours old, so it keeps every wind that could be blowing. It names what it misses most: the wind direction. And it refuses to rank phone calls it cannot justify." |
 | 3a | APP | ▶ POINT + READ: "No phone list: without a direction the order is no better than the list. Print the broadcast page." |
 | 3a | APP | "It prints one thing: the broadcast page, by neighbourhood." [H] holds up sheet 1. |
 | 3b | APP | [D] clicks the transcript box and **types** `Wind to niner 0 degrees, 4 knots` (never pastes), then Read wind. The panel shows "Direction unclear (heard 'to 90'): not used. Type it or listen again." [D] clears the box. |
-| 3b | APP | "First, a bad read: the speech model heard 'to niner zero'. The page says: direction unclear, not used. Now the real broadcast." The clip plays, cut to the wind line, labelled "read by a team member, not a real broadcast". *If a typing slip gives "No direction in …", the presenter says "The page says: not used." and goes on.* **Without step A (J, round 7): no clip and no word "listen"**; see the 3b fallback below. |
+| 3b | APP | "First, a misread our speech model really made in testing: to niner zero. The page says: direction unclear, not used. Now the real broadcast." The clip plays, cut to the wind line, labelled "read by a team member, not a real broadcast". *If a typing slip gives "No direction in …", the presenter says "The page says: not used." and goes on.* **Without step A (J, round 7): no clip and no word "listen"**; see the 3b fallback below. |
 | 3c | APP | [D] presses ⌘V and Read wind, confirms 260° / 4 kt, and the badge shows "heard, 5 min". The top 8 appears; the phone page holds 30. [D] scrolls once to Print phone page. |
 | 3c | APP | "The laptop turns the radio into text, offline. A person checks: two sixty, four knots, and confirms. Now the page ranks: thirty calls, stamped with the reading's age." |
 | 3c | APP | ▶ POINT + READ: "List unchanged (1,357) · call order now weighted toward 260°." |
 | 3c | APP | "The list stays wide, because by nine this reading is an hour old; only the order leans toward two sixty. Prokino Charlois is on the broadcast page for Charlois, in every state." [H] holds up sheet 2. |
 | — | APP → S4 | [D] switches back to the slides and advances to S4. **Switch 2, timed.** If the app failed earlier, [D] stays on S3 and shows the screenshots, then goes on to S4. |
 | 4 | S4 | "Over the whole episode, without a wind reading, about one call in six is right; with the three-hour-old reading, one in four; with the radio reading, an hour old, about two in five." [H] hands sheet 2 to a juror. |
-| 4 | S4 | "And we found our own bug. Our first radio cone was too narrow: it missed thirteen in a hundred of the site-hours the real weather reached. Aged to the end of the hour, it misses six in five thousand seven hundred. It ranks places; it does not measure air." |
+| 4 | S4 | "It ranks places; it does not measure air." (Final, J: the cone-miss passage "And we found our own bug … six in five thousand seven hundred." is cut; backup slide 7 and Q&A only.) **Cut 3** (T, only under the timing rule): drop "with the three-hour-old reading, one in four;" from the line above. |
 | 5 | S5 | "Next: one laptop in the DCMR control room and one stagnant-night drill this winter, with these two sheets." |
-| 5 | S5 | "Then a fresher source for the one number: with the exact wind, right calls reach ninety-five percent." **(cut 2, only if the stopwatch says over 4:15)** |
-| 5 | S5 | "When the Internet goes down, our AI knows the one number it is missing, the wind direction, and how old it is. One sentence from the airport radio, confirmed by a person, about doubles the calls that reach the right places, and almost nobody drops off the warning." |
+| 5 | S5 | "Then a fresher source for the one number: with the exact wind, right calls reach ninety-five percent." **(cut 2, only if the stopwatch run was at or under 4:15)** |
+| 5 | S5 | "When the Internet goes down, our AI knows the one number it is missing, the wind direction, and how old it is. One sentence from the airport radio, confirmed by a person, about doubles the calls that reach the right places." (Final, J: ends here; "and almost nobody drops off the warning" is cut from the spoken sentence.) |
 
 Cut 2 is about 8 s. Since round 7 the 95% is **not on slide 5** (J): if cut 2 is taken, nothing
 on screen shows a number nobody says. The 95% stays in the backup table and Q&A 1.
@@ -310,7 +317,7 @@ presenter's first word; lap on the last words.
 | 3b Bad read; radio | clip ends (or the pasted text is read) | about 30.5 s | |
 | 3c Heard | "…in every state." + sheet 2 up | 51.2 s + read-aloud line, minus cut 1 | |
 | 4 Proof | "…it does not measure air." | 46.4 s | |
-| 5 Sentence | "…drops off the warning." | 45.0 s | |
+| 5 Sentence | "…drops off the warning." (final: "…reach the right places.", about 32 s without cut 2, estimate) | 45.0 s | |
 | **Total** | | **about 4:20–4:30 before the switches** | **must be ≤ 4:15 (255 s)** |
 
 Timer ______ · date/time ______ · zoom used ______ % · over 4:15? Take cut 2.
@@ -334,6 +341,17 @@ Ideator B's three proof answers (round 6, ≤ 15 s each by word count, not stopw
    reorders the calls. The warning list does not shrink."
 
 Ideator A's list (rounds 5–6) and T's additions:
+
+- **"Right according to what?"** (T, final) "The places our model plume reaches with the wind
+  measured that hour at the airport station; it is a ranking check, not a measured
+  concentration."
+- **"Why the airport radio, not a wind vane on the roof?"** (T, final, first answer to give) "Any
+  wind a person reads goes in the same box; a roof vane is the obvious next step, and the radio
+  is what exists in every city today."
+- **"Does the radio cone miss places?"** (J, final: moved here from beat 4) "We found our own
+  bug. Our first radio cone was too narrow: it missed thirteen in a hundred of the site-hours the
+  real weather reached. Aged to the end of the hour, it misses six in five thousand seven
+  hundred."
 
 - "Isn't the radio step circular?" No: see above.
 - "Traffic is most of the NOx in Charlois." Yes, and we do not model it; the page ranks where the

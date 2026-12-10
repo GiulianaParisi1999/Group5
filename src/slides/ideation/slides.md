@@ -788,3 +788,56 @@ steps A–D; not above about 0.6 without a real adopter voice.
 
 **People:** write seven names, then A → B → D → C first thing. "Wi-Fi is off" only after B;
 "printed from this build" only after D; a time only after C; over 4:15 → cut 2; no clip without A.
+
+---
+layout: section
+---
+
+# Final
+
+The pitch deck exists and is built (first time in nine steps). Both mentors reviewed it; their
+fixes are in and the deck was rebuilt. Nothing has been run by a person.
+
+---
+
+# Final · mentors' scores
+
+| Round | Mentor | Prob | Ins | Sol | Proof | Next | Blackout | Demo | Conf |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1a | J / T | 6 / 6 | 5 / 4 | 4 / 4 | 4 / 4 | 2 / 3 | 4 / 4 | 3 / 3 | 0.12 / 0.12 |
+| 4 | J / T | 7 / 7 | 8 / 8 | 6 / 6 | 8 / 7 | 6 / 6 | 7 / 7 | 6 / 5 | 0.33 / 0.30 |
+| 8 | J / T | 7 / 7 | 8 / 8 | 7 / 7 | 8 / 8 | 6 / 6 | 7 / 7 | 6 / 5 | 0.35 / 0.32 |
+| **Final** | **J / T** | **7 / 7** | **8 / 7** | **7 / 7** | **7 / 7** | **6 / 5** | **7 / 8** | **6 / 5** | **0.38 / 0.30** |
+
+J up 0.03: the deck exists and is honest; proof down to 7 (three metrics, slide 2 vs 3c). T down
+0.02: timing did not close, untimed, never run offline by a person. With steps A → B → D → C done:
+J about 0.5, T about 0.4. Above about 0.6 needs a named DCMR or GGD contact.
+
+---
+
+# Final · fixes made (scores are from before them)
+
+- **About 25 s cut:** cone misses off slide 4 (backup 7 and Q&A); closing sentence ends at
+  "…reach the right places." Estimate now about **4:15 without cut 2**, not timed.
+- **Cut 2 dropped by default;** pre-agreed cuts 3 and 4, then slide 1 shortened, all at 4:15.
+- **Slide 2:** "knowing it exactly would cut…", so it no longer clashes with 3c's "List unchanged".
+- **3b:** "a misread our speech model really made in testing" (the string is typed).
+- **No working notes on screen:** slide 3 captions "screenshot, earlier build", backups 6 and 9.
+- **Q&A:** "Right according to what?" and "Why the radio, not a roof vane?" in the notes.
+- **B0:** no reinstall on pitch morning; export the PDF only. **Deck rebuilt: built.**
+
+---
+
+# Final · what remains open
+
+| Open | Owner |
+| --- | --- |
+| Seven names, then **A** clip → **B** Wi-Fi-off run → **D** print → **C** stopwatch | People, first thing |
+| The deck opened in a browser, served offline (B12) | Step B person |
+| PDF export (`playwright-chromium`, online) | Online, before the venue |
+| Held and heard screenshots at stage zoom (B11) | Step B person |
+| Real timing; cuts 2–4 and slide 1 decided from step C | Step C person |
+| A named DCMR or GGD contact and a drill date | Not tomorrow |
+
+**On stage:** "Wi-Fi is off" only after B; "printed from this build" only after D; a time only
+after C; no clip and no "listen" without A. Human steps: **0 of 4**.

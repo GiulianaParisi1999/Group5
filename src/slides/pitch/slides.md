@@ -46,14 +46,14 @@ fictional people in real roles.
 
 <div class="big">Worth most in <b>71 of 71</b> stagnant hours · about <b>3×</b>.</div>
 
-<div class="src">[model] Value of information over the January 2017 episode, all 7 swept levels. "About 3×" = expected warning list, no wind ÷ direction known (median 3.2×, range 2.91–3.29). NOx ≥ 1 µg/m³ plume footprint, level fixed by a rule before the sweep; not a health level. Script: <code>src/visualization/scripts/voi-sweep.mjs</code>.</div>
+<div class="src">[model] Value of information over the January 2017 episode, all 7 swept levels. "About 3×" = expected warning list, no wind ÷ exact direction known (median 3.2×, range 2.91–3.29). NOx ≥ 1 µg/m³ plume footprint, level fixed by a rule before the sweep; not a health level. Script: <code>src/visualization/scripts/voi-sweep.mjs</code>.</div>
 
 <!--
 SLIDE 2 · INSIGHT · 0:33–0:54 (21 s; machine read 20.5 s)
 
 Presenter:
 "One number: the wind direction. In all seventy-one stagnant hours of the January 2017 episode,
-it is the input worth most: knowing it cuts the warning list about three times."
+it is the input worth most: knowing it exactly would cut the warning list about three times."
 
 Lap at: "…about three times."
 Driver: on the last word, advance to slide 3, then switch to the /smog tab (SWITCH 1, timed).
@@ -70,19 +70,22 @@ Driver: on the last word, advance to slide 3, then switch to the /smog tab (SWIT
 <div class="shots">
   <figure>
     <img src="/placeholder-held.jpg" alt="Held state of the smog page (round-5 screenshot)" />
-    <figcaption>held · placeholder, to be replaced by the 150% run</figcaption>
+    <figcaption>held · screenshot, earlier build</figcaption>
   </figure>
   <figure>
     <img src="/placeholder-heard.jpg" alt="Heard state of the smog page (round-5 screenshot)" />
-    <figcaption>heard · placeholder, to be replaced by the 150% run</figcaption>
+    <figcaption>heard · screenshot, earlier build</figcaption>
   </figure>
 </div>
 
-<div class="src">LIVE DEMO on <code>/smog</code>, served on 127.0.0.1:4173. The screenshots are the offline fallback (round 5; the heard one still shows an old count that the app no longer prints).</div>
+<div class="src">Live on <code>/smog</code>, served from 127.0.0.1.</div>
 
 <!--
 SLIDE 3 · LIVE DEMO · 0:54–3:16 (about 142 s, incl. both switches [assumed 10 s + 8 s, not timed])
 Full click-by-click steps and failure moves: demo-script.md.
+Live demo on /smog, served on 127.0.0.1:4173. The two screenshots are the offline fallback
+(round 5, earlier build; the heard one still shows an old count, "562 of 1,357", that the app no
+longer prints). If step B11 replaced them, the captions should drop "earlier build".
 
 >>> LIVE DEMO MOMENT 1 · SWITCH 1 (about 10 s [assumed])
 [D] switches to /smog at the 08:00 hour, zoom as recorded in step B (about 150%).
@@ -94,16 +97,21 @@ Otherwise: "This page is served from this laptop's own address."
 "The page's last wind reading is three hours old, so it keeps every wind that could be blowing.
 It names what it misses most: the wind direction. And it refuses to rank phone calls it cannot
 justify."
+CUT 4 (about 5 s by word count; take it only under the timing rule on slide 5): drop "It names
+what it misses most: the wind direction." The VOI line is on screen.
 POINT + READ: "No phone list: without a direction the order is no better than the list. Print
 the broadcast page."
 "It prints one thing: the broadcast page, by neighbourhood." [H] holds up sheet 1.
 FALLBACK: left screenshot; [H] still holds up sheet 1.
 
->>> LIVE DEMO MOMENT 2 · 3b · BAD READ, THEN RADIO (about 31 s)
+>>> LIVE DEMO MOMENT 2 · 3b · BAD READ, THEN RADIO (about 31 s; the new opening line is 2 words
+longer, about +1 s by word count)
 [D] clicks the transcript box, TYPES  Wind to niner 0 degrees, 4 knots  (never pastes), Read wind.
 Panel: "Direction unclear (heard 'to 90'): not used. Type it or listen again." [D] clears the box.
-"First, a bad read: the speech model heard 'to niner zero'. The page says: direction unclear, not
-used."
+"First, a misread our speech model really made in testing: to niner zero. The page says:
+direction unclear, not used."
+(Honest because the string is typed: the misread is a real whisper output in a synthetic-voice
+test for two niner zero, data/blackout/atis-whisper-cases.json, not this laptop's output now.)
 If a typing slip gives "No direction in …": say "The page says: not used." and go on.
 WITH step A (teammate clip recorded): "Now the real broadcast." Clip plays, labelled "read by a
 team member, not a real broadcast".
@@ -136,24 +144,25 @@ page by wijk, phone page of 30). Backup slide 9 has all five in one table.
 
 # Right calls in the first 30: <b>18% → 42%</b> · ×2.3.
 
-<div class="big">Cone misses: <b>13.4% → 0.1%</b>.</div>
-
-<div class="src">[model] Right calls in the first 30: 18% without a wind reading → 42% with a radio wind an hour old, about doubles (×2.3; 90%: 1.7–3.4, paired 6-h block bootstrap). 71 stagnant hours, January 2017, NOx ≥ 1 µg/m³. Cone misses: 762 → 6 of 5,703 site-hours. Scripts: <code>voi-sweep.mjs</code>; 18% and 13.4% also <code>ensemble-check.js</code>. It ranks places; it does not measure air.</div>
+<div class="src">[model] Right calls in the first 30: 18% without a wind reading → 42% with a radio wind an hour old, about doubles (×2.3; 90%: 1.7–3.4, paired 6-h block bootstrap). 71 stagnant hours, January 2017, NOx ≥ 1 µg/m³. Scripts: <code>voi-sweep.mjs</code>; 18% also <code>ensemble-check.js</code>. It ranks places; it does not measure air.</div>
 
 <!--
-SLIDE 4 · PROOF · 3:16–4:03 (47 s; machine read 46.4 s)
+SLIDE 4 · PROOF · 3:16–3:43 (about 27 s, Mentor J's estimate; word count at 103 wpm gives about
+24 s spoken; not timed)
 
 [H] hands sheet 2 to a juror.
 Presenter:
 "Over the whole episode, without a wind reading, about one call in six is right; with the
-three-hour-old reading, one in four; with the radio reading, an hour old, about two in five."
-"And we found our own bug. Our first radio cone was too narrow: it missed thirteen in a hundred of
-the site-hours the real weather reached. Aged to the end of the hour, it misses six in five
-thousand seven hundred. It ranks places; it does not measure air."
+three-hour-old reading, one in four; with the radio reading, an hour old, about two in five.
+It ranks places; it does not measure air."
+
+CUT 3 (about 4 s by word count; take it only under the timing rule on slide 5): drop "with the
+three-hour-old reading, one in four;".
 
 Lap at: "…it does not measure air."
-Numbers (ledger "yes"): 18% (349/1,926, two scripts) · 23% spoken only (434/1,891) · 42%
-(818/1,926) · ×2.3 · 13.4% → 0.1% (762 → 6 of 5,703, two scripts).
+Numbers (ledger "yes"): 18% (349/1,926, two scripts) · 23% spoken only (434/1,891; gone if cut 3
+is taken) · 42% (818/1,926) · ×2.3.
+Cone misses (13.4% → 0.1%) are no longer spoken here: backup slide 7 and Q&A only.
 Never "more than doubles", never "doubles" with the three-hour reading as the "before".
 -->
 
@@ -166,25 +175,38 @@ Never "more than doubles", never "doubles" with the three-hour reading as the "b
 <div class="src">Adopter: the DCMR control room (smog protocol, reachable 24/7). Not yet: a named DCMR or GGD contact, a drill date. "About doubles" = ×2.3 (90%: 1.7–3.4), slide 4.</div>
 
 <!--
-SLIDE 5 · NEXT STEP AND SENTENCE · 4:03–4:48 (45 s; machine read 45.0 s with cut 2; about 37 s without)
+SLIDE 5 · NEXT STEP AND SENTENCE · 3:43–4:15 (about 32 s without cut 2; estimate, not timed)
 
 Presenter:
 "Next: one laptop in the DCMR control room and one stagnant-night drill this winter, with these
 two sheets."
 
-CUT 2 (about 8 s; say it ONLY if the stopwatch run in step C was at or under 4:15):
+CUT 2 (about 8 s; DROPPED BY DEFAULT. Step C is read with it in; say it on stage ONLY if the
+stopwatch run in step C was at or under 4:15):
 "Then a fresher source for the one number: with the exact wind, right calls reach ninety-five
 percent."
 
 "When the Internet goes down, our AI knows the one number it is missing, the wind direction, and
 how old it is. One sentence from the airport radio, confirmed by a person, about doubles the
-calls that reach the right places, and almost nobody drops off the warning."
+calls that reach the right places."
 
-Lap at: "…drops off the warning."  4:48 with cut 2 spoken; 12 s spare to 5:00.
+Lap at: "…reach the right places."  About 4:15 without cut 2 (estimate); 45 s spare to 5:00.
 
-TIMING (all estimates from Ideator A's machine read, about 103 wpm, plus assumed switch times; no
-person has timed it): S1 33 + S2 21 + S3 142 + S4 47 + S5 45 = 288 s = 4:48. The team's own limit
-for the stopwatch run is 4:15; the stopwatch decides, and over 4:15 means cut 2 is dropped.
+TIMING (estimate, not timed: Ideator A's machine read, about 103 wpm, word counts for the changed
+beats, switch times assumed at 10 s + 8 s; no person has timed it):
+- Before the final fixes: S1 33 + S2 21 + S3 142 + S4 47 + S5 45 = 288 s = 4:48 with cut 2;
+  4:48 − 8 s (cut 2) = 4:40, still over the team's 4:15 limit (Mentor T).
+- After the final fixes (cone-miss passage out of S4, closing sentence shortened, cut 2 dropped
+  by default): S1 33 + S2 21 + S3 142 + S4 27 + S5 32 = 255 s = about 4:15. With cut 2 spoken:
+  about 4:23. The 3b line change adds about 1 s [word count].
+- The estimate sits on the limit with no margin, so the cuts are pre-agreed:
+  1. Step C over 4:15 → cut 2 is not spoken (about −8 s).
+  2. Step C minus cut 2 still over 4:15 → also cut 3 (slide 4, about −4 s) and cut 4 (3a,
+     about −5 s).
+  3. Hard rule: step C minus cuts 2 to 4 still over 4:15 → also shorten slide 1 to its first and
+     last sentences: "Five to eight, a Tuesday in January. … In Charlois, a day nursery has just
+     opened." (about −22 s by word count).
+  All seconds are word-count estimates at about 103 wpm; the stopwatch decides.
 -->
 
 ---
@@ -197,13 +219,15 @@ for the stopwatch run is 4:15; the stopwatch decides, and over 4:15 means cut 2 
 
 <div class="label">prepared text, not a recording</div>
 
-<div class="src">Text: <code>data/blackout/atis-pitch-260.txt</code> ("time zero six five five"); the ATIS time is illustrative. 260° is KNMI station 344, mean of 06:50–07:00 UT [measured]. Parser: <code>src/lib/plume/atis.js</code>, accepts only three digits ending in 0. After step A: replace with the words from the teammate clip's transcript and the label "read by a team member, not a real broadcast".</div>
+<div class="src">Text: <code>data/blackout/atis-pitch-260.txt</code> ("time zero six five five"); the ATIS time is illustrative. 260° is KNMI station 344, mean of 06:50–07:00 UT [measured]. Parser: <code>src/lib/plume/atis.js</code>, accepts only three digits ending in 0.</div>
 
 <!--
 BACKUP 6 · TRANSCRIPT FALLBACK for beat 3b (fits inside beat 3b's 31 s; no extra time).
 Use when step A was not done and the paste fails, or the app is down.
 Spoken: "the broadcast's text, prepared earlier". Never say it was transcribed on this laptop
 unless step A was done on it. Never play the synthetic audio (macOS voice licence).
+After step A: replace the quote with the words from the teammate clip's transcript and the label
+with "read by a team member, not a real broadcast", then rebuild dist/.
 -->
 
 ---
@@ -217,7 +241,7 @@ unless step A was done on it. Never play the synthetic audio (macOS voice licenc
 
 With the exact wind: 95% (92–97%).
 
-<div class="src">Paired: every resample draws the same hours for all three columns, so the ratio's interval keeps their link. 10,000 resamples of 6-hour blocks; 3 h and 12 h give a lower bound of 1.77 and 1.65. 71 stagnant hours, January 2017 · NOx ≥ 1 µg/m³ · 3-h column from hour 3 (69 h) · <code>voi-sweep.mjs</code>; 18% also <code>ensemble-check.js</code>.</div>
+<div class="src">Paired: every resample draws the same hours for all three columns, so the ratio's interval keeps their link. 10,000 resamples of 6-hour blocks; 3 h and 12 h give a lower bound of 1.77 and 1.65. 71 stagnant hours, January 2017 · NOx ≥ 1 µg/m³ · 3-h column from hour 3 (69 h) · <code>voi-sweep.mjs</code>; 18% also <code>ensemble-check.js</code>. Cone misses, round-3 radio cone → cone aged to the end of the hour: 13.4% → 0.1% (762 → 6 of 5,703 site-hours; <code>voi-sweep.mjs</code> and <code>ensemble-check.js</code>).</div>
 
 <!--
 BACKUP 7 · PROOF TABLE (0 s; Q&A only). Not part of the five minutes.
@@ -228,6 +252,11 @@ fresher reading buys."
 "Why only January 2017?" — "It is the stagnant episode we have hour by hour, with weather and
 measurements: about four days, so we show an interval, not a point. The wind cone was checked on
 2023." (Right-call numbers are January 2017 only.)
+"Does the radio cone miss places?" — "We found our own bug. Our first radio cone was too narrow:
+it missed thirteen in a hundred of the site-hours the real weather reached. Aged to the end of the
+hour, it misses six in five thousand seven hundred." (762 → 6 of 5,703, two scripts.)
+"Right according to what?" — "The places our model plume reaches with the wind measured that hour
+at the airport station; it is a ranking check, not a measured concentration."
 -->
 
 ---
@@ -258,10 +287,13 @@ BACKUP 8 · CREDITS (0 s; leave on screen after the pitch if the jury takes no q
 | Client-side | All page logic in the browser; no server code. Whisper is native, outside the browser. |
 | Who is helped | Day nurseries, schools, care homes: phone page of 30 and a broadcast page by wijk, from the DCMR control room. |
 
-<div class="src">Served <code>/smog</code>: 41 requests, all to 127.0.0.1 (round 5). Wi-Fi physically off: only if step B was done. Still remote and outside the demo: base-map tiles on other pages, forecast mode, 3D city tiles. Pager and phone working in an outage: [assumed]. Port workers are not served by this demo.</div>
+<div class="src">Served <code>/smog</code>: 41 requests, all to 127.0.0.1 (round 5). Still remote and outside the demo: base-map tiles on other pages, forecast mode, 3D city tiles. Pager and phone working in an outage: [assumed]. Port workers are not served by this demo.</div>
 
 <!--
 BACKUP 9 · BLACKOUT MODE (0 s; Q&A, or show during the demo if the jury asks for the five questions).
+Say "Wi-Fi physically off" only if step B was done.
+"Why the airport radio, not a wind vane on the roof?" — "Any wind a person reads goes in the same
+box; a roof vane is the obvious next step, and the radio is what exists in every city today."
 "Is the speech recognition in the browser?" — No, natively on the same laptop, offline.
 "What if the airport radio is down too?" — The page stays on the broadcast page and "most valuable
 missing input: wind direction"; any wind a person reads from any source goes in the same box.
