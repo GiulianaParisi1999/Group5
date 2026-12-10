@@ -1,0 +1,12 @@
+/* Group 5 pitch deck: local styles only, no remote assets. */
+.slidev-layout h1 { font-size: 2.2rem; line-height: 1.2; }
+.slidev-layout .big { font-size: 1.7rem; line-height: 1.35; margin-top: 1.2rem; }
+.slidev-layout .flow { font-size: 1.4rem; font-family: ui-monospace, Menlo, Consolas, monospace; margin-top: 0.8rem; }
+.slidev-layout .quote { font-size: 1.6rem; font-style: italic; margin-top: 1.2rem; }
+.slidev-layout .label { display: inline-block; margin-top: 1rem; padding: 0.1rem 0.6rem; border: 1px solid currentColor; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.05em; }
+.slidev-layout .src { position: absolute; left: 3.5rem; right: 3.5rem; bottom: 1.2rem; font-size: 0.6rem; line-height: 1.35; opacity: 0.75; }
+.slidev-layout .shots { display: flex; gap: 1rem; margin-top: 0.6rem; }
+.slidev-layout .shots figure { flex: 1; margin: 0; }
+.slidev-layout .shots img { width: 100%; max-height: 13rem; object-fit: contain; border: 1px solid #8884; }
+.slidev-layout .shots figcaption { font-size: 0.65rem; opacity: 0.8; text-align: center; }
+.slidev-layout table { font-size: 0.75rem; }
