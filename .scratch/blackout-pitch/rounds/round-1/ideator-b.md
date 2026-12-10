@@ -1,213 +1,241 @@
 # Round 1 · Ideator B (contrarian and edge)
 
-There is no `concept.md` yet, so this round I attack the line the repository already tells: a
-browser app for Rotterdam (`/smog` episode triage with source tracing and a 72-hour forecast mode,
-`/plume` port-stack screening, `/windsim` street-level LBM wind and NOx). The blackout story it
-implies is "it is a static site, so it runs offline". I read `src/harness/*`, the app README,
-`docs/index.md`, and the code in `lib/plume/` (`gaussian.js`, `climate.js`, `episode.js`,
-`forecast.js`, `trace.js`). I did not run the app, the tests or a build.
+Run of round 1 against the `concept.md` that now exists (sentence: "our AI listens to the airport
+radio for the wind, and when even that goes silent, it warns wider, never less"). I read
+`src/harness/*`, `concept.md`, the round-1 log and mentor files, `data-streams.md`, and the code
+in `lib/plume/` (`gaussian.js`, `episode.js`, `trace.js`). I followed Mentor J's steering for my
+role: attack the converged concept from the jury's side, give the hardest questions with answers,
+check the rival, name one cut, and do not widen the option space. I bring one twist, not a new
+product.
 
-## 1. Critique: where the jury yawns
+**I ran one thing:** a scratch Node script that calls the repo's own `gridConcentration`,
+`sample` and `TRAVEL_HOURS` on the bundled `rotterdam.json` and `episode-2017-01.json` (script
+in the appendix, so anyone can re-run it). Everything marked **[model]** below comes from it.
+Scope of every number: one hour (Tue 24 Jan 2017, 08:00 local = 07:00Z, episode index 103: wind
+270°, 2 m/s, class C, lid 40 m floored to 100 m), PM10, level 5 µg/m³, industrial sources only,
+stack heights assumed per sector (app README). The stored hour reproduces Ideator A's figures
+exactly (386 sites, 203 day nurseries, 153 schools, 26 care homes), which is a check on the script.
+I did not run the app, a build or the tests.
 
-1. **"It runs offline because it is a static build."** Every team with a web app can say this
-   tomorrow, and most will. It answers "where does the computation run", not "who still gets
-   helped". The jury will hear it ten times. It is the floor, not an edge.
+## 1. Critique: the weakest claim is "warns wider, never less"
 
-2. **The blackout hits our weakest input, not our strongest.** Checked in the code:
-   - The forecast mode is `fetch` to `api.open-meteo.com` (`forecast.js`). In a blackout `/smog`
-     falls back to replaying **January 2017**. A replay of 2017 helps nobody in a blackout in
-     2026.
-   - Our headline insight ("under the lid it is the low stacks that reach people, not the big
-     emitters") depends on the **mixing height**, which comes from ERA5 / Open-Meteo, the input
-     a blackout takes away first. Without it, `mixingHeight()` uses the per-class defaults in
-     `gaussian.js`: E 400 m, F 200 m. The 2017 episode had lids down to 15 m (floored at 100 m).
-     With a 200–400 m default lid, the 100–150 m refinery and power stacks may come back under
-     the lid, and the "cut the low stacks" advice could flip. I have not run this case; it is
-     the first thing the wind engineer or data scout should test. If it flips, our insight is
-     not blackout-proof, and the jury's technical member will find that in one question.
-   - Base map tiles (OpenFreeMap) and the 3D city (`tiles3d.js`, remote 3D Tiles) are remote.
-     Offline, the plume overlay floats on a blank canvas. `/plume3d` is out of the demo.
+It sounds safe. In our own model it turns the triage into "call everyone" within an hour of
+wind silence, and one part of the planned fallback is not cautious at all.
 
-3. **Distribution is the real blackout problem, and we have not touched it.** Computing a warning
-   on a laptop at DCMR is easy. Getting it to a school head in Pernis or a care home in
-   Hoogvliet with no Internet is the hard part. Our app has no output channel except a screen.
+### 1a. "Wider" means everyone, fast **[model]**
 
-4. **Where is the AI?** We claimed AIR × AI. The plume model is Briggs/Pasquill Gaussian, the wind
-   solver is lattice Boltzmann, the triage is ranking and thresholds. All good engineering, none
-   of it AI. A juror from the AI track will ask, and "the agents helped us code it" is not an
-   answer. This is our weakest rubric fit (Solution: "fits AIR × AI").
+Lid ensemble (100/150/200/300/400 m + class default) × speed {1, 2, 3} m/s × a cone around the
+last known direction (310°, the reading 3 h earlier), half-width = the wind engineer's p90
+direction change for that hold time. 1,369 sensitive sites in the dataset.
 
-5. **Proof is fragile.** Our own README says: magnitudes 6 to 400 times lower than measured,
-   hourly timing r ≈ 0, stacks assumed per sector, source-ranking Spearman ρ = 1.0 on four
-   stations. Honest, and we must keep it honest, but "four stations ranked right" is a thin number
-   to stand on. The pitch should lean on what the model is for (ranking whom to warn and whom to
-   ask), not on concentrations.
+| Wind input at 08:00 | Sites on the list | of which day nurseries | True-hour sites on it |
+| --- | --- | --- | --- |
+| Measured direction and speed (stored hour) | 386 | 203 | 386 / 386 |
+| Fresh direction only (speed unknown) | 545 | 285 | 386 / 386 |
+| Last direction, 1 h old (±40°) | 1,188 | 632 | 386 / 386 |
+| Last direction, 3 h old (±60°) | 1,323 | 702 | 386 / 386 |
+| Last direction, 6 h old (±90°) | 1,340 | 711 | 386 / 386 |
+| No wind at all (all 36 directions) | 1,340 | 711 | 386 / 386 |
 
-6. **Too many routes.** Four impressive pages do not make a five-minute story. The LBM wind is
-   the wow, the smog triage is the use, and they are not connected in the pitch yet.
+After one hour without wind the list holds 87% of all sensitive sites in the region; after
+three hours 97%. That is honest, and it never misses a site, but it is no longer triage: an
+NL-Alert to all of Rijnmond does the same without any model or AI. A juror who does the
+arithmetic will say so.
 
-**What another team does better.** From the brief's matrix (my reading of the slide text, could
-be wrong), Team 10 has AIR × Data-driven Buildings & Cities, our nearest rival. The generic
-blackout answer any team will give is "LoRa mesh of cheap sensors + offline PWA". It looks
-concrete, but it needs hardware nobody has on stage. We should not compete there; we should win on
-the part they will skip: what to decide when the data stops, and how the decision reaches people.
+### 1b. "Low speed" is not cautious in this code **[model, checked in code]**
 
-## 2. The edge
+`concept.md` says the silent-wind fallback uses "low speed". In `gaussian.js` line 179 the reach
+of each plume is `min(60 km, u · 3600 · travel)` with `TRAVEL_HOURS = 6`. A low speed shortens
+the plume, so it drops the far sites:
 
-**"Our model was built before the Internet existed. It does not need it."**
+| 1 m/s instead of an ensemble of speeds | Sites on the list | True-hour sites on it |
+| --- | --- | --- |
+| Fresh direction (270°), 1 m/s, lid ensemble | 257 | **98 / 386** |
+| Last direction ±60°, 1 m/s, lid ensemble | 960 | **213 / 386** |
+| Last direction ±75°, 1 m/s, lid ensemble | 1,025 | **273 / 386** |
 
-That is literally true of our physics, and it is a line a juror can repeat:
+So the rule "a missing input widens the warning" is violated by the very fallback meant to
+implement it: with a known direction and a guessed low speed, 288 of the 386 sites of that hour
+fall off the sheet. The monotonic test the wind engineer is asked to write must include speed,
+and the fallback must be a speed ensemble (or the longest reach), not "low speed".
 
-- The Pasquill classes (1961) and the Turner rules (1964) were made to get stability from what a
-  person can observe: wind, cloud, time of day. Our `pasquill(u10, radiation, cloud)` in
-  `climate.js` already takes cloud in **octas** (what a human observer reports) and a radiation
-  level that maps to "strong / moderate / slight sun". So a person at a window, or a sailor on a
-  ship in the port, can feed the triage: Beaufort force for wind speed, a flag or a chimney for
-  direction, octas for cloud.
-- Concentration is linear in emissions, and `climate.js` already computes fields per
-  direction × stability bin (216 bins, 1 g/s per stack). So **every answer the triage can give
-  can be computed before the blackout** and stored as a small lookup table, or printed.
+### 1c. The other soft spots (short)
 
-The edge is not "runs offline". It is **graceful degradation by design, with the uncertainty on
-screen**: every input that goes silent drops to a stated fallback, and the warning gets more
-cautious, never silent.
+1. **The airport at 06:30.** The decision is taken before 08:00. Rotterdam The Hague Airport has
+   a night closure (the concept lists it as open). The scout reads ATIS as H24 in the eAIP; I
+   have not checked whether the broadcast is live or automated at 06:30, nor whether it runs
+   when flights stop in a global outage. If a juror from Delft knows the airport, this is the
+   first question.
+2. **Airport wind ≠ port wind.** KNMI 344 is at the airport, north-west of the city; the
+   sources are in the port to the south-west. Under a stagnant lid local winds differ. Our whole
+   model already uses 344, so this is not new, but the sentence now makes the airport the hero.
+3. **"Our AI listens to the radio" is a commodity.** Speech-to-text of a robot voice reading a
+   fixed phrase ("wind 270 degrees 4 knots") is Whisper plus a regular expression. An AI juror
+   will ask what *we* built. On its own it is the weakest possible AI claim, and it is in the
+   one sentence.
+4. **The insight is a 2 × 3 table.** "Low stacks, not big chimneys, but only if you know the
+   lid, and the blackout takes the lid away" is true and good for Q&A, but no juror repeats a
+   conditional. It also adds a second message (throttle sources) to a pitch whose blackout
+   message is "call these nurseries".
+5. **386 calls are not a call sheet.** Even the best case (measured wind) lists 386 sites. At an
+   assumed 2 minutes per call that is about 13 operator-hours **[assumed]**. The sheet must be
+   ranked and cut to what one room can phone before 08:00, and the concept does not say how.
 
-### Degradation ladder (blackout mechanics)
+### What the rival does (check of the matrix reading)
 
-| Level | What is left | Wind and stability | Lid (mixing height) | Runs on | Output |
-| --- | --- | --- | --- | --- | --- |
-| 0 | Internet | Open-Meteo forecast, KNMI | forecast BLH | laptop, browser | screen |
-| 1 | Local network, no Internet | a local anemometer on the LAN (assumption: DCMR, the port authority or a school roof has one we could read locally; not checked) | two thermometers, street and high-rise roof: roof warmer than street at night means an inversion, so a low lid (proxy, not a lid height) | laptop with the stored app | SMS tree, NL-Alert text, radio script |
-| 2 | No instrument | a person: Beaufort force, direction from a flag or smoke, cloud in octas, day or night → Turner rules | stored climatology of the lid per stability class and month (data scout; ERA5, to be pre-stored), or run both a low and a default lid and warn the union | phone, the same static app or a tiny lookup page | SMS, calls, radio |
-| 3 | No power for devices | the same observations | the same rule | **paper**: a printed "smog atlas", one page per weather state | posters, phone tree on landlines, radio |
+From the flattened text of slide 19 (my reading; the cell layout is lost, so this may be wrong):
+AIR row: Team 5 = AI (us), Team 10 = Data-driven Buildings & Cities. FIRE row: Team 6 = Linked
+Data, Team 9 = AI, Team 4 = Data-driven. Likely shows, **[assumed]**, not checked with anyone:
 
-Rule for silence: **a missing input never means "no warning"**. It means "assume the worse of the
-plausible values and say so" (for the lid: low). Each answer carries a badge: *measured*,
-*observed by a person*, *assumed*.
+- **Team 10 (AIR × Data-driven Buildings & Cities)**: indoor air or ventilation in buildings,
+  sensors, a dashboard. Their blackout answer is strong and simple: a building management system
+  already runs locally, so "the building closes its own air intakes". If they say it, our answer
+  is that their building needs to be told *when* and *which* building; we are that signal.
+- **Teams 9 and 4 (FIRE × AI, FIRE × Data-driven)**: smoke plumes and evacuation. They may use
+  a plume too. Our difference must be the blackout mechanic, not "we have a plume".
+- **Everyone**: "it is a static build / a PWA / a LoRa mesh". Not our edge (already dropped).
 
-What stays true in a blackout and what I assume:
+## 2. The edge: the agent knows what it does not know, and asks for the one number worth most
 
-- Assumption: a global Internet blackout is not a power blackout and not a mobile-network outage.
-  SMS and voice may keep working where the operator's core does not depend on the Internet;
-  NL-Alert uses cell broadcast, not the Internet. Not checked how either behaves when the
-  Internet is down; a mentor or the data scout should confirm or we say "assumed".
-- Assumption: RTV Rijnmond is the regional calamity broadcaster. I believe so; not checked.
-- The emitter registry, population squares, schools, day nurseries and care homes are already
-  stored with the app (`data/plume/rotterdam.json`, about 0.5 MB). That is the pre-stored
-  "who to protect" layer, and it does not go silent.
+Turn 1a from a weakness into the insight. The same ensemble that makes the list explode also
+tells us, before anyone picks up a radio, **which missing input is worth most**. Starting from
+"no wind at all" at 08:00 (1,340 sites), expected list size if one input becomes known
+(uniform over the ensemble members; stability held at the stored class C) **[model]**:
+
+| If we learn… | Expected list | Reduction |
+| --- | --- | --- |
+| nothing | 1,340 | – |
+| the lid | 686 | about half |
+| the wind speed | 1,150 | about one seventh |
+| **the wind direction** (to 10°) | **97** | **about 14×** |
+
+At this hour the true direction (270°) is a bad one (it blows over the city), so the realised
+gain is smaller: 1,340 → 545 with direction only, → 386 with direction and speed (table 1a).
+Uniform weighting over 36 directions flatters the expected value, because many directions blow
+out to sea; it should be weighted by the stored KNMI 344 climatology. Not done.
+
+What this gives the pitch:
+
+- **Insight a juror can repeat, backed by our data:** *"In a blackout, one number from the
+  radio, the wind direction, is worth more than every other input together: it cuts the call
+  list from 1,340 sites to a few hundred."* It is surprising, it is ours, and it is exactly the
+  blackout question ("what do you do when sensors go silent").
+- **A real answer to "where is the AI":** the autonomous triage is an agent that keeps deciding
+  with whatever is left, shows what each missing input costs, and **asks for the observation
+  with the highest value** ("get me the wind direction: it would cut the list by about 90%").
+  Value-of-information reasoning is a textbook AI decision method; speech-to-text is only its
+  ears. Honest framing: no learned model of our own; physics ensemble plus a decision rule.
+- **A demo that goes the right way:** instead of watching the list grow (sad, and it ends at
+  "everyone"), the demo starts in the blackout with the list at 1,340 and a prompt "most valuable
+  input: wind direction"; the ATIS clip plays, the agent hears "270", the list collapses to 545;
+  the speed comes in, it drops to 386; the top of the ranked sheet is printed. The jury watches
+  information buy back precision.
+
+### Blackout mechanics that make it real
+
+| Question | Mechanic | Status |
+| --- | --- | --- |
+| What runs locally | Production build on localhost; ensemble and ranking in a Web Worker; speech-to-text on the laptop | ensemble: my Node run, 648 members took about 7 s single-threaded on this Mac **[measured once]**; in-browser: not built |
+| What is stored | Sources, sites, squares, 10-year KNMI 344 climatology, the episode (already in the app); plus a precomputed per-direction × stability table of site hits so the phone version is a lookup | table: not built; size not computed |
+| Sensor goes silent | The input moves from *measured* to an ensemble over its plausible range (direction cone by age, speed set, lid set), badge on screen; the list is the union, ranked | lid ensemble and cone planned (wind engineer); speed ensemble: my proposal (1b) |
+| Which input to fetch | Expected list size per missing input, shown as "most valuable next observation" | computed in my script only |
+| Second ear, same pipeline | Marine VHF weather from the Coastguard (Kustwacht) as a second voice source if the airport is silent at 06:30 **[assumed: I believe it broadcasts weather on VHF at set times; not checked]** | not checked |
+| Output | Ranked sheet cut to call capacity; the rest of the union goes to a broadcast channel (regional radio, NL-Alert) **[assumed channels]**; paper always | ranking exists in `/smog`; the cut does not |
 
 ## 3. Alternatives and twists
 
-### A. "Smog Atlas": the triage, precomputed and printable (twist on the current line)
-
-Precompute the triage for every weather state the city can have: direction bins × stability
-classes × two lid classes (low, default). For each state: which schools, nurseries and care homes
-to warn first, and which facilities to ask to cut back. Ship it three ways:
-
-1. in the app, as a lookup that answers in milliseconds on a phone (no worker, no GPU);
-2. as a printed atlas (an A5 page per state, a wind-rose index on the cover);
-3. as pre-written message texts per state, short enough for SMS or a cell-broadcast message,
-   and a 20-second radio script.
-
-Demo moment: airplane mode on, on stage. A team member reads Beaufort 2 from the south-west,
-overcast, night. The phone shows the state, the six schools to call, the three facilities to ask.
-Then the same page held up in print.
-
-Open check: how many states, and how many pages. 36 directions × 6 classes × 2 lids = 432; too
-many for paper. 12 sectors (30°) and only the stable, low-wind classes that matter for smog
-(E, F, and D at low wind) would be about 12 × 3 × 2 = 72 pages, still a lot. Probably the atlas
-covers only stagnant states, since that is when it matters. I have not computed it.
-
-**Better than the current line?** Yes. It keeps all the physics we have, and it turns "runs
-offline" into "works with no device at all". It costs little code: the per-bin fields exist.
-
-### B. "Noses as sensors": complaint-driven source tracing (twist)
-
-When the measurement network's data cannot be fetched, residents still smell things. DCMR (the
-Rijnmond environmental agency) already takes odour complaints (my understanding; not checked how
-they work today). A complaint is a point, a time and a description. `trace.js` already ranks the
-facilities that could explain a reading at a point under the observed wind with a ±45° cone. Feed
-it complaints instead of station readings: several complaints in an hour narrow the cone. Runs on
-one laptop in the control room; complaints arrive by phone, SMS or radio.
-
-**Better?** As the second half of the pitch, yes: it closes the loop (people → model → action),
-and it is the "sensor goes silent" answer with a human replacement. Alone, no: it is reactive.
-Weak spot: needs a smell-to-pollutant mapping we do not have; SO₂ and some VOCs smell, NOx little.
-
-### C. Where the AI goes (needed, whatever line we take)
-
-Options, most defensible first:
-
-1. **On-device language model as the translator** of the triage into warnings: Dutch, English,
-   and the main other languages of Rotterdam South, in plain words for parents and care staff,
-   in SMS length and radio length. Runs on a laptop with a small open-weights model, no cloud.
-   Honest framing: the physics decides, the AI phrases. Feasible by tomorrow only if someone
-   already has a local model running (not checked). Fallback: the texts are generated beforehand
-   per atlas state and stored, so even this degrades to paper.
-2. **AI parsing of human observations**: a free-text or voice report ("windy from the sea,
-   grey sky, smells like rotten eggs in Pernis") turned into Beaufort, direction, octas and a
-   complaint point for A and B. Same local model.
-3. A learned surrogate of the LBM street wind (instant on a phone). Good research story, not
-   doable honestly by tomorrow. Drop for the pitch.
-
-### D. "The port flares when the network fails" (rejected)
-
-Hook: a global outage disrupts industrial control and monitoring, plants trip, flares light up,
-emissions spike exactly when monitoring goes dark. Strong story, but I have no evidence for it,
-and it invites a question we cannot answer. Do not use unless the data scout finds a documented
-case.
-
-### E. LoRa mesh of sensors at schools (rejected as the lead)
-
-Every team will say it, we have no hardware, and it does not answer the lid problem. Mention at
-most as "next step".
+1. **Twist (recommended): value of information.** As in section 2. Builds on the planned
+   ensemble; adds one function (expected union size per missing input) and reverses the demo
+   direction. Better than the current line: yes, because it fixes the "warn everyone" collapse,
+   gives the AI juror a method rather than a commodity, and gives one number for the insight.
+2. **Twist: two tiers on the sheet.** "Call" (top of the ranking, cut to what the room can phone
+   before 08:00) and "broadcast" (the rest of the union). It keeps "never less" honest without
+   pretending 1,300 calls happen. Better: yes, as a detail inside 1, not as a story.
+3. **Alternative not recommended: drop the ensemble and rank by agreement** ("call first the
+   sites in the plume in most plausible winds"). I tested it (an earlier run of the same script, cone
+   ±30° and ±60° around 310°, 1 m/s, lid ensemble): no site is in the plume in half of the
+   members, and the sites in at least a quarter of them include at most 2 of the 386 true-hour
+   sites **[model]**. Not re-run with the speed ensemble. Plumes are narrow, so agreement ranking points at the
+   wrong place. Worse than the current line; record it so nobody proposes it again.
 
 ## 4. Recommendation
 
-Keep the physics and the Rotterdam data; change the story from "a model on a screen" to
-**"a smog warning that survives the Internet: it degrades from forecast to window to paper, and
-always tells you whom to warn first."**
+1. **Change the insight, keep the product.** Replace the lid table as the headline with the
+   value-of-information line (one number). Keep the lid result as the Q&A answer to "what about
+   the mixing height" and as proof that we tested our own model.
+2. **Rewrite the sentence around asking, not only listening.** Proposal to test:
+   *"When the Internet goes down, our AI still knows which nurseries to call first: it works out
+   which single number it is missing, gets it from the airport radio, and until then warns
+   everyone who could be downwind."*
+3. **Fix 1b before anything is shown:** silent speed is an ensemble (or the longest reach),
+   never "low"; add the speed case to the monotonic test.
+4. **Cut from the pitch: the source-throttling lever** ("which low stacks to ask to cut back").
+   It is a second message, it flips with the lid, and in a blackout the control room's first
+   job is the call sheet. Keep it as one line in "next step" or in Q&A.
+5. **Cap the sheet.** The printed call sheet shows the top of the ranking that one room can
+   phone in 90 minutes (number to set with the adopter, **[assumed]** for now), and says the rest
+   go to broadcast.
 
-Concretely, for the next rounds:
+## 5. Top Q&A attacks with the answers we have (ranked)
 
-1. **Lead with A (Smog Atlas)**, close with B (noses as sensors) as the loop back, and put the AI
-   in C1 (local translator of the warning). One sentence: *"When the Internet goes down, our
-   triage still tells Rotterdam which schools and care homes to warn first: from a forecast, from
-   a person at a window, or from a printed page."*
-2. **Test the lid fallback first** (wind engineer or data scout): rerun the January 2017 stagnant
-   hours with the lid removed (class defaults) and with a "low lid" fallback, and see whether the
-   "low stacks, not big emitters" finding survives. If it does not, the fallback must be "assume a
-   low lid", and that becomes part of the story, not a hole in it.
-3. **Make the demo map offline**: a local base map (for example a vector extract of Rotterdam
-   stored with the app) or a plain outline layer from data we already have. Without it, the
-   airplane-mode demo looks broken.
-4. **Cut `/plume3d` and most of `/windsim` from the five minutes.** Keep one 10-second shot of the
-   LBM wind as the wow, if it runs offline (it should: it is client-side; check the base map).
-5. Every number on a slide comes from a run we did; the badges *measured / observed / assumed*
-   appear in the demo itself.
+| # | Juror | Question | Answer now | Gap |
+| --- | --- | --- | --- | --- |
+| 1 | Technical | "With the wind gone, your list is everyone. What is the triage worth?" | Exactly: 1,340 of 1,369 sites. So the agent asks for the direction first; that alone cut it to 545 at 08:00, missing none of the 386 of that hour. | Only one hour computed; needs the climatology-weighted figure and a second hour |
+| 2 | AI | "Speech-to-text is a commodity. What is your AI?" | An agent deciding under missing inputs: ensemble over what it does not know, value of information to choose what to fetch, ranking to choose whom to call. The radio is its ears. | Value of information not in the app yet; must be built or shown as a computed slide |
+| 3 | Technical | "Your model is 6–400× below the stations and hourly r ≈ 0. Why trust any list?" | We rank who is downwind of the industrial sources; we never give a level. The direction argument holds whatever the magnitude. | Ranking skill against stations is thin (four stations); say it |
+| 4 | Blackout | "Is the airport radio on at 06:30, and is the airport wind the port's wind?" | ATIS listed H24 (eAIP, scout); 344 is the wind the whole model already uses. | Night operation not checked; second voice source not checked |
+| 5 | Demo | "Show it with Wi-Fi off." | Planned: production build on localhost. | Map tiles, speech model files and the ensemble time on the pitch laptop all untested offline |
 
-## 5. Open questions for the mentors
+Demo failure points, in order of risk: (1) blank base map offline (OpenFreeMap hard-coded in
+three map components, per Mentor J); (2) the speech model not loading offline (model files must
+be local; size not checked) — fallback: show the transcript made beforehand and say so;
+(3) ensemble latency on stage — fallback: precompute the 08:00 ensemble; (4) `npm run build`
+runs `prebuild` scripts — I did not check that they work without the network.
 
-1. Is "the model predates the Internet, so it does not need it" a strong enough insight for the
-   jury, or does it sound like an excuse for not using AI?
-2. Is the on-device language model (C1) enough AI for the AI theme, or will the jury want AI in
-   the decision itself? If the latter, what is honest and doable by tomorrow?
-3. How far may we assume SMS, voice and NL-Alert keep working in a "global Internet blackout"?
-   Should the pitch show a paper-only path to be safe?
-4. Is the printed atlas a wow or a gimmick on stage? Would a juror prefer the live phone in
-   airplane mode, the paper, or both side by side?
-5. Who is the adopter we name: DCMR (control room, complaints), GGD Rotterdam-Rijnmond
-   (health warnings), the Veiligheidsregio (NL-Alert), or schools directly? One name, not four.
-6. Mentor T: is the two-thermometer inversion proxy (street versus high-rise roof) sound enough to
-   mention, or does it invite a physics question we cannot answer?
+## 6. Open questions for the mentors
+
+1. Mentor J: is the value-of-information line ("one number from the radio is worth more than
+   everything else") a stronger insight for the jury than the lid table? Can it carry the AI
+   claim, or does the jury still want a learned model?
+2. Mentor T: is a speed ensemble {1, 2, 3} m/s with the 6 h travel cap the right cautious
+   fallback, or should the travel cap itself be lifted when speed is unknown?
+3. Mentor T: is a uniform weighting over directions acceptable for a demo number, or must it be
+   the KNMI 344 climatology (and per stability class) before it goes on a slide?
+4. Both: is reversing the demo (list shrinks as inputs arrive) clearer than the planned widening
+   cone, or should we show both in 20 seconds each?
+5. Both: do we cut the source-throttling lever from the five minutes?
+6. Data scout (via the mentors): does ATIS at Rotterdam run at 06:30, and is there a second
+   voice weather source (Coastguard VHF) we may name?
 
 ## What I did not check
 
-- Did not run the app, tests or build; the lid-default effect on the 2017 finding is reasoned
-  from the code, not computed.
-- Did not verify how NL-Alert, SMS, RTV Rijnmond or DCMR complaint handling work during an
-  Internet outage.
-- Did not check whether any local weather station or tower thermometer is reachable without the
-  Internet.
-- The reading of the team matrix slide (Team 10 = AIR × Data-driven) is from flattened slide
-  text and may be wrong.
+- Only one hour, one pollutant (PM10), one level (5 µg/m³); stability was held at the stored
+  class (C) in every ensemble, although stability is also unknown in a blackout.
+- The cone half-width uses the wind engineer's p90 direction changes from the 2017 episode
+  (taken from `concept.md`, not recomputed). I assumed the ATIS direction equals the stored
+  hourly direction exactly; ATIS rounds to 10° and is a 2-minute mean.
+- Expected values weight all 36 directions equally, not by climatology.
+- Airport night operation, Coastguard VHF broadcasts, NL-Alert and phone behaviour in an
+  Internet outage, the call-time figure, the rival teams' actual topics.
+- I did not run the app, the build or the tests, and changed no code.
+
+## Appendix: the script (re-run to check)
+
+Saved outside the repo at
+`/private/tmp/claude-501/s/503668755021/scratchpad/ideator-b/voi.mjs`; run from
+`src/visualization` as `node <script> "$PWD" PM10 5` (about 7 s). Core of it:
+
+```js
+const { gridConcentration, kgPerYearToGPerS } = await import(root + '/src/lib/plume/gaussian.js');
+const { sample } = await import(root + '/src/lib/plume/exposure.js');
+const { TRAVEL_HOURS } = await import(root + '/src/lib/plume/episode.js');
+const sources = d.sources.map(s => ({ x: s.x, y: s.y, height: s.height, buoyancy: s.buoyancy,
+  q: kgPerYearToGPerS(s.emissions[pol] ?? 0), group: 0 }));
+const H = 103; const [t, dir, u10, stab, mix] = e.hours[H];   // 2017-01-24T07:00Z
+const lastDir = e.hours[H - 3][1];                             // 310°
+const hit = (met) => { const g = gridConcentration({ sources, grid: d.grid, met, groups: 1,
+  travel: TRAVEL_HOURS })[0]; return sites.map(s => sample(g, d.grid, s.x, s.y) >= level); };
+const lids = [100, 150, 200, 300, 400, undefined];
+// ensemble members: direction in the cone (step 10°) × lids × speeds {1,2,3}; list = union
+// value of information: average union size over members sharing one value of the input
+```

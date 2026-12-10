@@ -1,0 +1,301 @@
+// Plausible weather when inputs go silent: an ensemble of winds, stability classes and lids that
+// grows with what the page does not know, and the union (envelope) of their plumes.
+//
+// The rule, from the blackout round: a missing input widens the warning, never silences it.
+// Built so that it holds by construction: every set below only grows when an input is lost or
+// gets older (a wider cone contains every direction of a narrower one, an unknown class set
+// contains every class possible at that time of day, ...), and the envelope is the maximum over
+// the members, so a site warned with more knowledge is warned with less. The one exception is
+// the lid: a stored lid between two ensemble lids is not itself a member, so a site that only
+// that exact lid flags can in principle be missed. scripts/ensemble-check.js measures how often
+// that happens on the January 2017 episode; the number is in the round notes.
+//
+// Members are plain `met` objects for gaussian.js: { u10, direction, stability, mix? }.
+
+import { gridConcentration } from './gaussian.js';
+import { sample } from './exposure.js';
+
+/** @typedef {import('./gaussian.js').Stability} Stability */
+/** @typedef {{ u10: number, direction: number, stability: Stability, mix?: number }} Met */
+
+/**
+ * Direction cone half-width (degrees) against the age of the last reading (minutes), as a table
+ * [age, half-width] with linear steps between rows.
+ * MEASURED: the 95th percentile of the direction change at KNMI 344 over 1, 2, 3, 6, 12 and 24 h
+ * in the stored January 2017 episode, hours where either end is calm left out
+ * (`directionPersistence(hours, 0.95)`; the test recomputes it from the file). ASSUMED: 0° at
+ * age 0 (the reading itself) and the full circle (180°) from 48 h. One stagnant winter episode
+ * only; check against a full year when the data are stored.
+ * @type {[number, number][]}
+ */
+export const PERSISTENCE = [
+	[0, 0],
+	[60, 80],
+	[120, 90],
+	[180, 110],
+	[360, 120],
+	[720, 160],
+	[1440, 160],
+	[2880, 180]
+];
+
+/** Spacing of the ensemble directions, degrees, on a grid around the last reading. */
+export const DIRECTION_STEP = 10;
+
+/**
+ * MEASURED, same episode: the 10 m speed changed by at most 2 m/s within 1–2 h, and by 2 m/s or
+ * less in 9 of 10 cases at every lag up to 24 h. A held reading is spread up by this much.
+ */
+export const SPEED_SPREAD = 2;
+
+/**
+ * Light winds a held reading is spread down to, m/s. 0.5 is the floor (the episode stores calm
+ * hours as 0.5; gaussian.js never goes lower). Several, not only the floor: the concentration is
+ * not monotonic in the speed, since a slower plume is stronger but is followed for fewer
+ * kilometres (episode.js TRAVEL_HOURS), so a site 20 km off is reached at 1–2 m/s and not at 0.5.
+ */
+export const LIGHT_WINDS = [0.5, 1, 2];
+
+/**
+ * Speeds for a held reading of `u` m/s: all the light winds, itself and SPEED_SPREAD more, in
+ * increasing order. (Light winds above `u` too: a reading of 1 m/s can become 2.)
+ * @param {number} u
+ */
+export const heldSpeeds = (u) => [...new Set([...LIGHT_WINDS, u, u + SPEED_SPREAD])].sort((a, b) => a - b);
+
+/** ASSUMED: speeds used when no speed is known at all, m/s. */
+export const UNKNOWN_SPEEDS = [0.5, 1, 2, 4, 6];
+
+/**
+ * Lids when the mixing height is unknown, m (Mentor T, round 1), plus `undefined`: the class
+ * default of gaussian.js (no penetration, the effective height capped at the default lid).
+ */
+export const LIDS = [100, 150, 200, 300, 400];
+
+/**
+ * Pasquill classes possible by day and by night. By the Pasquill–Turner definition the stable
+ * classes E and F need a night and the unstable A–C need daytime sun; D (overcast or windy)
+ * occurs in both. So an unknown class is replaced by every class possible at that hour.
+ */
+export const DAY_CLASSES = /** @type {Stability[]} */ (['A', 'B', 'C', 'D']);
+export const NIGHT_CLASSES = /** @type {Stability[]} */ (['D', 'E', 'F']);
+
+/**
+ * The q-quantile (nearest rank) of the direction change over 1, 2, 3, 6, 12 and 24 h in a series
+ * of hourly readings, as a PERSISTENCE table: never narrowing with age, 0 at 0 and 180 from 48 h.
+ * Pairs where either hour is calm are left out (a calm hour's direction is only carried over).
+ * @param {{ direction: number, calm: boolean }[]} hours consecutive hours
+ * @param {number} q 0–1
+ * @returns {[number, number][]}
+ */
+export function directionPersistence(hours, q) {
+	/** @type {[number, number][]} */
+	const out = [[0, 0]];
+	let last = 0;
+	for (const lag of [1, 2, 3, 6, 12, 24]) {
+		const d = [];
+		for (let k = lag; k < hours.length; k++) {
+			const a = hours[k - lag];
+			const b = hours[k];
+			if (a.calm || b.calm) continue;
+			const x = Math.abs(a.direction - b.direction) % 360;
+			d.push(x > 180 ? 360 - x : x);
+		}
+		if (!d.length) continue;
+		d.sort((x, y) => x - y);
+		last = Math.max(last, d[Math.max(0, Math.ceil(q * d.length) - 1)]);
+		out.push([lag * 60, last]);
+	}
+	out.push([2880, 180]);
+	return out;
+}
+
+/**
+ * Cone half-width for a reading `ageMin` old, degrees, 0–180, never decreasing with age.
+ * @param {number} ageMin
+ * @param {[number, number][]} [table] default PERSISTENCE
+ */
+export function coneHalfWidth(ageMin, table = PERSISTENCE) {
+	if (!(ageMin > 0)) return 0;
+	for (let i = 1; i < table.length; i++) {
+		const [a1, h1] = table[i];
+		if (ageMin <= a1) {
+			const [a0, h0] = table[i - 1];
+			return h0 + ((h1 - h0) * (ageMin - a0)) / (a1 - a0);
+		}
+	}
+	return 180;
+}
+
+/**
+ * Directions (from, degrees 0–359) on a `step` grid around `center`, within ±half. ±180 or more
+ * gives the full circle.
+ * @param {number} center @param {number} half @param {number} [step] default DIRECTION_STEP
+ */
+export function coneDirections(center, half, step = DIRECTION_STEP) {
+	const n = Math.floor(Math.min(half, 180) / step + 1e-9);
+	const out = [];
+	const lo = half >= 180 ? -Math.ceil(180 / step) + 1 : -n;
+	const hi = half >= 180 ? Math.floor(180 / step) : n;
+	for (let k = lo; k <= hi; k++) out.push((((center + k * step) % 360) + 360) % 360);
+	return out;
+}
+
+/**
+ * Sun elevation (degrees) at a time and place; a short NOAA-style approximation, good to about
+ * a degree, enough to tell day from night.
+ * @param {number} t ms since 1970 @param {number} lon @param {number} lat
+ */
+export function solarElevation(t, lon, lat) {
+	const d = t / 86400000 - 10957.5; // days since 2000-01-01 12:00 UTC
+	const rad = Math.PI / 180;
+	const g = (357.529 + 0.98560028 * d) * rad;
+	const q = 280.459 + 0.98564736 * d;
+	const L = (q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * rad;
+	const e = (23.439 - 0.00000036 * d) * rad;
+	const dec = Math.asin(Math.sin(e) * Math.sin(L));
+	const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L));
+	const gmst = (18.697374558 + 24.06570982441908 * d) % 24;
+	const ha = (gmst * 15 + lon) * rad - ra;
+	return Math.asin(Math.sin(lat * rad) * Math.sin(dec) + Math.cos(lat * rad) * Math.cos(dec) * Math.cos(ha)) / rad;
+}
+
+/**
+ * The Pasquill classes possible in the hour from `t` (ms) at a place: the day classes if the sun
+ * is up at any moment of the hour, the night classes if it is down at any moment, both in the
+ * hour of sunrise or sunset. Checked every 10 minutes.
+ * @param {number} t @param {number} lon @param {number} lat @param {number} [minutes] length of the hour
+ * @returns {Stability[]}
+ */
+export function possibleClasses(t, lon, lat, minutes = 60) {
+	let up = false;
+	let down = false;
+	for (let m = 0; m <= minutes; m += 10) {
+		if (solarElevation(t + m * 60000, lon, lat) > 0) up = true;
+		else down = true;
+	}
+	if (up && down) return ['A', 'B', 'C', 'D', 'E', 'F'];
+	return up ? [...DAY_CLASSES] : [...NIGHT_CLASSES];
+}
+
+/**
+ * What the page knows at one moment. Anything null is unknown.
+ * @typedef {object} Knowledge
+ * @property {{ direction: number, u10: number, calm?: boolean, ageMin: number } | null} wind the last reading and its age
+ * @property {Stability | null} stability
+ * @property {number | null} mix the lid, m
+ * @property {Stability[]} possible the classes possible at this hour when the class is unknown
+ *   (possibleClasses: we always have a clock)
+ */
+
+/**
+ * The plausible weather for what is known: the sets per input and every combination. A held
+ * reading (age > 0) spans the cone for its age and heldSpeeds; a calm reading or none spans every direction.
+ * @param {Knowledge} k
+ * @param {{ persistence?: [number, number][], step?: number }} [o] for checks: another cone table or grid
+ */
+export function plausibleWeather(k, { persistence = PERSISTENCE, step = DIRECTION_STEP } = {}) {
+	const w = k.wind;
+	const half = !w || w.calm ? 180 : coneHalfWidth(w.ageMin, persistence);
+	const directions = coneDirections(!w || w.calm ? 0 : w.direction, half, step);
+	const speeds = !w ? [...UNKNOWN_SPEEDS] : w.ageMin > 0 ? heldSpeeds(w.u10) : [w.u10];
+	const classes = k.stability ? [k.stability] : [...k.possible];
+	/** @type {(number | undefined)[]} */
+	const lids = k.mix === null || k.mix === undefined ? [...LIDS, undefined] : [k.mix];
+	/** @type {Met[]} */
+	const members = [];
+	for (const direction of directions)
+		for (const u10 of speeds)
+			for (const stability of classes)
+				for (const mix of lids) members.push(mix === undefined ? { u10, direction, stability } : { u10, direction, stability, mix });
+	return { half, directions, speeds, classes, lids, members };
+}
+
+/**
+ * The envelope of the members: per grid cell the highest ground-level concentration of any
+ * member, and per point how many members put it at or above `level`.
+ * @param {object} o
+ * @param {{ x: number, y: number, height: number, buoyancy: number, q: number }[]} o.sources q in g/s
+ * @param {{ nx: number, ny: number, dx: number, x0: number, y0: number }} o.grid
+ * @param {Met[]} o.members
+ * @param {{ x: number, y: number }[]} o.points e.g. the sensitive sites
+ * @param {number} o.level µg/m³
+ * @param {number} [o.travel] hours of travel (episode.js TRAVEL_HOURS)
+ * @param {(done: number) => void} [o.progress]
+ * @returns {{ field: Float32Array, votes: Uint16Array, peak: Float32Array }}
+ *   votes[i]: members with point i at or above the level; peak[i]: its highest value
+ */
+export function envelope({ sources, grid, members, points, level, travel = Infinity, progress }) {
+	const field = new Float32Array(grid.nx * grid.ny);
+	const votes = new Uint16Array(points.length);
+	const peak = new Float32Array(points.length);
+	members.forEach((met, m) => {
+		const [f] = gridConcentration({ sources, grid, met, travel });
+		for (let c = 0; c < f.length; c++) if (f[c] > field[c]) field[c] = f[c];
+		for (let i = 0; i < points.length; i++) {
+			const v = sample(f, grid, points[i].x, points[i].y);
+			if (v > peak[i]) peak[i] = v;
+			if (v >= level) votes[i]++;
+		}
+		progress?.((m + 1) / members.length);
+	});
+	return { field, votes, peak };
+}
+
+/** Short description of the sets for the screen. @param {ReturnType<typeof plausibleWeather>} p */
+export function describe(p) {
+	const dir = p.half >= 180 ? 'any direction' : p.directions.length === 1 ? `${p.directions[0]}°` : `±${Math.round(p.half)}° (${p.directions.length} directions)`;
+	const lid = p.lids.length === 1 ? `${p.lids[0]} m` : `${p.lids.filter((l) => l !== undefined).join(', ')} m and the class default`;
+	return {
+		wind: dir,
+		speed: [...p.speeds].sort((a, b) => a - b).map((u) => `${+u.toFixed(1)}`).join(', ') + ' m/s',
+		classes: p.classes.join(', '),
+		lid,
+		members: p.members.length
+	};
+}
+
+/**
+ * Start the envelope computation in workers, the members split over up to `threads` of them, and
+ * merged as they come back (highest value, votes added).
+ * @param {Omit<Parameters<typeof envelope>[0], 'progress'>} o
+ * @param {(done: number) => void} progress
+ * @param {number} [threads] default: the browser's core count less one, 1–8
+ * @returns {{ result: Promise<{ field: Float32Array, votes: Uint16Array, peak: Float32Array }>, stop: () => void }}
+ */
+export function envelopeInWorker(o, progress, threads = Math.min(8, Math.max(1, (globalThis.navigator?.hardwareConcurrency ?? 2) - 1))) {
+	const n = Math.max(1, Math.min(threads, o.members.length));
+	const chunks = Array.from({ length: n }, (_, i) => o.members.filter((_, m) => m % n === i));
+	const done = new Float64Array(n);
+	const workers = chunks.map(() => new Worker(new URL('./ensemble-worker.js', import.meta.url), { type: 'module' }));
+	const parts = workers.map(
+		(worker, i) =>
+			/** @type {Promise<{ field: Float32Array, votes: Uint16Array, peak: Float32Array }>} */ (
+				new Promise((resolve, reject) => {
+					worker.onmessage = (e) => {
+						if (e.data.field) {
+							resolve(e.data);
+							worker.terminate();
+						} else {
+							done[i] = e.data.progress * chunks[i].length;
+							progress(done.reduce((a, b) => a + b, 0) / o.members.length);
+						}
+					};
+					worker.onerror = (e) => reject(new Error(e.message));
+					worker.postMessage({ ...o, members: chunks[i] });
+				})
+			)
+	);
+	const result = Promise.all(parts).then((rs) => {
+		const [first, ...rest] = rs;
+		for (const r of rest) {
+			for (let c = 0; c < r.field.length; c++) if (r.field[c] > first.field[c]) first.field[c] = r.field[c];
+			for (let i = 0; i < r.votes.length; i++) {
+				first.votes[i] += r.votes[i];
+				if (r.peak[i] > first.peak[i]) first.peak[i] = r.peak[i];
+			}
+		}
+		return first;
+	});
+	return { result, stop: () => workers.forEach((w) => w.terminate()) };
+}

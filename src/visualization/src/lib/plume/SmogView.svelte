@@ -2,9 +2,11 @@
 	import PlumeMap from './PlumeMap.svelte';
 	import SmogControls from './SmogControls.svelte';
 	import SmogTriage from './SmogTriage.svelte';
+	import BlackoutPanel from './BlackoutPanel.svelte';
 	import { kgPerYearToGPerS } from './gaussian.js';
 	import { MEASURED_AS, TRAVEL_HOURS, episodeInWorker, isStagnant, metOf, samplePoints, summarise } from './episode.js';
 	import { CONE, median, traceSources } from './trace.js';
+	import { describe, envelopeInWorker, plausibleWeather, possibleClasses } from './ensemble.js';
 
 	// The smog episode over Rotterdam: the map at one hour, the episode controls and impact on the
 	// left, the triage list and the check against measurements on the right. The hourly fields are
@@ -85,6 +87,65 @@
 		};
 	});
 
+	// Blackout (ensemble.js): from hour ps.silentFrom the station and the lid feed are silent. The
+	// page then knows only the last reading (its wind, its class in its own hour) and the clock;
+	// the lid is unknown throughout, since the stored lid (ERA5) comes from the Internet. For the
+	// hour shown it works out the envelope of every plausible weather in a worker, and the map
+	// and the list below show that union instead of the replay's real inputs.
+	let blackout = $derived.by(() => {
+		const from = ps.silentFrom;
+		if (from === null || from === undefined || ps.hour < from) return null;
+		const hour = episode.hours[ps.hour];
+		const last = episode.hours[from];
+		const ageMin = (ps.hour - from) * 60;
+		/** @type {import('./ensemble.js').Knowledge} */
+		const know = {
+			wind: { direction: last.direction, u10: last.u10, calm: last.calm, ageMin },
+			stability: ageMin === 0 ? last.stability : null,
+			mix: null,
+			possible: possibleClasses(Date.parse(hour.t), dataset.origin.lon, dataset.origin.lat)
+		};
+		const plan = plausibleWeather(know);
+		return { from, last, ageMin, know, plan, desc: describe(plan) };
+	});
+	/** @type {{ field: Float32Array, votes: Uint16Array, peak: Float32Array } | null} */
+	let ens = $state.raw(null);
+	let ensProgress = $state(0);
+	$effect(() => {
+		const b = blackout;
+		const level = ps.level;
+		const pollutant = ps.pollutant;
+		const on = { ...ps.sectors };
+		ens = null;
+		if (!b) return;
+		ensProgress = 0;
+		const sources = dataset.sources
+			.filter((/** @type {any} */ s) => on[s.sector] !== false)
+			.map((/** @type {any} */ s) => ({ x: s.x, y: s.y, height: s.height, buoyancy: s.buoyancy, q: kgPerYearToGPerS(s.emissions[pollutant] ?? 0) }));
+		const points = dataset.sites.map((/** @type {any} */ s) => ({ x: s.x, y: s.y }));
+		let live = true;
+		const job = envelopeInWorker(
+			{ sources, grid: dataset.grid, members: $state.snapshot(b.plan.members), points, level, travel: TRAVEL_HOURS },
+			(d) => (ensProgress = d)
+		);
+		job.result.then((r) => {
+			if (live) ens = r;
+		});
+		return () => {
+			live = false;
+			job.stop();
+		};
+	});
+	// The replay's real inputs at this hour, for the check: which sites they warn.
+	let truthWarned = $derived.by(() => {
+		if (!samples || !blackout) return null;
+		const ns = dataset.sites.length;
+		const k = ps.hour;
+		const out = [];
+		for (let i = 0; i < ns; i++) if (samples.st[0][k * ns + i] + samples.st[1][k * ns + i] >= ps.level) out.push(i);
+		return out;
+	});
+
 	// Step through the hours while playing.
 	$effect(() => {
 		if (!ps.stepping) return;
@@ -93,6 +154,8 @@
 	});
 </script>
 
-<PlumeMap {ps} {dataset} {episode} {epFields} trace={traced} view={{ center: [4.33, 51.9], zoom: 10.4, pitch: 40, bearing: 0 }} />
-<SmogControls {ps} {dataset} {episode} {before} {after} />
+<PlumeMap {ps} {dataset} {episode} {epFields} envelope={blackout ? (ens?.field ?? null) : null} silent={!!blackout} trace={traced} view={{ center: [4.33, 51.9], zoom: 10.4, pitch: 40, bearing: 0 }} />
+<SmogControls {ps} {dataset} {episode} {before} {after}>
+	<BlackoutPanel {ps} {dataset} {episode} {blackout} {ens} progress={ensProgress} {truthWarned} />
+</SmogControls>
 <SmogTriage {ps} {dataset} {episode} {before} {samples} {traced} />

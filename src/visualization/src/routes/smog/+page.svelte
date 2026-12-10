@@ -33,6 +33,7 @@
 		after: false,
 		share: 0.5,
 		trace: /** @type {string | null} */ (null), // Luchtmeetnet station traced back to its sources
+		silentFrom: /** @type {number | null} */ (null), // blackout: hour from which station and lid are silent (ensemble.js)
 		// Low stacks: under a smog lid they, not the tall stacks, reach the ground.
 		curtail: /** @type {Record<string, boolean>} */ ({ logistics: true, metals: true, other: true })
 	});
@@ -58,6 +59,7 @@
 		source = to;
 		ps.hour = to === 'replay' ? 47 : 0;
 		ps.trace = null;
+		ps.silentFrom = null;
 		ps.after = false;
 		ps.stepping = false;
 	}

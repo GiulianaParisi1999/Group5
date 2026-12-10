@@ -6,7 +6,7 @@
 	// Left panel of the smog episode: the clock and the hour's weather, the timeline of people
 	// above the level (before and after the action), pollutant and level, and the action with
 	// its impact over the whole episode.
-	let { ps, dataset, episode, before, after } = $props();
+	let { ps, dataset, episode, before, after, children } = $props();
 	let open = $state(true);
 
 	const n = episode.hours.length;
@@ -84,6 +84,8 @@
 			<span>Lid <b>{fmt(lid)} m</b>{hour.mix < lid ? ` (ERA5 ${hour.mix})` : ''}</span>
 			<span title={STABILITY[/** @type {import('./gaussian.js').Stability} */ (hour.stability)].label}>Class <b>{hour.stability}</b></span>
 		</div>
+
+		{@render children?.()}
 
 		<div class="time">
 			<button class="play" onclick={() => (ps.stepping = !ps.stepping)} aria-label={ps.stepping ? 'Pause the episode' : 'Play the episode'}>{ps.stepping ? '❚❚' : '▶'}</button>

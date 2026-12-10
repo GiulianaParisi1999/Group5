@@ -20,7 +20,9 @@
 	// fields come in `epFields` ([hour][group], group 1 being the sectors the action curtails),
 	// and with ps.after the action is applied in stagnant hours (ps.share of their emission cut).
 	// With `trace` (SmogView), the upwind cone from the traced station and its ranked sources.
-	let { ps, dataset, city3d = false, view = { center: [4.3, 51.9], zoom: 10.3, pitch: 45, bearing: 0 }, episode = null, epFields = null, trace = null } = $props();
+	// With `silent` (SmogView, blackout), the hour's field is `envelope`, the highest of every
+	// plausible weather (ensemble.js), and nothing is drawn until it is worked out.
+	let { ps, dataset, city3d = false, view = { center: [4.3, 51.9], zoom: 10.3, pitch: 45, bearing: 0 }, episode = null, epFields = null, trace = null, envelope = null, silent = false } = $props();
 	/** @type {((visible: Record<string, boolean>) => void) | null} */
 	let showCity = $state(null);
 
@@ -275,7 +277,7 @@
 		const m = map;
 		if (!m || !particles) return;
 		// Until the year or the episode is worked out, show neither it nor a leftover single wind.
-		const waiting = (year && !units) || (ep && !epFields);
+		const waiting = (year && !units) || (ep && !epFields) || (ep && silent && !envelope);
 		m.setLayoutProperty('pl-conc', 'visibility', waiting ? 'none' : 'visible');
 		if (waiting) {
 			m.setLayoutProperty('pl-particles', 'visibility', 'none');
@@ -298,15 +300,16 @@
 		const met = hour ? metOf(hour) : { u10: speed, direction, stability };
 		/** @type {Float32Array} */
 		let field;
-		if (hour && epFields) {
+		if (hour && silent && envelope) field = envelope;
+		else if (hour && epFields) {
 			const [a, b] = epFields[ps.hour];
 			const f = after && isStagnant(hour) ? 1 - share : 1;
 			field = new Float32Array(a.length);
 			for (let c = 0; c < a.length; c++) field[c] = a[c] + f * b[c];
 		} else if (year && units) field = combine(units, stacks.map((/** @type {any} */ s) => (s.visible ? s.q : 0)));
 		else field = gridConcentration({ sources: stacks.filter((/** @type {any} */ s) => s.visible), grid, met })[0];
-		// The particles show one wind, so they are off for the year.
-		m.setLayoutProperty('pl-particles', 'visibility', year ? 'none' : 'visible');
+		// The particles show one wind, so they are off for the year and for the blackout envelope.
+		m.setLayoutProperty('pl-particles', 'visibility', year || (hour && silent) ? 'none' : 'visible');
 
 		// Overlay: log colour scale up to 10× the level. One wind: from 1/1000 of the level, to show
 		// a plume's long tail. A year: from 1/20, since nearly every place gets a little.
