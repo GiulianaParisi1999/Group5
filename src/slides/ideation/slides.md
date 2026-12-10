@@ -297,3 +297,100 @@ Confidence: 0.12 → 0.20 → **0.25 / 0.27**. Gains: insight, proof, blackout.
 
 Mentors expect: a screenshot of `/smog` with the network off, a map with outlines, and stage
 numbers from one script.
+
+---
+layout: section
+---
+
+# Round 3
+
+The honest re-run: the climax falls, the insight gets stronger, and the team finds its own bug.
+
+---
+
+# Round 3 · what the participants brought
+
+| Who | Contribution |
+| --- | --- |
+| Wind engineer | **Tile-free map** on `/smog` (our own CBS wijk outlines). **Served dry run: 51 requests, all to localhost** (Wi-Fi not physically off). Parser fix, 6 whisper cases as tests. **Class bands** by sun elevation (0 misses on 87,696 h). Weighted votes. `story-hour.js` → cached hour. **81 tests in 1.9 s.** Reported two bad results himself. |
+| Ideator B | `voi-sweep.mjs` + `voi.js`, non-self-scored. **Direction first in 71 of 71 hours at all 7 levels**; value rises with the level (NOx 3.2× → 6.2×). Stage level NOx ≥ 1 **by a rule written before the sweep**. Mechanic: **widen the list, weight the order**. |
+| Data scout | Direction × speed climatology in the store (288/288 cells match). CBS wijken (215 kB) + site → wijk (1,369/1,369). **KNMI DD = last 10 minutes of the hour.** Clip tooling; **no teammate recording yet.** DCMR reachable 24/7. |
+| Ideator A | Script around right calls and **two sheets** (refuse → rank). Machine-voice timing 4:09–4:13, not a human stopwatch. Ran `story-hour.js` herself: **her own bars fail**. |
+
+<small>All dispersion numbers: model, industrial sources only, NOx ≥ 1 µg/m³ unless said.</small>
+
+---
+
+# Round 3 · the turn of the round
+
+Heard = the previous hour's wind (260°), scored on the 08:00 hour (270°). Two scripts, one answer.
+
+| Story hour, 08:00 | Right calls of 30 |
+| --- | --- |
+| silent | 0 |
+| heard 260°, uniform | 3 |
+| heard 260°, weighted (any shape) | 5 |
+| chance (30 × 208 / 1,298) | ≈ 4.8 |
+
+| Episode, 71 stagnant hours | Right calls | True site-hours missed |
+| --- | --- | --- |
+| silent | 18% | — |
+| heard, ±20° cone (as built) | 42–43% | **762 of 5,703 (13.4%)** |
+| heard, cone aged to the end of the hour | 42% | **6 of 5,703 (0.1%)** |
+| true direction (oracle) | 95% | — |
+
+**"The right thirty" and "a heard wind never dropped a site" were self-scored.** Both retired.
+
+<small>`story-hour.js`, `voi-sweep.mjs`; the age-correct row is not yet in the app.</small>
+
+---
+
+# Round 3 · mentors' scores
+
+| Round | Mentor | Prob | Ins | Sol | Proof | Next | Blackout | Demo | Conf |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1a | J | 6 | 5 | 4 | 4 | 2 | 4 | 3 | 0.12 |
+| 1a | T | 6 | 4 | 4 | 4 | 3 | 4 | 3 | 0.12 |
+| 1b | J | 7 | 6 | 5 | 6 | 6 | 5 | 4 | 0.20 |
+| 1b | T | 6 | 5 | 5 | 6 | 5 | 5 | 3 | 0.20 |
+| 2 | J | 7 | 7 | 5 | 7 | 6 | 6 | 4 | 0.25 |
+| 2 | T | 7 | 6 | 6 | 7 | 5 | 6 | 4 | 0.27 |
+| **3** | **J** | **7** | **8** | **5** | **7** | **6** | **7** | **5** | **0.27** |
+| **3** | **T** | **7** | **7** | **5** | **7** | **6** | **7** | **4** | **0.27** |
+
+Confidence: 0.12 → 0.20 → 0.25 / 0.27 → **0.27 / 0.27**. Up: insight, blackout, next step.
+Down: solution (T). **Still missing:** the clip, a Wi-Fi-off run, print, the VOI line on screen,
+the cache in the page; **the true wind shows in the panel header during blackout mode.**
+
+---
+
+# Round 3 · decisions
+
+- **New spine:** the AI knows the missing number, **how old** its copy is, and **when to refuse**
+  to rank. Silent → broadcast page only. Heard → confirmed, aged → phone page.
+- **Mechanic:** list = cone aged to the end of the triaged hour (about ±95°); order = votes
+  weighted toward the heard value. Test: 07:00 local (truth 260°, heard 310°) misses 0.
+- **Sentence (Mentor J):** "When the Internet goes down, our AI knows the one number it is
+  missing, the wind direction, and how old it is. One sentence from the airport radio, confirmed
+  by a person, more than doubles the calls that reach the right places, and nobody drops off the
+  warning." (Numbers pending the cone fix.)
+- **Insight frozen:** 71 of 71 hours, about 3×, NOx ≥ 1 by rule.
+- **Prokino:** "on the broadcast page for Charlois", no rank. **Hide the replay truth** on screen.
+- **Clip 0655 / operator 07:55** (Mentor T; Mentor J to confirm). **Story frozen.**
+- **Retired:** the right thirty, 26/30, 80%, 0 of 10,778, "never drops", "on the sheet", "forty
+  degrees", 1,239 / 1,279 / 1,300 / 1,301.
+
+---
+
+# Round 3 · steering for round 4
+
+| Who | Next |
+| --- | --- |
+| Wind engineer | Age-correct cone + test, full 71-h re-run, cache regenerated; hide the true weather; wire the cache; VOI line with age; print + two sheets; four screenshots |
+| Ideator B | Make the app reproduce 0.1% / 42%; reconcile 13.4% vs 16.9% and the Prokino rank; the "we found our own bug" beat |
+| Data scout | Checklist for the human at the laptop; transcript-fallback slide; no catalogue rows |
+| Ideator A | One script on the new spine, ledger numbers only, under 4:15 on a human stopwatch |
+| Documenter | Ledger with no dead number; pitch deck in `src/slides/pitch/` |
+
+**Human-only, raised tonight:** record the clip · one run with Wi-Fi physically off on the stage
+laptop · one stopwatch read. No agent can do these.
