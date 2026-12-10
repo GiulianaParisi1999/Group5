@@ -18,6 +18,7 @@
 		sectors: /** @type {Record<string, boolean>} */ ({}),
 		level: 1,
 		sites: true,
+		industry: true,
 		count: 60000,
 		playing: typeof window === 'undefined' || !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
 		/** @type {any} */
