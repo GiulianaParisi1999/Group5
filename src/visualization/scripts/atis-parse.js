@@ -16,82 +16,9 @@
 // [assumed, not checked]; within the model's 10° bins). The parser never guesses: if it hears no
 // wind, it returns nulls and the page must fall back down its ladder.
 
-const KT = 0.514444; // m/s per knot
+import { normalise, parseAtis } from '../src/lib/plume/atis.js';
 
-const WORDS = {
-	zero: '0', oh: '0', one: '1', two: '2', three: '3', tree: '3', four: '4', fower: '4', five: '5', fife: '5',
-	six: '6', seven: '7', eight: '8', nine: '9', niner: '9'
-};
-
-/** Lower-case, spell spoken digits as numerals, join "2-4" or "2 7 0" into "24" / "270". @param {string} text */
-export function normalise(text) {
-	let s = ` ${text.toLowerCase()} `.replace(/[,.;:]/g, ' ');
-	s = s.replace(/\b(zero|oh|one|two|three|tree|four|fower|five|fife|six|seven|eight|nine|niner)\b/g, (w) => WORDS[/** @type {keyof typeof WORDS} */ (w)]);
-	s = s.replace(/\b(\d)(?:[\s-]+(?=\d\b))/g, '$1'); // "2 7 0" or "2-7-0" → "270"
-	s = s.replace(/(\d)\s*-\s*(\d)/g, '$1$2');
-	s = s.replace(/\bknot\b/g, 'knots').replace(/\bdegree\b/g, 'degrees');
-	return s.replace(/\s+/g, ' ').trim();
-}
-
-/**
- * @param {string} text  ATIS transcript
- * @param {{ variation?: number }} [opts] magnetic variation, degrees east (added to get true)
- */
-export function parseAtis(text, opts = {}) {
-	const v = opts.variation ?? 0;
-	const s = normalise(text);
-	const toTrue = (/** @type {number} */ d) => ((Math.round(d + v) % 360) + 360) % 360 || 360;
-	const out = {
-		info: /** @type {string | null} */ (null),
-		time: /** @type {string | null} */ (null),
-		calm: false,
-		variable: false,
-		dirDeg: /** @type {number | null} */ (null),
-		dirFromDeg: /** @type {number | null} */ (null),
-		dirToDeg: /** @type {number | null} */ (null),
-		speedKt: /** @type {number | null} */ (null),
-		gustKt: /** @type {number | null} */ (null),
-		speedMs: /** @type {number | null} */ (null),
-		gustMs: /** @type {number | null} */ (null),
-		heard: /** @type {string | null} */ (null)
-	};
-	const info = s.match(/information ([a-z]+)/);
-	if (info) out.info = info[1];
-	const time = s.match(/\btime (\d{4})\b/);
-	if (time) out.time = time[1];
-
-	// The wind phrase runs from "wind" to the next item (visibility, cloud, cavok, temperature …).
-	const w = s.match(/\b(?:surface )?wind\b(.*?)(?=\b(?:visibility|cavok|rvr|runway visual|cloud|few|scattered|broken|overcast|sky|temperature|dew ?point|qnh|transition|trend|nosig|acknowledge|$))/);
-	if (!w) return out;
-	const p = w[1].trim();
-	out.heard = `wind ${p}`.trim();
-	if (/\bcalm\b/.test(p)) {
-		out.calm = true;
-		out.speedKt = 0;
-		out.speedMs = 0;
-		return out;
-	}
-	const dir = p.match(/\b(\d{2,3}) degrees\b/);
-	const vrb = /\bvariable\b/.test(p);
-	const between = p.match(/variable between (\d{2,3})(?: degrees)? and (\d{2,3})/);
-	const spd = p.match(/\b(\d{1,3}) knots\b/);
-	const gust = p.match(/(?:gusting|gusts?|maximum)(?: to)? (\d{1,3})(?: knots)?/);
-	if (dir && !(between && dir.index !== undefined && between.index !== undefined && dir.index > between.index)) out.dirDeg = toTrue(Number(dir[1]));
-	if (vrb) out.variable = true;
-	if (between) {
-		out.dirFromDeg = toTrue(Number(between[1]));
-		out.dirToDeg = toTrue(Number(between[2]));
-	}
-	if (spd) {
-		out.speedKt = Number(spd[1]);
-		out.speedMs = +(out.speedKt * KT).toFixed(1);
-	}
-	if (gust) {
-		out.gustKt = Number(gust[1]);
-		out.gustMs = +(out.gustKt * KT).toFixed(1);
-	}
-	return out;
-}
+export { normalise, parseAtis };
 
 const EXAMPLES = [
 	// whisper-cli (ggml-large-v3-turbo) on data/blackout/atis-sample-synthetic.m4a, run offline on the team laptop

@@ -15,16 +15,17 @@
 // among the first K of the blackout call order (most plausible weathers, then highest value).
 //
 //   wind Nh   the station went silent N hours earlier (its last reading, N h old); class and lid
-//             known, to test the wind cone and speeds alone. With the cone at the 90th and 95th
-//             percentile and the largest direction change of the episode (directionPersistence),
-//             on the 10° grid, and the 95th on a 5° grid. In-sample: the cone comes from the same
-//             episode it is checked on.
+//             known, to test the wind cone and speeds alone. The shipped cone is the 10-year
+//             light-wind p95 of KNMI 344 (blackout round 2); OLD=1 adds round 1's in-sample cone.
+//   heard     a wind heard on the ATIS (the hour's own wind, rounded as the ATIS says it), 0 or
+//             1 h ago, with the class and lid unknown: what the radio buys back in a blackout.
 
 import { readFileSync } from 'node:fs';
 import { gridConcentration, kgPerYearToGPerS } from '../src/lib/plume/gaussian.js';
 import { sample } from '../src/lib/plume/exposure.js';
 import { TRAVEL_HOURS, isStagnant, unpackEpisode } from '../src/lib/plume/episode.js';
-import { envelope, directionPersistence, plausibleWeather, possibleClasses } from '../src/lib/plume/ensemble.js';
+import { PERSISTENCE, envelope, directionPersistence, plausibleWeather, possibleClasses } from '../src/lib/plume/ensemble.js';
+import { KT } from '../src/lib/plume/atis.js';
 
 const d = JSON.parse(readFileSync(new URL('../static/plume/rotterdam.json', import.meta.url), 'utf8'));
 const ep = unpackEpisode(JSON.parse(readFileSync(new URL('../static/plume/episode-2017-01.json', import.meta.url), 'utf8')));
@@ -94,14 +95,11 @@ for (const [pollutant, level] of runs) {
 	console.log('| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
 	run('lid', (h) => ({ wind: windNow(h), stability: h.stability, mix: null, possible: possible(h) }));
 	run('lid + class', (h) => ({ wind: windNow(h), stability: null, mix: null, possible: possible(h) }));
-	const variants = /** @type {[string, number, number][]} */ ([
-		['p90', 0.9, 10],
-		['p95', 0.95, 10],
-		['max', 1, 10],
-		['p95, 5° grid', 0.95, 5]
-	]);
-	for (const [label, q, step] of variants) {
-		const persistence = directionPersistence(ep.hours, q);
+	// The wind cases: the shipped cone (10-year light-wind p95, ensemble.js PERSISTENCE); with
+	// OLD=1 also the cone of blackout round 1 (the episode's own p95, in-sample) for comparison.
+	const variants = /** @type {[string, [number, number][]][]} */ ([['10-yr p95', PERSISTENCE]]);
+	if (process.env.OLD) variants.push(['episode p95 (in-sample)', directionPersistence(ep.hours, 0.95)]);
+	for (const [label, persistence] of variants) {
 		for (const n of [1, 3, 6]) {
 			run(
 				`wind, silent ${n} h, cone ${label} ±${persistence.find((r) => r[0] === n * 60)?.[1]}°`,
@@ -110,8 +108,20 @@ for (const [pollutant, level] of runs) {
 					const last = ep.hours[k - n];
 					return { wind: { direction: last.direction, u10: last.u10, calm: last.calm, ageMin: n * 60 }, stability: h.stability, mix: h.mix, possible: possible(h) };
 				},
-				{ persistence, step }
+				{ persistence }
 			);
 		}
+	}
+	// The heard wind (ensemble.js HEARD_HALF): the hour's own wind as the ATIS would say it (the
+	// direction to 10°, which KNMI's DD already is; the speed in whole knots; under 1 kt calm),
+	// heard N hours ago, with the class and the lid unknown, as in a blackout. HEARD_OLD=1 adds the
+	// wind heard 1 h ago (slow: its cone is ±90° on the 5° grid, some 5,000 weathers an hour).
+	for (const n of process.env.HEARD_OLD ? [0, 1] : [0]) {
+		run(`heard on the ATIS${n ? ` ${n} h ago` : ''}, lid + class lost`, (h, k) => {
+			if (k < n) return null;
+			const said = ep.hours[k - n];
+			const kt = Math.round(said.u10 / KT);
+			return { wind: { direction: said.direction, u10: Math.max(kt * KT, 0.5), calm: said.calm || kt === 0, ageMin: n * 60, heard: true }, stability: null, mix: null, possible: possible(h) };
+		});
 	}
 }

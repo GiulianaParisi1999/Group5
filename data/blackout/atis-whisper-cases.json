@@ -1,0 +1,68 @@
+{
+ "format": "atis-whisper-cases",
+ "version": 1,
+ "note": "Robustness cases for the ATIS parser (src/lib/plume/atis.js). Each clip: an ATIS-style script with a different wind, spoken by a macOS system voice, band-passed 300-3000 Hz with white noise mixed in, transcribed by whisper-cli 1.9.2 with ggml-large-v3-turbo, with outbound network denied to the process (sandbox-exec). The audio is NOT kept (Apple voice licence: personal non-commercial use only); only the transcripts are stored. The safe field is what a parser that never guesses should return. Synthetic voices, not a real ATIS recording.",
+ "generated": "2026-12-10, data scout, blackout round 2",
+ "cases": [
+  {
+   "voice": "Eddy (en_GB)",
+   "said": "Wind one six zero degrees, three knots",
+   "whisper": "This is Rotterdam Information Lima, time 0755. Runway induced 24. Wind 160 degrees, 3 knots. Visibility 3000 meters, missed. QNH 1039. Acknowledge Information Lima on initial contact.",
+   "safe": {
+    "dirDeg": 160,
+    "speedKt": 3
+   }
+  },
+  {
+   "voice": "Flo (en_GB)",
+   "said": "Wind variable, two knots",
+   "whisper": "This is Rotterdam Information Lima, time 0755. Runway in use 2-4. Wind variable 2 knots. Visibility 3,000 meters. Missed. QNH 1039. Acknowledge Information Lima on initial contact.",
+   "safe": {
+    "variable": true,
+    "dirDeg": null,
+    "speedKt": 2
+   }
+  },
+  {
+   "voice": "Fred (en_US)",
+   "said": "Wind calm",
+   "whisper": "This is Roger 10 Information Lima, time 0755. Runway in use 2-4. Wind calm. Visibility 3,000 meters. Missed. QNH 1039. Acknowledge Information Lima on initial contact.",
+   "safe": {
+    "calm": true,
+    "speedKt": 0
+   }
+  },
+  {
+   "voice": "Aman (en_IN)",
+   "said": "Wind two niner zero degrees, one two knots, gusting two two knots",
+   "whisper": "This is Rotterdam Information Lima, time 0755. Runway in use to force. Wind to niner 0 degrees 12 knots, gusting to 2 knots, visibility 3000 meters missed. QNH 1039. Acknowledge Information Lima on initial contact.",
+   "safe": {
+    "dirDeg": null,
+    "gustKt": null,
+    "note": "must NOT read 90 deg: whisper wrote \"to niner 0\" for \"two niner zero\" and \"gusting to 2\" for \"gusting two two\"; a safe parser returns null (direction not three digits; gust not above speed)"
+   }
+  },
+  {
+   "voice": "Grandma (en_GB)",
+   "said": "Wind two four zero degrees, five knots, variable between two one zero and two seven zero degrees",
+   "whisper": "This is Rotterdam Information Lima, time 0755. Runway in U24. Wind 240 degrees, 5 knots, variable between 210 and 270 degrees. Visibility 3,000 meters, amid QNH 1039. Acknowledge Information Lima on initial contact.",
+   "safe": {
+    "dirDeg": 240,
+    "speedKt": 5,
+    "variable": true,
+    "dirFromDeg": 210,
+    "dirToDeg": 270
+   }
+  },
+  {
+   "voice": "Ellen (nl_BE, Flemish voice reading English)",
+   "said": "Wind three one zero degrees, four knots",
+   "whisper": "This is Rotterdam Information Lima, Time 0755. Runwaying use two four, wind three on zero degrees, four knots. Visibility three to sand mitres, mist. QNH on zero three nine. At no let ge information Lima on initial contact.",
+   "safe": {
+    "dirDeg": null,
+    "speedKt": 4,
+    "note": "\"three on zero\": no direction is the safe answer"
+   }
+  }
+ ]
+}

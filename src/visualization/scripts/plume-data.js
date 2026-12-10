@@ -3,6 +3,7 @@
 // sensitive sites (schools, childcare, hospitals, care homes), for the Rotterdam port and city.
 //
 //   node scripts/plume-data.js --fetch   download everything (a few minutes; CBS is ~130 MB)
+//   node scripts/plume-data.js --reclimate   recompute only the wind climate from the cache (no network)
 //   node scripts/plume-data.js           copy the saved dataset into static/ (no network)
 //
 // The result is saved in data/plume/rotterdam.json (repo root) and served from
@@ -284,9 +285,11 @@ async function climate() {
 		.split('\n')
 		.filter((l) => l.trim() && !l.startsWith('#'))
 		.map((l) => {
-			const [, , , dd, fh, q, n] = l.split(',');
+			const [, ymd, hh, dd, fh, q, n] = l.split(',').map((x) => x.trim());
 			const cloud = num(n);
-			return { dd: num(dd), fh: num(fh), q: Math.max(num(q), 0) || 0, n: Number.isFinite(cloud) ? cloud : null };
+			// HH is the hour ending at HH UT: HH = 1 is 00–01 UT. t is the start of the hour, for the sun.
+			const t = Date.parse(`${ymd.slice(0, 4)}-${ymd.slice(4, 6)}-${ymd.slice(6, 8)}T00:00:00Z`) + (Number(hh) - 1) * 3600e3;
+			return { dd: num(dd), fh: num(fh), q: Math.max(num(q), 0) || 0, n: Number.isFinite(cloud) ? cloud : null, t };
 		});
 	const c = buildClimate(hours);
 	console.log(`  ${c.hours} hours, ${c.calm} calm or variable, ${c.bins.length} direction × stability bins`);
@@ -303,6 +306,18 @@ async function climate() {
 // ── Main ──
 
 async function main() {
+	if (process.argv.includes('--reclimate')) {
+		// Offline: recompute only the wind climate of the saved dataset from the cached KNMI rows
+		// (after a change to climate.js `pasquill`); everything else is kept as it is.
+		const dataset = JSON.parse(await readFile(SAVED, 'utf8'));
+		const before = dataset.climate.stability;
+		dataset.climate = await climate();
+		await writeFile(SAVED, JSON.stringify(dataset));
+		await mkdir(dirname(SERVED), { recursive: true });
+		await copyFile(SAVED, SERVED);
+		console.log(`  stability share before ${JSON.stringify(before)}\n  after  ${JSON.stringify(dataset.climate.stability)}`);
+		return;
+	}
 	if (!process.argv.includes('--fetch')) {
 		try {
 			await access(SAVED);

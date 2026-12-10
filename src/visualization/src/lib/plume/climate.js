@@ -10,28 +10,52 @@
 // ("unit fields"); any pollutant or choice of sectors is then a weighted sum of those.
 
 import { gridConcentration } from './gaussian.js';
+import { hourElevation } from './sun.js';
 
 /** @typedef {import('./gaussian.js').Stability} Stability */
 
 /**
+ * Below this sun elevation (degrees) the hour gets the night classes, whatever the radiation.
+ *
+ * Why: the simplified Pasquill table has three daytime columns, and its "slight insolation" is
+ * defined as a sun 15–35° high (Turner 1964); it has no column for a lower sun. The first version
+ * of `pasquill` called any hour with radiation above 0 W/m² daytime, so a January sunrise with a
+ * light wind came out B or C, while ERA5 put the lid at 20–40 m (a surface inversion). Mentor T,
+ * round 1 of the blackout ideation, asked for night classes up to about 15°.
+ *
+ * ASSUMED, and a choice between published rules [from memory, not looked up]: Turner's own
+ * method keeps the night classes only until one hour after sunrise and then gives a weak
+ * insolation (class C–D in a light wind); the US EPA solar-radiation/delta-T method gives D below
+ * 175 W/m². This 15° rule gives E or F instead. The ensemble (ensemble.js `possibleClasses`)
+ * keeps both readings: with the class unknown it allows the day classes from sunrise and the
+ * night classes up to this elevation.
+ */
+export const LOW_SUN = 15;
+
+/**
  * Pasquill stability class for one hour, from the Turner rules (US EPA). Daytime: wind speed
- * and incoming sunshine. Night: wind speed and cloud cover. Overcast is neutral at any hour.
- * Half classes (A–B, B–C, C–D) are taken as the more stable letter.
+ * and incoming sunshine. Night, and a sun lower than LOW_SUN: wind speed and cloud cover.
+ * Overcast is neutral at any hour. Half classes (A–B, B–C, C–D) are taken as the more stable
+ * letter.
  * @param {number} u10 wind at 10 m, m/s
  * @param {number} radiation global radiation, W/m² (0 at night)
  * @param {number | null} cloud cloud cover in eighths (9 = sky invisible), null if unknown
+ * @param {number} [elevation] sun elevation in the middle of the hour, degrees (sun.js
+ *   `hourElevation`). Without it the old rule applies, daytime when radiation > 0; every caller
+ *   in this repo passes it.
  * @returns {Stability}
  */
-export function pasquill(u10, radiation, cloud) {
+export function pasquill(u10, radiation, cloud, elevation) {
 	if (cloud === null || cloud === 8) return 'D';
 	const k = u10 < 2 ? 0 : u10 < 3 ? 1 : u10 < 5 ? 2 : u10 < 6 ? 3 : 4;
-	if (radiation > 0 && cloud !== 9) {
+	const day = elevation === undefined ? radiation > 0 : elevation >= LOW_SUN;
+	if (day && radiation > 0 && cloud !== 9) {
 		const strong = /** @type {Stability[]} */ (['A', 'B', 'B', 'C', 'C']);
 		const moderate = /** @type {Stability[]} */ (['B', 'B', 'C', 'D', 'D']);
 		const slight = /** @type {Stability[]} */ (['B', 'C', 'C', 'D', 'D']);
 		return (radiation > 600 ? strong : radiation > 300 ? moderate : slight)[k];
 	}
-	if (radiation > 0) return 'D'; // fog by day
+	if (day) return 'D'; // fog by day, or a high sun with no radiation recorded
 	const cloudy = /** @type {Stability[]} */ (['E', 'E', 'D', 'D', 'D']);
 	const clear = /** @type {Stability[]} */ (['F', 'F', 'E', 'D', 'D']);
 	return (cloud >= 4 ? cloudy : clear)[k];
@@ -48,8 +72,9 @@ const CLASSES = /** @type {Stability[]} */ (['A', 'B', 'C', 'D', 'E', 'F']);
  */
 
 /**
- * @param {{ dd: number, fh: number, q: number, n: number | null }[]} hours KNMI rows: DD (°, 0 calm, 990 variable),
- *   FH (0.1 m/s), Q (J/cm² per hour), N (eighths, or null)
+ * @param {{ dd: number, fh: number, q: number, n: number | null, t?: number }[]} hours KNMI rows: DD (°, 0 calm, 990 variable),
+ *   FH (0.1 m/s), Q (J/cm² per hour), N (eighths, or null), t start of the hour (ms, UTC) for the
+ *   sun's elevation (without it, `pasquill`'s old radiation > 0 rule)
  * @returns {Climate}
  */
 export function buildClimate(hours) {
@@ -63,7 +88,7 @@ export function buildClimate(hours) {
 	for (const h of hours) {
 		if (!Number.isFinite(h.dd) || !Number.isFinite(h.fh)) continue;
 		const u = Math.max(h.fh / 10, 0.5);
-		const s = pasquill(u, (h.q * 10000) / 3600, h.n);
+		const s = pasquill(u, (h.q * 10000) / 3600, h.n, h.t === undefined ? undefined : hourElevation(h.t));
 		const c = CLASSES.indexOf(s);
 		stab[s]++;
 		used++;

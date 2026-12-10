@@ -7,6 +7,7 @@
 	import { MEASURED_AS, TRAVEL_HOURS, episodeInWorker, isStagnant, metOf, samplePoints, summarise } from './episode.js';
 	import { CONE, median, traceSources } from './trace.js';
 	import { describe, envelopeInWorker, plausibleWeather, possibleClasses } from './ensemble.js';
+	import { KT } from './atis.js';
 
 	// The smog episode over Rotterdam: the map at one hour, the episode controls and impact on the
 	// left, the triage list and the check against measurements on the right. The hourly fields are
@@ -98,15 +99,19 @@
 		const hour = episode.hours[ps.hour];
 		const last = episode.hours[from];
 		const ageMin = (ps.hour - from) * 60;
+		// A wind heard on the ATIS and confirmed (BlackoutPanel) replaces the station's last reading
+		// from the hour it was heard; the class and lid stay unknown, the broadcast gives neither.
+		const h = ps.heard && ps.heard.hour >= from && ps.heard.hour <= ps.hour ? ps.heard : null;
+		const heard = h ? { direction: h.direction, u10: +(h.kt * KT).toFixed(2), ageMin: (ps.hour - h.hour) * 60, heard: true } : null;
 		/** @type {import('./ensemble.js').Knowledge} */
 		const know = {
-			wind: { direction: last.direction, u10: last.u10, calm: last.calm, ageMin },
-			stability: ageMin === 0 ? last.stability : null,
+			wind: heard ?? { direction: last.direction, u10: last.u10, calm: last.calm, ageMin },
+			stability: ageMin === 0 && !heard ? last.stability : null,
 			mix: null,
 			possible: possibleClasses(Date.parse(hour.t), dataset.origin.lon, dataset.origin.lat)
 		};
 		const plan = plausibleWeather(know);
-		return { from, last, ageMin, know, plan, desc: describe(plan) };
+		return { from, last, ageMin, heard, know, plan, desc: describe(plan) };
 	});
 	/** @type {{ field: Float32Array, votes: Uint16Array, peak: Float32Array } | null} */
 	let ens = $state.raw(null);

@@ -34,6 +34,8 @@
 		share: 0.5,
 		trace: /** @type {string | null} */ (null), // Luchtmeetnet station traced back to its sources
 		silentFrom: /** @type {number | null} */ (null), // blackout: hour from which station and lid are silent (ensemble.js)
+		// blackout: a wind heard on the airport's ATIS and confirmed by a person, at episode hour `hour`
+		heard: /** @type {{ hour: number, direction: number, kt: number, text: string } | null} */ (null),
 		// Low stacks: under a smog lid they, not the tall stacks, reach the ground.
 		curtail: /** @type {Record<string, boolean>} */ ({ logistics: true, metals: true, other: true })
 	});
@@ -60,6 +62,7 @@
 		ps.hour = to === 'replay' ? 47 : 0;
 		ps.trace = null;
 		ps.silentFrom = null;
+		ps.heard = null;
 		ps.after = false;
 		ps.stepping = false;
 	}

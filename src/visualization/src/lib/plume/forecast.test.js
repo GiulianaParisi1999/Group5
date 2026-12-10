@@ -71,3 +71,12 @@ test('the request asks for what the hours need, from now on', () => {
 	])
 		assert.ok(u.searchParams.get('hourly')?.includes(v));
 });
+
+test('a forecast hour at low sun keeps the night class (climate.js LOW_SUN)', () => {
+	// 10 Dec, 08:00–09:00 UTC (time stamp 09:00): the sun is a few degrees up, 40 W/m², clear, 1 m/s.
+	const e = forecastEpisode(
+		{ hourly: { time: ['2026-12-10T09:00'], wind_speed_10m: [1], wind_direction_10m: [90], shortwave_radiation: [40], cloud_cover: [0], boundary_layer_height: [60] } },
+		replay
+	);
+	assert.equal(e.hours[0].stability, 'F');
+});

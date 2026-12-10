@@ -2,6 +2,7 @@
 	import { localTime } from './episode.js';
 	import { SITE_TYPES } from './regional.js';
 	import { formatAge } from '../windsim/station.js';
+	import { parseAtis } from './atis.js';
 
 	// Blackout block of the smog panel: "inputs go silent now", then for the hour shown what the
 	// page still knows, the plausible weather it warns for (ensemble.js), and the sites ranked by
@@ -30,7 +31,33 @@
 
 	function silenceNow() {
 		ps.silentFrom = ps.hour;
+		ps.heard = null;
 		ps.stepping = false;
+	}
+
+	// The heard wind: an ATIS transcript pasted (from the offline speech-to-text on the laptop) or
+	// the numbers typed, read by atis.js, and confirmed by a person before the page uses it.
+	let atisText = $state('');
+	/** @type {ReturnType<typeof parseAtis> | null} */
+	let parsed = $state(null);
+	let dirIn = $state(/** @type {number | null} */ (null));
+	let ktIn = $state(/** @type {number | null} */ (null));
+	/** Sites in the list just before the heard wind was confirmed, to show the list shrink. */
+	let silentCount = $state(/** @type {number | null} */ (null));
+	function readAtis() {
+		parsed = parseAtis(atisText);
+		dirIn = parsed.dirDeg;
+		ktIn = parsed.speedKt;
+	}
+	let entryOk = $derived(typeof dirIn === 'number' && typeof ktIn === 'number' && Number.isFinite(dirIn) && Number.isFinite(ktIn) && dirIn >= 0 && dirIn <= 360 && ktIn >= 0);
+	function confirmHeard() {
+		if (!entryOk) return;
+		silentCount = result && !ps.heard ? result.sites.length : silentCount;
+		ps.heard = { hour: ps.hour, direction: Math.round(/** @type {number} */ (dirIn)) % 360, kt: /** @type {number} */ (ktIn), text: atisText.trim() };
+	}
+	function clearHeard() {
+		ps.heard = null;
+		silentCount = null;
 	}
 </script>
 
@@ -48,9 +75,15 @@
 		{:else}
 			<ul class="know">
 				<li>
-					<span class="b {blackout.ageMin === 0 ? 'ok' : 'held'}">{blackout.ageMin === 0 ? '● measured' : '◐ held'}</span>
-					Wind {blackout.last.calm ? 'calm' : dir(blackout.last.direction)}, {blackout.last.u10.toFixed(1)} m/s{blackout.ageMin ? `, ${formatAge(blackout.ageMin)} old` : ''}
-					→ warn for <b>{blackout.desc.wind}</b>, {blackout.desc.speed}
+					{#if blackout.heard}
+						<span class="b heard">◉ heard</span>
+						Wind {dir(blackout.heard.direction)}, {ps.heard.kt} kt ({blackout.heard.u10.toFixed(1)} m/s) from the ATIS, confirmed{blackout.heard.ageMin ? `, ${formatAge(blackout.heard.ageMin)} old` : ''}
+						→ warn for <b>{blackout.desc.wind}</b>, {blackout.desc.speed}
+					{:else}
+						<span class="b {blackout.ageMin === 0 ? 'ok' : 'held'}">{blackout.ageMin === 0 ? '● measured' : '◐ held'}</span>
+						Wind {blackout.last.calm ? 'calm' : dir(blackout.last.direction)}, {blackout.last.u10.toFixed(1)} m/s{blackout.ageMin ? `, ${formatAge(blackout.ageMin)} old` : ''}
+						→ warn for <b>{blackout.desc.wind}</b>, {blackout.desc.speed}
+					{/if}
 				</li>
 				<li>
 					<span class="b {blackout.know.stability ? 'ok' : 'gone'}">{blackout.know.stability ? '● measured' : '○ unknown'}</span>
@@ -61,6 +94,30 @@
 					Lid → <b>{blackout.desc.lid}</b>
 				</li>
 			</ul>
+			<details class="atis" open={!ps.heard}>
+				<summary>{ps.heard ? `Heard wind in use (since ${localTime(episode.hours[ps.heard.hour].t)})` : 'Heard a wind on the radio? (ATIS)'}</summary>
+				<textarea rows="3" bind:value={atisText} placeholder="Paste the ATIS transcript, e.g. … wind 270 degrees, 4 knots …"></textarea>
+				<div class="row">
+					<button onclick={readAtis} disabled={!atisText.trim()}>Read wind</button>
+					<label>from <input type="number" min="0" max="360" step="10" bind:value={dirIn} />°</label>
+					<label><input type="number" min="0" max="60" step="1" bind:value={ktIn} /> kt</label>
+				</div>
+				{#if parsed && parsed.dirDeg === null}
+					<p class="small warn">
+						{parsed.calm ? 'Calm heard: no direction, the cone stays open.' : parsed.variable ? 'Variable wind heard: no direction, the cone stays open.' : 'No wind found in the text. Type it, or the page keeps the held reading.'}
+					</p>
+				{:else if parsed}
+					<p class="small">Read: “{parsed.heard}”. Check it against what you heard, then confirm.</p>
+				{/if}
+				<div class="row">
+					<button class="confirm" onclick={confirmHeard} disabled={!entryOk}>I heard this: use it</button>
+					{#if ps.heard}<button onclick={clearHeard}>Forget heard wind</button>{/if}
+				</div>
+				<p class="small">
+					A heard wind is a 2-minute mean in whole knots and tens of degrees (magnetic, about 2° off true; not corrected). The page warns for ±20° and ±1 m/s around it (assumed),
+					widening again as it gets older. The class and lid stay unknown.
+				</p>
+			</details>
 			{#if !result}
 				<div class="progress" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin="0" aria-valuemax="100">
 					<i style:width={`${progress * 100}%`}></i>
@@ -73,6 +130,9 @@
 						.map(([t, k]) => `${k} ${(SITE_TYPES[t]?.plural ?? t).toLowerCase()}`)
 						.join(', ')}.
 				</p>
+				{#if ps.heard && silentCount !== null}
+					<p class="shrink">Heard wind: <b>{fmt(silentCount)} → {fmt(result.sites.length)}</b> sites.</p>
+				{/if}
 				{#if result.missed !== null && !episode.forecast}
 					<p class="check" class:bad={result.missed > 0}>
 						Check against the replay's real inputs (not known in a real blackout): they warn {fmt(truthWarned.length)} sites;
@@ -154,6 +214,61 @@
 	}
 	.b.gone {
 		background: #b3261e;
+	}
+	.b.heard {
+		background: #1565c0;
+	}
+	.atis {
+		margin: 0.3rem 0;
+		padding: 0.2rem 0.3rem;
+		border: 1px solid #c5d3e3;
+		border-radius: 4px;
+		background: #fff;
+	}
+	.atis summary {
+		cursor: pointer;
+		font-weight: 600;
+		color: #1565c0;
+	}
+	.atis textarea {
+		box-sizing: border-box;
+		width: 100%;
+		margin-top: 0.25rem;
+		font: inherit;
+	}
+	.atis .row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+		align-items: center;
+		margin-top: 0.25rem;
+	}
+	.atis input {
+		width: 3.6rem;
+		font: inherit;
+	}
+	.atis button {
+		font: inherit;
+		cursor: pointer;
+	}
+	.atis .confirm {
+		border: 1px solid #1565c0;
+		border-radius: 4px;
+		background: #1565c0;
+		color: #fff;
+	}
+	.atis .confirm:disabled {
+		opacity: 0.5;
+	}
+	.warn {
+		color: #b3261e;
+	}
+	.shrink {
+		margin: 0.3rem 0;
+		padding: 0.25rem 0.4rem;
+		border-radius: 4px;
+		background: #e3f0fc;
+		color: #0d3c6e;
 	}
 	.sum {
 		margin: 0.3rem 0;

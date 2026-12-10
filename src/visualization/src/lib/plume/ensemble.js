@@ -14,6 +14,10 @@
 
 import { gridConcentration } from './gaussian.js';
 import { sample } from './exposure.js';
+import { solarElevation } from './sun.js';
+import { LOW_SUN } from './climate.js';
+
+export { solarElevation };
 
 /** @typedef {import('./gaussian.js').Stability} Stability */
 /** @typedef {{ u10: number, direction: number, stability: Stability, mix?: number }} Met */
@@ -21,23 +25,51 @@ import { sample } from './exposure.js';
 /**
  * Direction cone half-width (degrees) against the age of the last reading (minutes), as a table
  * [age, half-width] with linear steps between rows.
- * MEASURED: the 95th percentile of the direction change at KNMI 344 over 1, 2, 3, 6, 12 and 24 h
- * in the stored January 2017 episode, hours where either end is calm left out
- * (`directionPersistence(hours, 0.95)`; the test recomputes it from the file). ASSUMED: 0° at
- * age 0 (the reading itself) and the full circle (180°) from 48 h. One stagnant winter episode
- * only; check against a full year when the data are stored.
+ * MEASURED: the 95th percentile of how far the wind direction at KNMI 344 turned after 1, 2, 3,
+ * 6, 12 and 24 h, over the ten years 2015–2024, for hours that start with a light wind (≤ 2 m/s,
+ * the smog case; about 20,000 pairs per lag, calm and variable hours left out). From
+ * data/plume/blackout-store.json `wind.persistence.lowWindStart` (scripts/blackout-store.js); the
+ * test recomputes this table from that file with `persistenceFromStore`. ASSUMED: 0° at age 0
+ * (the reading itself) and the full circle (180°) from 48 h.
+ * Before blackout round 2 the cone was the p95 of the January 2017 episode itself
+ * (80/90/110/120/160/160°), fitted and checked on the same 144 hours. This one is wider at
+ * every lag and does not come from the episode it is checked on (the episode is 144 of the
+ * 87,672 hours).
  * @type {[number, number][]}
  */
 export const PERSISTENCE = [
 	[0, 0],
-	[60, 80],
-	[120, 90],
-	[180, 110],
-	[360, 120],
+	[60, 90],
+	[120, 110],
+	[180, 120],
+	[360, 140],
 	[720, 160],
-	[1440, 160],
+	[1440, 170],
 	[2880, 180]
 ];
+
+/**
+ * A PERSISTENCE table from a blackout store: the `q` quantile of the turn per lag, never
+ * narrowing with age, 0 at age 0 and 180° from 48 h.
+ * @param {{ wind: { persistence: { quantiles: number[], [set: string]: any } } }} store blackout-store v1
+ * @param {number} [q] one of the store's quantiles, default 0.95
+ * @param {string} [set] 'lowWindStart' (default) or 'allHours'
+ * @returns {[number, number][]}
+ */
+export function persistenceFromStore(store, q = 0.95, set = 'lowWindStart') {
+	const p = store.wind.persistence;
+	const i = p.quantiles.indexOf(q);
+	if (i < 0) throw new Error(`the store has no quantile ${q}`);
+	/** @type {[number, number][]} */
+	const out = [[0, 0]];
+	let last = 0;
+	for (const row of /** @type {{ lagH: number, turnDeg: number[] }[]} */ (p[set])) {
+		last = Math.max(last, row.turnDeg[i]);
+		out.push([row.lagH * 60, last]);
+	}
+	out.push([2880, 180]);
+	return out;
+}
 
 /** Spacing of the ensemble directions, degrees, on a grid around the last reading. */
 export const DIRECTION_STEP = 10;
@@ -142,46 +174,63 @@ export function coneDirections(center, half, step = DIRECTION_STEP) {
 }
 
 /**
- * Sun elevation (degrees) at a time and place; a short NOAA-style approximation, good to about
- * a degree, enough to tell day from night.
- * @param {number} t ms since 1970 @param {number} lon @param {number} lat
- */
-export function solarElevation(t, lon, lat) {
-	const d = t / 86400000 - 10957.5; // days since 2000-01-01 12:00 UTC
-	const rad = Math.PI / 180;
-	const g = (357.529 + 0.98560028 * d) * rad;
-	const q = 280.459 + 0.98564736 * d;
-	const L = (q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * rad;
-	const e = (23.439 - 0.00000036 * d) * rad;
-	const dec = Math.asin(Math.sin(e) * Math.sin(L));
-	const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L));
-	const gmst = (18.697374558 + 24.06570982441908 * d) % 24;
-	const ha = (gmst * 15 + lon) * rad - ra;
-	return Math.asin(Math.sin(lat * rad) * Math.sin(dec) + Math.cos(lat * rad) * Math.cos(dec) * Math.cos(ha)) / rad;
-}
-
-/**
- * The Pasquill classes possible in the hour from `t` (ms) at a place: the day classes if the sun
- * is up at any moment of the hour, the night classes if it is down at any moment, both in the
- * hour of sunrise or sunset. Checked every 10 minutes.
+ * The Pasquill classes possible in the hour from `t` (ms) at a place. The day classes if the sun
+ * is up at any moment of the hour; the night classes if it is lower than climate.js LOW_SUN (15°)
+ * at any moment. Both when either can hold: around sunrise and sunset, and all day in midwinter,
+ * when the sun at Rotterdam stays below 15° from about November to early February. Wider than
+ * `pasquill` on purpose: the 15° rule is a choice (see LOW_SUN), and Turner's own rule gives day
+ * classes from an hour after sunrise. Checked every 10 minutes.
  * @param {number} t @param {number} lon @param {number} lat @param {number} [minutes] length of the hour
  * @returns {Stability[]}
  */
 export function possibleClasses(t, lon, lat, minutes = 60) {
 	let up = false;
-	let down = false;
+	let low = false;
 	for (let m = 0; m <= minutes; m += 10) {
-		if (solarElevation(t + m * 60000, lon, lat) > 0) up = true;
-		else down = true;
+		const e = solarElevation(t + m * 60000, lon, lat);
+		if (e > 0) up = true;
+		if (e < LOW_SUN) low = true;
 	}
-	if (up && down) return ['A', 'B', 'C', 'D', 'E', 'F'];
+	if (up && low) return ['A', 'B', 'C', 'D', 'E', 'F'];
 	return up ? [...DAY_CLASSES] : [...NIGHT_CLASSES];
+}
+
+/**
+ * A heard wind: the airport's ATIS broadcast, read off a transcript (atis.js) or typed, and
+ * confirmed by a person. Its own uncertainty, ASSUMED and not measured:
+ * - direction ±HEARD_HALF: ATIS gives the direction to 10° (±5°), in degrees magnetic (about 2°
+ *   off true at Rotterdam [general knowledge, not checked]), as a 2-minute mean, while the model
+ *   wants the wind of the hour (KNMI's hourly DD is a 10-minute mean). 20° covers the rounding and
+ *   the variation with room for the averaging; the 10-year table (PERSISTENCE) says the light
+ *   wind turns by up to 90° in an hour at p95, so this is only a fresh reading, not an hour-long one.
+ * - speed ±HEARD_SPEED m/s: ATIS gives whole knots (±0.26 m/s) as a 2-minute mean.
+ * As the broadcast gets older the cone widens like a held reading, never narrower than ±HEARD_HALF.
+ */
+export const HEARD_HALF = 20;
+export const HEARD_SPEED = 1;
+/** Direction grid of a heard wind, degrees: finer than DIRECTION_STEP, the cone is narrow. */
+export const HEARD_STEP = 5;
+
+/** @param {number} ageMin @param {[number, number][]} [table] */
+export const heardHalfWidth = (ageMin, table = PERSISTENCE) => Math.max(HEARD_HALF, coneHalfWidth(ageMin, table));
+
+/**
+ * Speeds for a heard wind of `u` m/s: u − HEARD_SPEED (not below 0.5), u, u + HEARD_SPEED; once the
+ * broadcast is older than 0, the held reading's light winds and spread as well.
+ * @param {number} u @param {number} ageMin
+ */
+export function heardSpeeds(u, ageMin) {
+	const own = [Math.max(0.5, u - HEARD_SPEED), Math.max(0.5, u), u + HEARD_SPEED];
+	const all = ageMin > 0 ? [...own, ...heldSpeeds(u)] : own;
+	return [...new Set(all.map((x) => +x.toFixed(2)))].sort((a, b) => a - b);
 }
 
 /**
  * What the page knows at one moment. Anything null is unknown.
  * @typedef {object} Knowledge
- * @property {{ direction: number, u10: number, calm?: boolean, ageMin: number } | null} wind the last reading and its age
+ * @property {{ direction: number, u10: number, calm?: boolean, ageMin: number, heard?: boolean } | null} wind the last reading
+ *   and its age. `heard`: read off the airport's ATIS (or typed) and confirmed by a person; then
+ *   `ageMin` is the age of the broadcast and the cone starts at the reading's own uncertainty
  * @property {Stability | null} stability
  * @property {number | null} mix the lid, m
  * @property {Stability[]} possible the classes possible at this hour when the class is unknown
@@ -196,9 +245,10 @@ export function possibleClasses(t, lon, lat, minutes = 60) {
  */
 export function plausibleWeather(k, { persistence = PERSISTENCE, step = DIRECTION_STEP } = {}) {
 	const w = k.wind;
-	const half = !w || w.calm ? 180 : coneHalfWidth(w.ageMin, persistence);
-	const directions = coneDirections(!w || w.calm ? 0 : w.direction, half, step);
-	const speeds = !w ? [...UNKNOWN_SPEEDS] : w.ageMin > 0 ? heldSpeeds(w.u10) : [w.u10];
+	const heard = !!w?.heard && !w.calm;
+	const half = !w || w.calm ? 180 : heard ? heardHalfWidth(w.ageMin, persistence) : coneHalfWidth(w.ageMin, persistence);
+	const directions = coneDirections(!w || w.calm ? 0 : w.direction, half, heard ? HEARD_STEP : step);
+	const speeds = !w ? [...UNKNOWN_SPEEDS] : heard ? heardSpeeds(w.u10, w.ageMin) : w.ageMin > 0 ? heldSpeeds(w.u10) : [w.u10];
 	const classes = k.stability ? [k.stability] : [...k.possible];
 	/** @type {(number | undefined)[]} */
 	const lids = k.mix === null || k.mix === undefined ? [...LIDS, undefined] : [k.mix];

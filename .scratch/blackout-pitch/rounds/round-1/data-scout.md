@@ -54,12 +54,15 @@ Two findings that change the design:
 
 1. **The lid ensemble misses the low end.** On low-wind winter nights the ERA5 mixing height
    has p10 40 m, p25 65 m, median 120 m, p90 372 m (n = 2,747). The current ensemble starts at
-   100 m. Proposal: **40, 65, 120, 220, 370 m** (the p10…p90 of that row). Whether a 40 m lid
+   100 m. Proposal: **40, 65, 120, 220, 370 m** (the p10…p90 of that row). **Withdrawn in
+   round 2:** 40 and 65 m are no-ops under the 100 m urban floor (`URBAN_MIN_MIX`) in `gaussian.js`. Whether a 40 m lid
    changes the low-stack vs. tall-stack ranking: not run by me; that is the test that matters.
 2. **In light wind, the wind turns much more than the 2017 episode showed.** Ten years, starting
-   at ≤ 2 m/s, p90 turn: 70° after 1 h, 90° after 3 h, 120° after 6 h, 140° after 12 h (episode:
-   40°/60°/90°). Proposal for the cone: half-width = this p90 for the age; past 12 h, all
-   directions. This makes the "warn wider, never less" rule wider, and backed by 20,000 cases.
+   at ≤ 2 m/s, p90 turn: 70° after 1 h, 90° after 3 h, 120° after 6 h, 140° after 12 h (an
+   episode-only comparison figure stood here; withdrawn in round 2 because it cannot be
+   reproduced). Proposal for the cone: half-width = this p90 for the age; past 12 h, all
+   directions. **Superseded in round 2:** the team cone is the 10-year low-wind **p95**
+   (90/110/120/140/160° at 1/2/3/6/12 h). This makes the "warn wider, never less" rule wider, and backed by 20,000 cases.
 
 Caveat: ERA5 mixing height is a reanalysis estimate on a ~30 km grid, not a measurement. The cache
 has no ERA5 values for Jan–Jun 2024 (nulls from Open-Meteo), so the full-year series is 2023.

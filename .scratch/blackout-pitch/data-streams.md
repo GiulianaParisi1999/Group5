@@ -14,11 +14,18 @@ facts during the hackathon.
 the demo uses (airport wind by voice, stored lid, stored wind statistics), name one adopter,
 decide the map. New rows: A6, A7. Rewritten: B1, C1, section D. New: section E (adopter).
 
+**Round 2.** Mentors: no new streams, no PMTiles; prove the offline chain. No row added. Changed:
+A7 and C1 (the ATIS chain run with the network denied, timed, six more voices: one silent wrong
+answer found), section D (the team cone is the 10-year low-wind **p95**; the 40/65 m lid proposal
+is withdrawn: no-op under the 100 m floor), section E (the control room's own words and its
+phone and pager path, assumed). New: section F (the offline demo checklist) and two small stored
+files, `data/blackout/knmi344-2017-01.csv` and `data/blackout/atis-whisper-cases.json`.
+
 ## The three streams the demo uses
 
 | Demo input | Stream | Live path in a blackout | Stored fallback | Status |
 | --- | --- | --- | --- | --- |
-| Wind | C1 ATIS voice → local Whisper → `atis-parse.js` | VHF airband receiver at the control room | A6 persistence cone, A1 climatology | pipeline works on a synthetic clip on this laptop (A7); real reception later |
+| Wind | C1 ATIS voice → local Whisper → parser (`src/lib/plume/atis.js`) → a person confirms | VHF airband receiver at the control room | A6 persistence cone (10-year low-wind p95), A1 climatology | chain runs with the network denied to the process, 1.4–3.4 s per clip on this laptop (A7, section F); real reception later |
 | Lid (mixing height) | none live | none (no blackout-proof source found) | A6 lid percentiles from ERA5 2015–2024 | have it (A6) |
 | Sites, sources, people | A2, A3 | not live | stored | have it |
 
@@ -32,7 +39,7 @@ decide the map. New rows: A6, A7. Rewritten: B1, C1, section D. New: section E (
 | A4 | Episode January 2017: 144 hours of KNMI weather + Luchtmeetnet NO2, SO2, PM10 at 11 Rijnmond stations [checked in repo] | KNMI, RIVM/DCMR (Luchtmeetnet), ERA5 via Open-Meteo | Shipped with the app | none | Already stored | Use as the replay/"drill" scenario in the demo | have it |
 | A5 | Afrikaanderwijk building footprints for the wind solver [checked in repo, `data/windsim/`] | 3DBAG (TU Delft) | Shipped with the app | none | Already stored | Not live | have it |
 | A6 | **Blackout store** `data/plume/blackout-store.json` (100 kB): (1) ERA5 mixing height p10/p50/p90 per month × UTC hour, 2015–2024; percentiles for all hours, low-wind hours (KNMI FH ≤ 2 m/s), low-wind nights, low-wind winter nights; (2) KNMI 344 wind-direction turn after 1–24 h, p50/p75/p90/p95, all hours and low-wind starts; (3) the full year 2023 hourly (direction, speed, mixing height) for testing fallbacks [checked: computed by `scripts/blackout-store.js` from the download cache] | KNMI (344), ECMWF/Copernicus ERA5 via Open-Meteo | File next to the app; build with `node scripts/blackout-store.js` (no network) | none (static) | Already stored | It gives the widths of the fallback cone and the bounds of the lid ensemble from data, not from a choice | have it (not yet copied into `static/`; wiring is the wind engineer's) |
-| A7 | **ATIS sample**: `data/blackout/atis-sample-synthetic.m4a` (106 kB, synthetic voice, labelled) + script + parser `scripts/atis-parse.js` (7 examples pass) | Team; wind from KNMI 344, 24 Jan 2017 07–08 UTC | File | none | Already stored | Demo stand-in for real reception, always labelled "synthetic" | have it |
+| A7 | **ATIS sample**: `data/blackout/atis-sample-synthetic.m4a` (106 kB, synthetic voice, labelled) + script + parser (now `src/lib/plume/atis.js`, CLI `scripts/atis-parse.js`, 7 examples pass). Round 2: `data/blackout/atis-whisper-cases.json`, six more whisper transcripts (other voices and winds, radio band + noise) with the safe answer per case; one (Indian-English voice, "two niner zero … gusting two two") comes out as **90°, gust 2 kt: a confident wrong wind**. **Licence:** the macOS licence allows system voices only for personal, non-commercial projects and excludes public sharing [checked: Apple SLA wording via search; current macOS text not read], so the m4a is for team tests only; for the pitch a team member reads `atis-sample.txt` into the laptop mic | Team; wind from KNMI 344, 24 Jan 2017 07–08 UTC | File | none | Already stored | Demo stand-in for real reception, always labelled "synthetic" or "read by a team member" | have it (clip for tests); pitch clip: tomorrow (a teammate's voice, 1 min) |
 
 ## B. Pre-store before the blackout (one-off download now, then offline)
 
@@ -47,7 +54,7 @@ decide the map. New rows: A6, A7. Rewritten: B1, C1, section D. New: section E (
 
 | # | What | Who runs it | How it reaches us without Internet | Latency | What we store beforehand | Fallback when silent | Status |
 |---|---|---|---|---|---|---|---|
-| C1 | Airport weather by voice: ATIS "Rotterdam Information", 128.565 MHz, **H24** [checked: LVNL eAIP EHRD AD 2.18 as quoted in search results; the eAIP page itself returned HTTP 403 to us]. The airport is open 24 h with air traffic control day and night; a night regime limits traffic 23:00–07:00 [checked: airport FAQ]. So the 06:00–08:00 school-run window is covered. Phrase: "Wind 270 degrees, 4 knots", "wind calm", "wind variable 3 knots", "gusting 25 knots", "variable between 240 and 300 degrees" [ICAO practice; ATIS wind is a 2-min mean in degrees magnetic, **assumed**, variation at Rotterdam about 1–2° E **assumed**] | LVNL (ATC), KNMI sensors at Rotterdam The Hague Airport | VHF airband receiver (an RTL-SDR or a scanner) at the control room; `whisper-cli` with `ggml-large-v3-turbo` (1.6 GB, on this laptop) transcribes in 1.7 s; `scripts/atis-parse.js` reads the wind [checked on a synthetic clip, A7] | ATIS updated about every 30 min or on change **[assumed]** | Speech model (1.6 GB) and parser on the laptop; the 128.565 frequency | Last ATIS value with its age; then the persistence cone from A6 | pipeline: have it (synthetic clip); live reception: later. **Whether ATIS stays on air in a global outage is [assumed]**: it is local radio, but its data chain inside the airport was not checked |
+| C1 | Airport weather by voice: ATIS "Rotterdam Information", 128.565 MHz, **H24** [checked: LVNL eAIP EHRD AD 2.18 as quoted in search results; the eAIP page itself returned HTTP 403 to us]. The airport is open 24 h with air traffic control day and night; a night regime limits traffic 23:00–07:00 [checked: airport FAQ]. So the 06:00–08:00 school-run window is covered. Phrase: "Wind 270 degrees, 4 knots", "wind calm", "wind variable 3 knots", "gusting 25 knots", "variable between 240 and 300 degrees" [ICAO practice; ATIS wind is a 2-min mean in degrees magnetic, **assumed**, variation at Rotterdam about 1–2° E **assumed**] | LVNL (ATC), KNMI sensors at Rotterdam The Hague Airport | VHF airband receiver (an RTL-SDR or a scanner) at the control room; `whisper-cli` 1.9.2 with `ggml-large-v3-turbo` (1.62 GB, on this laptop) transcribes; the parser reads the wind; a person confirms [checked round 2: clip → ffmpeg → whisper → parser → JSON with outbound network denied by `sandbox-exec`, 1.39–2.31 s wall time for the 24.5 s clip, 3 runs; Wi-Fi itself not switched off] | ATIS updated about every 30 min or on change **[assumed]** | Speech model (1.6 GB) and parser on the laptop; the 128.565 frequency | Last ATIS value with its age; then the persistence cone from A6 | pipeline: have it (synthetic clip); live reception: later. **Whether ATIS stays on air in a global outage is [assumed]**: it is local radio, but its data chain inside the airport was not checked |
 | C2 | KNMI automatic weather station 344 itself (10-min wind) | KNMI | Today it goes to KNMI De Bilt over KNMI's network **[assumed]**; in a blackout only reachable on site, through the airport | 10 min | Nothing | As C1 | later (needs an agreement with KNMI or the airport) |
 | C3 | Port hydro-meteo network: 44 sensors (wind speed, direction, visibility, tide), run with Rijkswaterstaat; DCMR is a listed user [checked: Port of Rotterdam / Maritime Executive] | Port of Rotterdam Authority + Rijkswaterstaat | Runs on the port's own IoT platform; whether that platform works without the public Internet is **[unknown]**. A city–port link (dedicated line, or a USB stick by courier) is the plausible path **[assumed]** | minutes if a link exists | Mast positions and heights (to place them in the model) | Mark mast as silent; use the remaining masts; no mast → A1/B2 | later (needs the port; ask the mentor if anyone knows the platform) |
 | C4 | AIS from ships, VHF 161.975 / 162.025 MHz | Ships (mandatory transponders); receivers anyone can run | RTL-SDR + `AIS-catcher` or similar, decoded on a laptop; no Internet needed **[checked in general knowledge, not tested by us]** | seconds | Ship-type emission factors (to turn positions and speeds into a moving NOx source) | Ships disappear → use the yearly shipping share as a constant (we do not have that number yet) | later (live); a recorded sample for the demo is possible only if one exists offline |
@@ -71,11 +78,11 @@ data (A6), not from one episode.
 | --- | --- | --- | --- | --- | --- | --- |
 | All hours (n ≈ 83,500) | 30° (50°) | 50° (70°) | 60° (80°) | 80° (110°) | 110° (140°) | 130° (160°) |
 | Starting with wind ≤ 2 m/s (n ≈ 19,600–20,300) | 70° (90°) | 80° (110°) | 90° (120°) | 120° (140°) | 140° (160°) | 150° (170°) |
-| 2017 episode only (wind engineer, round 1) | 40° | | 60° | 90° | | 150° |
-
-So in light wind (the smog case) the cone must be wider than the episode suggested: about ±90° at
-3 h and close to all directions by 12 h. Proposal: half-width = the low-wind p90 for the age;
-past 12 h, all directions. Calm or variable: 2.46% of hours (1,553 calm, 605 variable).
+**Team cone (round 2, agreed with Mentor T):** half-width = the **low-wind p95**, 90/110/120/140/160°
+at 1/2/3/6/12 h, past 12 h all directions. It is out of sample (ten years, not the 2017 episode it
+is checked on). The episode-only p90 figures quoted in round 1 are withdrawn: they cannot be
+reproduced. The wind engineer reads the table from `blackout-store.json` in code
+(`ensemble.js`, round 2, working tree). Calm or variable: 2.46% of hours (1,553 calm, 605 variable).
 
 **Lid.** ERA5 mixing height over Rotterdam, 2015–2024 **[computed, A6]**, metres:
 
@@ -87,11 +94,12 @@ past 12 h, all directions. Calm or variable: 2.46% of hours (1,553 calm, 605 var
 | Same, Dec–Feb | 2,747 | 30 | 40 | 65 | 120 | 220 | 372 | 480 |
 | 2017 episode (144 h) | 144 | | 25 | | 130 | | 395 | max 615 |
 
-Consequence: the current lid ensemble (100/150/200/300/400 m + class default) misses the low
-end. On a stagnant winter night a lid under 100 m is common (p25 = 65 m). Proposal: ensemble =
-the p10/p25/p50/p75/p90 of the stagnant-night row, **40, 65, 120, 220, 370 m**, plus the
-month × hour p10/p90 from A6 when the time is known. Whether a 40 m lid changes the low-stack
-vs. tall-stack ranking in our model was not run by me.
+Consequence, corrected in round 2: on a stagnant winter night ERA5 puts the lid under 100 m in
+more than a quarter of hours (p25 = 65 m), but the model floors every lid at
+`URBAN_MIN_MIX = 100 m` (`gaussian.js`), so 40 m and 65 m members are the same as 100 m. The
+round-1 proposal (40/65 m members) is **withdrawn**. Say the floor instead: "ERA5 says 20–40 m at
+the story hour; over a warm city we assume at least 100 m". Use the table for the top of the
+ensemble only (p90 372 m, so a 400 m member covers it).
 
 Caveat: ERA5 boundary-layer height is a reanalysis value at ~30 km grid, not a measurement; night
 values are known to be uncertain **[general knowledge, not checked against a ceilometer here]**.
@@ -117,6 +125,17 @@ website** (luchtmeetnet.nl). In a global Internet blackout the DCMR control room
 responsible but receives nothing. Our page is what that control room can still run. The pager
 (semafoon) and the phone are its outputs; whether they work without the Internet is **[assumed]**.
 
+Round 2, the control room's own words (Draaiboek Smog 2024, §2.3, read in the PDF text): the
+meldkamer "volgt de situatie, raadpleegt regelmatig de site van het LML". On an RIVM smog press
+message it alerts the province's duty department by **semafoon** (pager), tells Communication
+**by telephone**, forwards the message by e-mail to the GGDs, the other environmental services and
+a list of regional papers, radio and TV, and puts it on the DCMR website. Of these paths, pager
+and telephone do not need the public Internet **[assumed: national paging and telephony run on
+operators' own networks; not checked for DCMR]**; e-mail and the website do. A national backup
+for crisis bodies exists, the Noodcommunicatievoorziening (NCV, KPN), which lasts at least 4 h on
+copper and 8 h on fibre [checked: Veiligheidsregio Groningen letter, 2025]; **whether DCMR is an
+NCV participant is [unknown]**: no participant list found.
+
 ## Sources checked this round
 
 - EUMETSAT, EUMETCast flyer 2025 and DVB-S2 setup guide: https://www-cdn.eumetsat.int/files/2025-09/EUMETCast%20Flyer%202025.pdf , https://www-cdn.eumetsat.int/files/2020-04/pdf_eumetcast_dvbs2_setup_guide.pdf
@@ -129,3 +148,42 @@ responsible but receives nothing. Our page is what that control room can still r
 - Provincie Zuid-Holland, Draaiboek Smog 2024 (sections 2.1–2.3): https://www.zuid-holland.nl/publish/besluitenattachments/draaiboek-smog-2024/draaiboek-smog-2024.pdf
 - Rotterdam The Hague Airport, FAQ (open 24 h, night regime 23:00–07:00): https://www.rotterdamthehagueairport.nl/en/veelgestelde-vragen/general/
 - PMTiles extract sizes (Berlin example): https://pyviz-tutorial.readthedocs.io/en/latest/protomaps/extract.html ; CLI: https://docs.protomaps.com/pmtiles/cli
+- Rotterdam sunrise and noon altitude, January 2017 (almanac check for `scripts/sun-check.js`): https://www.timeanddate.com/sun/netherlands/rotterdam?month=1&year=2017
+- Apple macOS licence, system voices clause (older versions, via search): https://www.apple.com/legal/sla/docs/macOS1012TouchID.pdf
+- Veiligheidsregio Groningen, continuity of communication infrastructure (NCV 4 h / 8 h): https://veiligheidsregiogroningen.nl/app/uploads/2025/11/13.4.-Continuiteit-communicatie-infrastructuur-.pdf
+
+## F. Offline demo checklist (round 2)
+
+What must be on the laptop before the Internet goes, measured on this laptop on 2026-12-10.
+"Network denied" means `sandbox-exec` with outbound IP traffic denied to the process; the Wi-Fi
+was not switched off (that would also cut the agents off).
+
+| # | Item | Path | Size | Checked |
+| --- | --- | --- | --- | --- |
+| 1 | Built app (static) | `src/visualization/build/` | 25 MB, 146 files | `npm run build` (prebuild + vite) ran **with network denied**, exit 0, 5.0 s, on a copy of the working tree in the scratchpad (round-2 changes in progress included). Prebuild without `--fetch` only copies saved data, so it needs no network |
+| 2 | Saved data the prebuild copies | `data/plume/rotterdam.json` (528 kB), `episode-2017-01.json` (24 kB), `osm-care.json`, `data/windsim/` | < 10 MB | read in the scripts: no fetch without `--fetch` |
+| 3 | Node and the build tools (only to rebuild) | node v26.13.1, `src/visualization/node_modules/` | 333 MB | present |
+| 4 | A static server for `build/` | e.g. `python3 -m http.server` (Python 3.12.7 present) or `npx vite preview` | — | **not run by me** (no servers this round) |
+| 5 | Speech model | `~/.cache/whisper/ggml-large-v3-turbo.bin` | 1,624,555,275 B (1.6 GB), sha256 `1fc70f77…e2bc69` | used offline |
+| 6 | Speech binary | `/opt/homebrew/bin/whisper-cli` → `whisper.cpp 1.9.2` + `libggml` (Homebrew) | 8.5 MB (+ ggml libs) | used offline |
+| 7 | Audio conversion | `/opt/homebrew/bin/ffmpeg` | 51 MB | used offline |
+| 8 | The clip | `data/blackout/atis-sample-synthetic.m4a` (tests only) or a teammate's recording (pitch) | 106 kB | chain 1.39–2.31 s, network denied |
+| 9 | Parser | `src/lib/plume/atis.js`, CLI `scripts/atis-parse.js` | small | `--test` 7/7 |
+| 10 | Printed call sheet | paper | — | not made yet (Ideator A) |
+
+**What still needs the Internet in the built app** (strings found in `build/`): `tiles.openfreemap.org`
+(the base style in `MapLibreMap.svelte`, `PlumeMap.svelte`, `WindMap.svelte`: the map goes blank
+offline until the GeoJSON-only style lands); `api.open-meteo.com` (the 72 h forecast mode on
+/smog: must fail quietly and fall back); `unpkg.com`, `www.gstatic.com`,
+`raw.githubusercontent.com` (loaders.gl and Draco decoder CDNs), `api.cesium.com`,
+`3dbag.fsn1.your-objectstorage.com`, `www.3drotterdam.nl` (the 3D page). Skip /plume3d in the
+blackout demo. Other URLs in the build are links in text (sources, licences), not fetched.
+
+The command chain for the clip, as run:
+
+```sh
+ffmpeg -loglevel error -y -i data/blackout/atis-sample-synthetic.m4a -ar 16000 -ac 1 atis16.wav
+whisper-cli -m ~/.cache/whisper/ggml-large-v3-turbo.bin -l en -nt -np -f atis16.wav \
+  | node src/visualization/scripts/atis-parse.js
+```
+

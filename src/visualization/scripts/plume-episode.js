@@ -4,6 +4,7 @@
 //
 //   node scripts/plume-episode.js --fetch   download (KNMI, Open-Meteo ERA5, Luchtmeetnet)
 //   node scripts/plume-episode.js           copy the saved episode into static/ (no network)
+//   node scripts/plume-episode.js --reclass recompute the stability classes from the cache (no network)
 //
 // Saved in data/plume/episode-2017-01.json (repo root), served from static/plume/. Downloads are
 // cached in .cache/plume/ like scripts/plume-data.js.
@@ -16,6 +17,7 @@ import { mkdir, readFile, writeFile, copyFile, access } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pasquill } from '../src/lib/plume/climate.js';
+import { hourElevation } from '../src/lib/plume/sun.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
@@ -147,6 +149,26 @@ async function measurements() {
 }
 
 async function main() {
+	if (process.argv.includes('--reclass')) {
+		// Offline: recompute only the stability column of the saved episode from the cached KNMI
+		// rows (after a change to climate.js `pasquill`), with the speed as stored. Everything else
+		// (wind, lid, measurements) is kept as it is.
+		const saved = JSON.parse(await readFile(SAVED, 'utf8'));
+		const met = await knmi();
+		const changed = [];
+		saved.hours = saved.hours.map((/** @type {any[]} */ row, /** @type {number} */ k) => {
+			const h = met[k];
+			if (!h) throw new Error(`KNMI hour ${k} missing in the cache`);
+			const stability = pasquill(Number(row[2]), (h.q * 10000) / 3600, h.n, hourElevation(t0 + k * 3600e3));
+			if (stability !== row[3]) changed.push(`${row[0]} ${row[3]}→${stability}`);
+			return [row[0], row[1], row[2], stability, ...row.slice(4)];
+		});
+		await writeFile(SAVED, JSON.stringify(saved));
+		await mkdir(dirname(SERVED), { recursive: true });
+		await copyFile(SAVED, SERVED);
+		console.log(`  ${changed.length} of ${saved.hours.length} hours changed class:\n  ${changed.join('\n  ')}`);
+		return;
+	}
 	if (!process.argv.includes('--fetch')) {
 		try {
 			await access(SAVED);
@@ -180,7 +202,7 @@ async function main() {
 		const calm = h.dd === 0 || h.dd === 990 || !Number.isFinite(h.dd);
 		if (!calm) lastDir = h.dd % 360;
 		const u10 = Math.max((h.fh || 0) / 10, 0.5);
-		const stability = pasquill(u10, (h.q * 10000) / 3600, h.n);
+		const stability = pasquill(u10, (h.q * 10000) / 3600, h.n, hourElevation(t0 + k * 3600e3));
 		const m = mix[k] ?? 300;
 		return [new Date(t0 + k * 3600e3).toISOString().slice(0, 13) + ':00Z', lastDir, +u10.toFixed(1), stability, Math.round(m), calm ? 1 : 0];
 	});

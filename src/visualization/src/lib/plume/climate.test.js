@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildClimate, combine, pasquill, rose, unitFields } from './climate.js';
+import { LOW_SUN, buildClimate, combine, pasquill, rose, unitFields } from './climate.js';
+import { hourElevation } from './sun.js';
 
 const close = (/** @type {number} */ a, /** @type {number} */ b, rel = 0.01) =>
 	assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${a} is not within ${rel * 100}% of ${b}`);
@@ -56,4 +57,32 @@ test('the climate counts hours per direction and stability, and spreads calms ev
 	const r = rose(c.bins, 4);
 	// Of four sectors (N, E, S, W), 230° is nearest to west (270°).
 	assert.equal(r.indexOf(Math.max(...r)), 3);
+});
+
+test('Pasquill at low sun: night classes until the sun is 15° up; the story hour is stable, not C', () => {
+	// Tue 24 Jan 2017 07:00–08:00 UTC at KNMI 344: 2 m/s, 6/8 cloud, 6 W/m², sun about −1° mid-hour.
+	const e = hourElevation(Date.parse('2017-01-24T07:00Z'));
+	assert.ok(e < 0 && e > -3, `${e}`);
+	assert.equal(pasquill(2, 6, 6), 'C'); // the old rule: any radiation is daytime
+	assert.equal(pasquill(2, 6, 6, e), 'E');
+	// 09:00–10:00 UTC, 1 m/s, clear, 158 W/m², sun about 12°: F, not B.
+	assert.equal(pasquill(1, 158, 0, hourElevation(Date.parse('2017-01-24T09:00Z'))), 'F');
+	assert.equal(pasquill(1, 158, 0, LOW_SUN - 0.1), 'F');
+	assert.equal(pasquill(1, 158, 0, LOW_SUN), 'B');
+	// A high sun is unchanged, and overcast stays neutral at any elevation.
+	assert.equal(pasquill(1.5, 700, 2, 55), 'A');
+	assert.equal(pasquill(1.5, 30, 8, 5), 'D');
+	// Midsummer noon at Rotterdam: about 61° up.
+	assert.ok(hourElevation(Date.parse('2017-06-21T11:00Z')) > 60);
+});
+
+test('the climate uses the hour\'s sun when the rows carry a time', () => {
+	// The same clear, light-wind hour with a little radiation, at 07:00 UTC on 24 January (sun
+	// below the horizon at mid-hour) and at 11:00 UTC on 21 June (sun about 61° up).
+	const row = { dd: 270, fh: 15, q: 2, n: 1 };
+	const winter = buildClimate([{ ...row, t: Date.parse('2017-01-24T07:00Z') }]);
+	const summer = buildClimate([{ ...row, t: Date.parse('2017-06-21T11:00Z') }]);
+	assert.equal(winter.stability.F, 1);
+	assert.equal(summer.stability.B, 1);
+	assert.equal(buildClimate([row]).stability.B, 1); // no time: the old rule
 });

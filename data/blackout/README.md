@@ -5,13 +5,15 @@ Small files for the blackout demo. Owner: data scout (blackout ideation, round 1
 | File | What | Source | Licence |
 | --- | --- | --- | --- |
 | `atis-sample.txt` | Script of a **synthetic** ATIS broadcast in the usual ICAO order | Written by the team. The wind (270°, 4 kt ≈ 2 m/s) is the measured KNMI 344 hour 07:00–08:00 UTC on 24 Jan 2017 from `data/plume/episode-2017-01.json`. **Visibility, cloud, temperature, dew point and QNH are illustrative and not measured.** Runway 24 and transition level 50 are plausible values, not checked. | Team work |
-| `atis-sample-synthetic.m4a` | The script spoken by the macOS `say` voice "Daniel" (en_GB), 24.5 s, AAC 32 kbit/s, 106 kB. **Not a recording of the real ATIS.** | Generated offline on the team laptop | Apple system voice output; use in a non-commercial hackathon demo **[assumed fine, licence terms not checked]** |
+| `atis-sample-synthetic.m4a` | The script spoken by the macOS `say` voice "Daniel" (en_GB), 24.5 s, AAC 32 kbit/s, 106 kB. **Not a recording of the real ATIS.** | Generated offline on the team laptop | Apple system voice output. **Round 2:** the macOS licence lets system voices be used only for personal, non-commercial projects and excludes public sharing (wording of Apple's SLA, older versions, seen via search; the current macOS text not read). So: **team tests only, do not play it in the pitch or publish it.** For the pitch, a team member reads `atis-sample.txt` (label: "read by a team member, not a real broadcast") |
+| `knmi344-2017-01.csv` | KNMI station 344 hourly rows for January 2017 (DD, FH, Q, N), unchanged, with KNMI's header (station 4.447° E, 51.962° N; slot HH runs from HH-1 to HH UT). 9 kB. For the stability (low-sun) fix and `scripts/sun-check.js`, so they work without the git-ignored download cache | Copied offline from `src/visualization/.cache/plume/knmi-344-2017-01.json` (KNMI hourly data service) | KNMI open data **[licence as published by KNMI; not re-checked this round]** |
+| `atis-whisper-cases.json` | Six whisper transcripts of ATIS-style clips (other voices and winds, 300–3000 Hz band + white noise), each with what a never-guessing parser should return. Audio not kept. Case 4 is a confident wrong wind today (90° for "two niner zero") | Generated offline on the team laptop, round 2, network denied to the process | Team work; the transcripts contain no Apple audio |
 
 ## The offline chain, as run on the team laptop (2026-12-10)
 
 ```sh
 ffmpeg -i data/blackout/atis-sample-synthetic.m4a -ar 16000 -ac 1 atis16.wav
-whisper-cli -m ~/.cache/whisper/ggml-large-v3-turbo.bin -l en -nt -f atis16.wav \
+whisper-cli -m ~/.cache/whisper/ggml-large-v3-turbo.bin -l en -nt -np -f atis16.wav \
   | node src/visualization/scripts/atis-parse.js
 # → { "info": "kilo", "time": "0655", "dirDeg": 270, "speedKt": 4, "speedMs": 2.1, ... }
 ```
@@ -25,6 +27,7 @@ Transcript (whisper-cli, ggml-large-v3-turbo, 1.7 s wall time):
 With a 300–3000 Hz band-pass and white noise added (mean level −26 dB), the wind line still
 came out as "Wind 270 degrees. 4 knots" (other words degraded: "Runway in U24", "Viewpoint").
 
-Not checked: transcription of a real ATIS recording, real VHF reception at a city office, any
-run with the Wi-Fi switched off (the binaries are local and make no network call, but we did not
+Round 2: the same chain ran with outbound network denied to the process (`sandbox-exec`), three
+runs, 1.39–2.31 s wall time, same JSON. Not checked: transcription of a real ATIS recording, real
+VHF reception at a city office, a run with the Wi-Fi itself switched off (the binaries are local and make no network call, but we did not
 prove it with the network off). The model file is 1.6 GB and must be on the laptop beforehand.

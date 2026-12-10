@@ -6,6 +6,7 @@
 // (climate.js `pasquill`), the lid from the forecast boundary-layer height.
 
 import { pasquill } from './climate.js';
+import { hourElevation } from './sun.js';
 
 /** Hours of forecast shown. */
 export const FORECAST_HOURS = 72;
@@ -50,12 +51,16 @@ export function forecastEpisode(d, replay, fetched = new Date().toISOString()) {
 			const cover = h.cloud_cover?.[k];
 			const octas = Number.isFinite(cover) ? Math.round(cover / 12.5) : null;
 			const radiation = h.shortwave_radiation?.[k] ?? 0;
+			const iso = t.length === 16 ? `${t}Z` : t;
+			// Open-Meteo's radiation is the mean of the hour before the time stamp [from its docs, not
+			// re-checked], so the sun is taken in the middle of that hour.
+			const elevation = hourElevation(Date.parse(iso) - 3600e3);
 			return {
 				k,
-				t: t.length === 16 ? `${t}Z` : t,
+				t: iso,
 				direction: lastDir,
 				u10: +u10.toFixed(1),
-				stability: pasquill(u10, radiation, octas),
+				stability: pasquill(u10, radiation, octas, elevation),
 				mix: Math.round(lastMix),
 				calm: !(speed >= CALM)
 			};
