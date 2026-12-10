@@ -1,11 +1,14 @@
 <script>
 	import { LAWSON, HEAT_RANGE, heatColor, plumeColor } from './overlays.js';
 	import { TRAFFIC } from './pollution.js';
+	import StationFeed from './StationFeed.svelte';
 
 	// Floats over the map: the wind controls, overlay toggles and their legends.
 	let { ws, info, onreset } = $props();
 	let live = $derived(ws.mode === 'live');
 	let open = $state(true);
+	// Wind from the station feed (fallback chain) instead of the sliders.
+	let station = $state(false);
 
 	const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 	let compass = $derived(COMPASS[Math.round(ws.direction / 45) % 8]);
@@ -41,13 +44,14 @@
 			</div>
 			<p class="note">Coarse 5 m lattice Boltzmann on your GPU. Turning the wind re-solves the flow live; speed only scales it.</p>
 		{/if}
+		<StationFeed {ws} bind:active={station} />
 		<label class="row">
 			<span>Direction <b>{ws.direction}° {compass}</b></span>
-			<input type="range" min="0" max="359" step="1" bind:value={ws.direction} />
+			<input type="range" min="0" max="359" step="1" bind:value={ws.direction} disabled={station} />
 		</label>
 		<label class="row">
 			<span>Speed at 10 m <b>{ws.speed.toFixed(1)} m/s</b></span>
-			<input type="range" min="0.5" max="15" step="0.5" bind:value={ws.speed} />
+			<input type="range" min="0.5" max="15" step="0.5" bind:value={ws.speed} disabled={station} />
 		</label>
 		{#if !live}
 			<label class="row">
