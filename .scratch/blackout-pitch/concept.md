@@ -1,32 +1,33 @@
 # Concept · Group 5, AIR × AI, Rotterdam
 
-This is the current version, after round 7. The documenter owns it.
+This is the current version, after round 8. The documenter owns it.
 
-**State at round 7 (06:05).** `src/visualization` is **frozen** (91 tests pass, re-run by Mentor
-T at 06:03; svelte-check 0 errors, 9 warnings). The script is **final** (Ideator A): **cut 1 is
-taken** ("one caller, ninety minutes" is not spoken), and beat 3b types **one string**, the
-checklist's `Wind to niner 0 degrees, 4 knots`. Ideator A's **slide table** maps every script line
-to a slide (S1–S5) or the app (APP); Mentor J's two slide rulings are applied below (slide 3 title,
-slide 5 without the 95%). The checklist now has **B0** (deck build and PDF, online), **B11**
-(`heard-150.png`) and **B12** (deck ↔ `/smog` offline, timed).
+**State at round 8 (06:10, the gate).** Nothing a juror will see changed in round 8, and the team
+reported that honestly. `src/visualization` is **frozen** (91 tests pass, re-run by Mentor T at
+06:10; svelte-check 0 errors, 9 warnings, engineer). The script is **final** (Ideator A): cut 1
+taken, one typed string in 3b (`Wind to niner 0 degrees, 4 knots`). Ideator A confirmed that the
+slide table below matches her round-7 table with Mentor J's two rulings applied (slide 3 title,
+slide 5 without the 95%). The checklist's **B12** now serves the deck with the Vite already
+installed in `src/visualization` (`vite/8.4.2`, on 127.0.0.1:4174), so it no longer needs
+`python3`; **B0** now opens the exported PDF in Preview.
 
-**The pitch deck in `src/slides/pitch/` does not exist** (fifth round). Nobody has built,
-exported or opened it, online or offline. This documentation step was again limited to the round
-log, this file and the ideation deck, and installing packages was not allowed; the deck goes to
-the final step, with its full text and setup in "Pitch deck" below. **No human step is done and
-no owner is named.**
+**Deck status: NOT BUILT.** `src/slides/pitch/` does not exist (sixth round; checked with `ls` at
+06:11). Nobody has built, exported or opened a pitch deck, online or offline. This documentation
+step was limited to the round log, this file and the ideation deck, without installing packages,
+so the deck again goes to the final step, with its full text and setup in "Pitch deck" below.
+**Human steps: 0 of 4 done. Owners: none named** (all seven names blank).
 
 **Say "Wi-Fi is off" only after step B.** Say "printed from this build" only after step D. Say a
 timing only after step C. If step C is over 4:15, take cut 2 without discussion.
 
-**FOUR HUMAN TASKS, EACH WITH A NAMED OWNER. NO AGENT CAN DO THESE.** At round 7 (data scout,
-06:02; both mentors, 06:03): none done, no owner named. They are the **first task tomorrow**,
+**FOUR HUMAN TASKS, EACH WITH A NAMED OWNER. NO AGENT CAN DO THESE.** At round 8 (data scout;
+both mentors, 06:10): none done, no owner named. They are the **first task tomorrow**,
 before any run-through, in this order, with the names written here.
 
 | Slot | **Task** | **Owner** | **Done?** |
 | --- | --- | --- | --- |
 | A | **Record the 260° clip** (`atis-clip.sh record 40`, then `run`; the text says "time zero six five five"). A teammate reads it, consents, and clicks Allow on the microphone prompt. `run` puts the transcript on the clipboard: copy nothing else before step B. Keep the transcript, the clip length and the offline time. | **______** | **not done** |
-| B | **One run with Wi-Fi physically off** on the stage laptop. **B0, online first:** `(cd src/slides/pitch && npm install && npm run build)`, then `npm run export` (PDF `slides-export.pdf`), PDF to a USB stick; check that the server for B12 needs no network (T: `python3 --version` prints a version, or serve with Vite preview). Then the app: `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort`, the `curl -sI` MIME check, `/smog` at the story hour. Held → **type** `Wind to niner 0 degrees, 4 knots` → refusal → clear → ⌘V the real transcript → confirm → heard. Zoom about 150%, readable from about 5 m; write the zoom down. Heard VOI line has no count. **Print phone page** reachable by one scroll. Time beat 3b. **B11:** save the heard screenshot at stage zoom as `data/blackout/heard-150.png`. **B12:** with Wi-Fi off, open the deck from `dist/` on 127.0.0.1:4174, switch to `/smog` and back once, write the seconds; if the deck is blank, open the PDF. | **______** | **not done** |
+| B | **One run with Wi-Fi physically off** on the stage laptop. **B0, online first:** `(cd src/slides/pitch && npm install && npm run build)`, then `npm run export` (PDF `slides-export.pdf`), PDF to a USB stick; `open -a Preview src/slides/pitch/slides-export.pdf`, every slide there? (`export` needs `playwright-chromium`, a download: do it online, T). Then the app: `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort`, the `curl -sI` MIME check, `/smog` at the story hour. Held → **type** `Wind to niner 0 degrees, 4 knots` → refusal → clear → ⌘V the real transcript → confirm → heard. Zoom about 150%, readable from about 5 m; write the zoom down. Heard VOI line has no count. **Print phone page** reachable by one scroll. Time beat 3b. **B11:** save the heard screenshot at stage zoom as `data/blackout/heard-150.png`. **B12:** with Wi-Fi off, serve the deck's `dist/` with the installed Vite (`src/visualization/node_modules/.bin/vite preview src/slides/pitch --outDir dist --host 127.0.0.1 --port 4174 --strictPort`, repo root), open it, switch to `/smog` and back once, write the seconds; if the deck is blank, open the PDF. | **______** | **not done** |
 | D | **Print both sheets** from B's build: **Print broadcast page (by wijk)** in the held state, **Print phone page** in the heard state. Check the print preview first: one sheet per page, stamp visible. Also print A's stopwatch sheet (with the two switch boxes) for the step-C person. | **______** | **not done** |
 | C | **Read the final script aloud once with a stopwatch**, with the slides and the app, the laptop driver doing the real keystrokes and both switches. Limit **4:15** (255 s). Over 4:15: take cut 2. | **______** | **not done** |
 
@@ -222,7 +223,7 @@ M weathers", never a health level.
 
 | Question from the brief | Answer | Status |
 | --- | --- | --- |
-| **What runs locally** | The production build, served on the laptop with `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort`. In the browser: plume model, ensemble (Web Worker), triage, tracing, VOI, the two sheets, and the tile-free map (our own CBS wijk outlines, PDOK credit on the map). Natively on the same laptop: `whisper-cli` with `ggml-large-v3-turbo`, ffmpeg, the parser and `pbcopy` (`atis-clip.sh run`). **The pitch deck** must also run locally: built to static `dist/` (hash routing, so a reload survives a plain file server) and exported to a PDF while online (B0), served on 127.0.0.1:4174 (B12), never `slidev dev`; the PDF in Preview is the zero-server fallback. | Served page: **41 requests, all to 127.0.0.1** (engineer, round 5). **Wi-Fi has never been physically off** (step B). The ATIS chain ran network-denied on synthetic voices (round 3: four runs, 260°/4 kt in 1.35–1.45 s, `atis-pitch-260-synthetic-runs.json`); **no teammate clip exists** (step A). **The pitch deck does not exist** (round 7); Slidev is not installed here. B12's `python3 -m http.server` can be an installer stub on a Mac without Command Line Tools, which needs the network (T, round 7): check in B0 or serve with Vite preview **[assumed, not run]**. `slidev export` needs `playwright-chromium`, a download (B0, online) **[assumed from Slidev docs]**. |
+| **What runs locally** | The production build, served on the laptop with `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort`. In the browser: plume model, ensemble (Web Worker), triage, tracing, VOI, the two sheets, and the tile-free map (our own CBS wijk outlines, PDOK credit on the map). Natively on the same laptop: `whisper-cli` with `ggml-large-v3-turbo`, ffmpeg, the parser and `pbcopy` (`atis-clip.sh run`). **The pitch deck** must also run locally: built to static `dist/` (hash routing, so a reload survives a plain file server) and exported to a PDF while online (B0), served on 127.0.0.1:4174 by the Vite already installed in `src/visualization` (B12, round 8), never `slidev dev`; the PDF in Preview is the zero-server fallback. | Served page: **41 requests, all to 127.0.0.1** (engineer, round 5). **Wi-Fi has never been physically off** (step B). The ATIS chain ran network-denied on synthetic voices (round 3: four runs, 260°/4 kt in 1.35–1.45 s, `atis-pitch-260-synthetic-runs.json`); **no teammate clip exists** (step A). **The pitch deck does not exist** (round 8, sixth round); Slidev is not installed here. B12 now uses `vite preview` (`vite/8.4.2`, `--version` and `--help` checked by the scout and T); whether it serves a Slidev `dist/` correctly, and survives a reload, is **[assumed, not run]**. It reads any `vite.config.*` in `src/slides/pitch/`, so the deck must have none (T). `slidev export` needs `playwright-chromium`, a download (B0, online) **[assumed from Slidev docs]**; without it there is no zero-server fallback. |
 | **What data is stored** | In the app: 94 industrial sources, 19,890 CBS squares, 1,369 sensitive sites, the 2017 episode, KNMI 344 2015–2024. `data/plume/blackout-store.json` (235 kB): lid percentiles, the 10-year wind-turn table, the 2023 series, the direction × speed climatology by month × UTC hour. `data/blackout/`: `cbs-wijken-2024.geojson` (211 wijken, CC BY 4.0 via PDOK), `site-wijk.json`, `knmi344-2017-01.csv`, `atis-whisper-cases.json`, `atis-pitch-260.txt` (0655), `stage-checklist.md`. `data/plume/story-hour.json` (about 511 kB): the cached demo hour with three envelopes (silent, held, heard). | The cache is wired: held and heard at the story hour in about 50 ms (round 4); 16 ms from click to the heard line (round 5, cache hit). Any other hour computes live (6.7 s measured under load). A `planKey` test guards against a stale cache. |
 | **When sensors or services go silent** | **Wind direction:** every direction in a cone around the last reading. Held: the 10-year light-wind p95 cone aged to the end of the hour (±110/120/126.7/143.3/170.4° at 1/2/3/6/24 h; 94.6–98.1% out of sample on 2023 for the base cone). Heard: aged to the end of the hour (about ±92–95°), order weighted toward the heard value. No reading: all 36 directions. **Speed:** the ladder 0.5/1/2/u/u+2 m/s. **Class:** the classes allowed by the sun's elevation (C–F at the story hour). **Lid:** 100/150/200/300/400 m plus the class default, floored at 100 m, and we say so. **No direction:** no phone ranking, broadcast page only. **Misheard direction:** refused with a reason. **Airport radio down too:** the page stays where it is; any wind a person reads from any source goes in the same box. | All in code and tested (91 tests; `test:slow` 3 of 3). **True weather hidden in blackout mode:** header "Weather: not known to the room", truth column folded, the replay-truth check and the residents timeline in closed `<details>`, the "Stagnant" badge hidden. Forecast mode (Open-Meteo) must fail quietly (not re-checked). |
 | **What is client-side** | Everything at run time, with no server logic. Whisper runs natively, outside the browser, and we say so. | `/smog` uses the offline style. Still remote: OpenFreeMap on `/plume`, `/plume3d`, `/windsim`; `api.open-meteo.com` (forecast mode); loaders.gl/Draco and Cesium/3DBAG CDNs (`/plume3d`). All outside the demo. |
@@ -234,10 +235,12 @@ M weathers", never a health level.
 
 1. Online, once (B0): `(cd src/slides/pitch && npm install && npm run build)` → `dist/`;
    `(cd src/slides/pitch && npm run export)` → `slides-export.pdf`; open the PDF in Preview; copy
-   it to a USB stick. Check `python3 --version` prints a version (or use Vite preview for B12).
+   it to a USB stick. (`export` needs `playwright-chromium`, a download: online only.)
    `npm run build` in `src/visualization`.
 2. `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort`; `curl -sI` on the worker
-   `.mjs` (must be `text/javascript`). Serve the deck's `dist/` on 127.0.0.1:4174 (B12).
+   `.mjs` (must be `text/javascript`). Serve the deck's `dist/` on 127.0.0.1:4174 with
+   `src/visualization/node_modules/.bin/vite preview src/slides/pitch --outDir dist --host 127.0.0.1 --port 4174 --strictPort`
+   (repo root; B12).
 3. Turn the Wi-Fi off, visibly (only if step B was done by a person). Open the deck on slide 1 and
    `/smog` in a second tab; switch between them once. In `/smog`, move the clock to 05:00, "Inputs
    go silent at this hour", then to the 08:00 hour (the cached hour, held 3 h). Browser zoom as
@@ -250,7 +253,7 @@ the laptop) · laptop driver ______ (the step-B person: slides, both switches, t
 confirm, scroll) · sheet holder ______ (the step-D person: sheet 1 in 3a, sheet 2 in 3c, sheet 2
 to a juror in beat 4).
 
-**Not rehearsed.** No clip, no Wi-Fi-off run, no paper, no human stopwatch, no deck. Timing is
+**Not rehearsed (round 8).** No clip, no Wi-Fi-off run, no paper, no human stopwatch, no deck. Timing is
 Ideator A's machine read (macOS `say`, about 103 wpm): **about 4:20–4:30 before the two switches**,
 against **4:15**. Cut 1 is taken (about −2 s, A's estimate **[assumed]**). The two slide ↔ app
 switches and the read-aloud lines are not estimated; T expects cut 2 to be needed. The stopwatch
@@ -285,18 +288,15 @@ slide on screen, **[APP]** = `/smog` on screen, **[D]** = laptop driver, **[H]**
 Cut 2 is about 8 s. Since round 7 the 95% is **not on slide 5** (J): if cut 2 is taken, nothing
 on screen shows a number nobody says. The 95% stays in the backup table and Q&A 1.
 
-**3b fallback without step A (J's ruling 3, round 7).** No clip is played and nobody says
-"listen". The driver pastes the committed text `data/blackout/atis-pitch-260.txt` (put on the
-clipboard beforehand with `pbcopy < data/blackout/atis-pitch-260.txt`). The documenter ran the
-app's parser on that file in node at 06:05: `parseAtis` gives 260°, 4 kt, time 0655, "wind 260
-degrees 4 knots", no refusal. **Wording conflict, for the final step:** J's line is "the radio
-transcript, made offline on this laptop earlier", but `atis-pitch-260.txt` is the **pitch script**
-(the words to be read), not a speech-model output (`data/blackout/README.md`). The offline
-transcripts that exist are the four synthetic-voice runs in `atis-pitch-260-synthetic-runs.json`
-(network denied, round 3), on the team laptop, which may not be the stage laptop, and all four
-heard the time as "0645". **Working line (documenter's, not a mentor's):** paste
-`atis-pitch-260.txt` and say "the broadcast's text, prepared earlier"; never say it was
-transcribed on this laptop unless step A was done on it.
+**3b fallback without step A (J's ruling 3, round 7; wording settled by T, round 8).** No clip
+is played and nobody says "listen". The driver pastes the committed text
+`data/blackout/atis-pitch-260.txt` (put on the clipboard beforehand with
+`pbcopy < data/blackout/atis-pitch-260.txt`). The documenter ran the app's parser on that file in
+node in round 7: `parseAtis` gives 260°, 4 kt, time 0655, "wind 260 degrees 4 knots", no refusal.
+**Spoken line: "the broadcast's text, prepared earlier"** (T, round 8: it is the script, not a
+model output; J did not object). Never say it was transcribed on this laptop unless step A was
+done on it. The four synthetic-voice offline runs (`atis-pitch-260-synthetic-runs.json`, round 3)
+heard the time as "0645" and are not used on stage.
 
 **Stopwatch sheet** (Ideator A, round 7, with T's switch row; printed in step D). Start on the
 presenter's first word; lap on the last words.
@@ -371,16 +371,16 @@ Ideator A's list (rounds 5–6) and T's additions:
   every higher level. Does the weight shape matter? Barely; weighting at all does (35% → 42%).
   The hours are correlated (71 hours, about 4 days), so the intervals are block bootstraps.
 
-### Pitch deck (for `src/slides/pitch/`; NOT built, fifth round)
+### Pitch deck (for `src/slides/pitch/`; NOT built, sixth round)
 
-**Status:** the folder does not exist. Nobody has built, exported or opened it, online or offline.
+**Status (round 8, 06:11):** the folder does not exist. Nobody has built, exported or opened it, online or offline.
 Below is everything the final step needs to create it without asking: the setup (T and J, round
 7), the five slides from Ideator A's round-7 table with J's two rulings applied, and the three
 backup slides. Speaker notes: the "Final script" table above, split by its Screen column (S1 → slide
 1, S2 → slide 2, the S3 → APP switch row and every APP row → slide 3, the APP → S4 switch row and
 S4 → slide 4, S5 → slide 5).
 
-**Setup (must-fix of both mentors, round 7):**
+**Setup (must-fix of both mentors, rounds 7 and 8):**
 
 - Headmatter: `theme: default`, `title: Group 5 · Blackout pitch`, `fonts: { provider: none }`
   with system font stacks (as in the ideation deck), **`routerMode: hash`** (T: a static `dist/`
@@ -394,7 +394,13 @@ S4 → slide 4, S5 → slide 5).
   installs them online with `npm install --save-exact` and the exact versions are committed.
   `playwright-chromium` is needed for `export` **[assumed from Slidev docs]**: list it, or install
   it in B0 online.
-- Present from `dist/` (served on 127.0.0.1:4174, B12) or the PDF. **Never from `slidev dev`.**
+- **No `vite.config.*`** in `src/slides/pitch/` (T, round 8): B12's `vite preview` would load it
+  from that folder, and Slidev plugins are not installed in `src/visualization`.
+- Present from `dist/` (served on 127.0.0.1:4174 by the installed Vite, B12) or the PDF. **Never
+  from `slidev dev`.**
+- After writing the files: try `npm install && npm run build` in `src/slides/pitch/` if allowed
+  and report the exact result, or the exact reason it was not run (T). Never write "built",
+  "exported" or "works offline" for anything not run.
 - Images local only. Slide 3's fallback copies the round-5 screenshots into the deck folder
   (`rounds/round-5/wind-engineer-1-held.jpg`, `-2-heard.jpg`), each **labelled "placeholder, to be
   replaced by the 150% run"** until `data/blackout/heard-150.png` exists. The round-5 heard one
@@ -415,10 +421,10 @@ S4 → slide 4, S5 → slide 5).
 
 6. **Fallback: transcript** (scout, round 6; J's ruling 3, round 7). Title **"Airport radio,
    07:55: the broadcast's text"**. Quote: "… Wind two six zero degrees, four knots …" → parser
-   260°, 4 kt → operator confirms. Label until step A is done: "prepared text, not a recording";
+   260°, 4 kt → operator confirms. Spoken: "the broadcast's text, prepared earlier" (T, round 8).
+   Label until step A is done: "prepared text, not a recording";
    after step A, the words from `atis-pitch-260-teammate.transcript.txt` and "read by a team
-   member, not a real broadcast". Never play the synthetic audio (macOS voice licence). The
-   wording conflict ("made offline on this laptop") is in the 3b fallback above.
+   member, not a real broadcast". Never play the synthetic audio (macOS voice licence).
 7. **Backup: the proof table** (B, round 6, exact text). Title: "Right calls in the first 30, with
    intervals".
 
@@ -440,8 +446,8 @@ S4 → slide 4, S5 → slide 5).
 
 What we can show today:
 
-- **91 tests pass** in `src/visualization` (engineer, rounds 6–7; Mentor T re-ran `npm test` at
-  06:03 in round 7, 1.6 s). svelte-check: 0 errors, 9 warnings. **`npm run test:slow`: 3 of 3, 184 s** (engineer,
+- **91 tests pass** in `src/visualization` (engineer, rounds 6–8; Mentor T re-ran `npm test` at
+  06:10 in round 8, 91 pass, 0 fail, 1.6 s). svelte-check: 0 errors, 9 warnings. **`npm run test:slow`: 3 of 3, 184 s** (engineer,
   round 6; taken as reported by both mentors). Build exit 0 (engineer, round 5; not re-run).
 - **The panel text is held to the script by tests** (`panel-text.test.js`): "No phone list …"
   with no names before a direction; "List unchanged (1,357) · call order now weighted toward
@@ -538,9 +544,9 @@ retired. "Two scripts" = reproduced by a second script written apart. "08:00" is
 | "Exact wind: 95%" on slide 5 | If cut 2 is taken, the slide would show a number nobody says (J, round 7). Spoken only; backup slide. |
 | "Live, offline:" as slide 3's heading | Replaced by the repeatable line "The AI refuses twice before it helps." (J, round 7). |
 | Slide form "About twice the right calls; 6 in 5,700 missed" | "Twice" breaks the "about doubles" rule (T, round 7). |
-| "Never reload a slide URL" as an operator rule | Not needed once the deck uses `routerMode: hash` (T, round 7). Stays until the deck is built that way. |
+| "Never reload a slide URL" as an operator rule | Not needed once the deck uses `routerMode: hash` (T, round 7). Still in B12 (round 8) until a built deck shows hash routing; the scout deletes it then. |
 | Playing or mentioning an audio clip without step A; "listen" without a clip | J, round 7. The 3b fallback pastes the prepared text. |
-| "The radio transcript, made offline on this laptop" for `atis-pitch-260.txt` | That file is the pitch script, not a speech-model output (documenter, round 7; open for the final step). |
+| "The radio transcript, made offline on this laptop" for `atis-pitch-260.txt` | That file is the pitch script, not a speech-model output. Settled in round 8: "the broadcast's text, prepared earlier" (T). |
 | B's "13.4% single-source" row; B's alternative beat 4 ("it doubles … one in a thousand") | 13.4% is two scripts (T); A's three-baseline beat stays (J). |
 | Pasting the misheard line in beat 3b | It would overwrite the real transcript on the clipboard (T). |
 | The engineer's round-4 partial silent figure (8.2% on 17 hours) | Partial run, other denominator. |
@@ -552,7 +558,7 @@ retired. "Two scripts" = reproduced by a second script written apart. "08:00" is
 | Every Prokino rank | Unstable in a flat part of the order; she is on the broadcast page. |
 | R1 = 5 of 30 as a stage number; "at most about 5% by design" spoken | Chance level; invites a statistics debate. Q&A only. |
 | Screenshot 5 (round 4, broadcast page) as app output | Hand-drawn highlight. |
-| Python `http.server` for the app; the 5:00 / 4:45 limit; 9.0 s / 5.6 s waits | Use `npm run preview`; limit 4:15; cache wired. (B12 still uses `python3 -m http.server` for the deck's `dist/`; T: check it in B0 or use Vite preview.) |
+| Python `http.server` for the app and for the deck; the 5:00 / 4:45 limit; 9.0 s / 5.6 s waits | Use `npm run preview` for the app and the installed `vite preview` for the deck (B12, round 8); limit 4:15; cache wired. (Step B's app fallback line still names `python3`, only if `npm run preview` fails.) |
 | 1,239, 1,279, 1,300, 1,301; heard270 rows; PM10 stage rows; 188 → 55; 14% / 32%; round-1 numbers | Older grids, artefacts and scripts. |
 | The mean-concentration order; B's in-hour re-listen twist; the sub-hour truth sensitivity | Exploratory; story frozen. |
 
@@ -691,7 +697,7 @@ Still missing (both mentors keep next step at 6 for this; J: no path above about
 12. **Dropped:** any code change without a rehearsal defect; any new number, run, interval, beat,
     persona, channel or Q&A item; B's critique and alternatives (story frozen).
 
-**Round 7** (this version)
+**Round 7** (`0ac182b`)
 
 1. **Cut 1 taken** in the script (A); "one caller, ninety minutes" is Q&A only.
 2. **One typed string** in 3b: `Wind to niner 0 degrees, 4 knots` (A, as the checklist's B8).
@@ -717,60 +723,84 @@ Still missing (both mentors keep next step at 6 for this; J: no path above about
     off" before step B; "printed from this build" before step D; ×1.82 on stage; presenting from
     `slidev dev`; participant rounds that only restate the frozen story.
 
+**Round 8** (this version)
+
+1. **Slide table confirmed** (A): `concept.md` slides 1–5 match A's table with J's two rulings.
+   No new lines.
+2. **B12 serves the deck with the installed Vite** (scout, as T asked): `vite preview
+   src/slides/pitch --outDir dist --host 127.0.0.1 --port 4174 --strictPort`, no `python3`.
+   **B0 opens the PDF in Preview.** Both mentors accept these on paper; neither was run.
+3. **No `vite.config.*` in the pitch deck** (T), so B12 cannot load Slidev plugins it lacks.
+4. **3b fallback spoken line: "the broadcast's text, prepared earlier"** (T; J did not object).
+   Closes the round-7 wording conflict.
+5. **"Never reload a slide URL" and the `package.json` alignment wait for a built deck** (scout;
+   both mentors agree).
+6. **Code frozen, no change** (engineer): 91 pass, svelte-check 0 errors, 9 warnings; T re-ran
+   `npm test` (91/0).
+7. **B0 online must really produce the PDF** (T): `export` needs `playwright-chromium`, a
+   download. Without it there is no fallback that runs without a server.
+8. **No further participant rounds while the deck does not exist** (both mentors).
+9. **Pitch deck: not built in this documentation step** (sixth slip; the step was limited to
+   the log, this file and the ideation deck, without installing packages). Its full spec is
+   above; it is the final step's one deliverable.
+10. **Dropped:** any change to `src/visualization`, the script, Q&A, numbers or checklist (except
+    aligning B0/B12 with a built deck and deleting "never reload" once hash routing is in); "Exact
+    wind: 95%" on any slide; participant rounds that only report "no deck"; calling the deck
+    "built", "exported" or "works offline" without running it.
+
 ## Open issues
 
 **Human-only tasks:** the four at the top of this file (A, B with B0/B11/B12, D, C) and the three
-stage-role names. None is done; no name is written (round 7, 06:03). They are the first task
-tomorrow, before any run-through.
+stage-role names. **0 of 4 done; no name written** (round 8, 06:10). They are the first task
+tomorrow, before any run-through, in the order A → B → D → C.
 
 **Agent tasks (final step):**
 
 | Issue | Owner |
 | --- | --- |
-| **Build `src/slides/pitch/`** from "Pitch deck" above: five slides, three backup slides, notes by the Screen column, hash routing, `fonts.provider: none`, pinned versions, `build`/`export`; try the build or say plainly why not | final step (documenter's role) |
-| Decide the 3b fallback wording: J's "made offline on this laptop" is not true of `atis-pitch-260.txt` | final step, with the mentors |
-| If the deck's scripts or output folder differ from B0/B12, align those two checklist lines | data scout |
-| If the deck uses hash routing, remove "never reload a slide URL" from B12; add the `python3 --version` check (or the Vite command) and "PDF opens in Preview" to B0 | data scout |
-| Number check of the built deck against the ledger, slide by slide (B); slide text against A's table (A) | Ideators B and A, if a round runs |
+| **Build `src/slides/pitch/`** from "Pitch deck" above: five slides, three backup slides, notes by the Screen column, `routerMode: hash`, `fonts.provider: none`, exact pins, `build`/`export`, no `vite.config.*`, no remote assets, placeholders labelled; try `npm install && npm run build` or say exactly why not, in one line | final step (documenter's role) |
+| Once a deck exists: delete "never reload a slide URL" from B12 if it has `routerMode: hash`; align B0 with its `package.json`; flag any `vite.config.*` | data scout |
+| Once a deck exists: slide text against A's table (A); every number on slides and notes against the ledger (B) | Ideators A and B, only if a pass runs |
 | DCMR or GGD contact; phones and pager in an outage; NCV | team (open; not for tonight) |
 | Should the m4a in `data/blackout/` stay in the repo if it goes public? | team |
 
-**Stage risks named by the mentors (round 7):**
+**Stage risks named by the mentors (round 8):**
 
-- **No deck** (fifth round): the script has five slide cues and two switches, and none of it
-  exists. J will not move the score without a deck he can click through; T calls it the largest
-  technical risk.
-- **No review round left** to catch errors in the deck (J).
-- **Timing:** 4:20–4:30 at machine pace before two untimed switches, against 4:15; cut 2 likely.
-- **B12's server** may need the network on a Mac without Command Line Tools (T).
-- **PDF export** needs a browser download; until it is done online, the zero-server fallback does
-  not exist (T).
+- **No deck** (sixth round), and **no review round after the final step** to catch its errors (J, T).
+- **The PDF fallback does not exist** until B0 runs `export` online with `playwright-chromium` (T).
+- **B12's Vite preview** serving a Slidev `dist/` is **[assumed, not run]** (scout, J, T).
+- **The app has never run with Wi-Fi off**; nobody has timed the pitch: 4:20–4:30 at machine pace
+  before two untimed switches, against 4:15; cut 2 is the stopwatch's call (T).
 - The visible change at the radio is small text in a side panel; the map does not change. Answer:
   zoom, the two pointing cues, reading the lines aloud.
 - The heard VOI line has not been seen rendered in a browser; beat 3b is not rehearsed.
 
 ## Mentors' steering for the next round
 
-Confidence: **Mentor J 0.36, Mentor T 0.33** (from 0.37 / 0.34). Every rubric score flat: J 7, 8,
-7, 8, 6, 7, 6; T 7, 8, 7, 8, 6, 7, 5. Both lowered confidence by 0.01 because the clock moved and
-nothing a juror will see has changed.
+Confidence: **Mentor J 0.35, Mentor T 0.32** (from 0.36 / 0.33). Every rubric score flat for the
+third round: J 7, 8, 7, 8, 6, 7, 6; T 7, 8, 7, 8, 6, 7, 5. Both lowered confidence by 0.01 for the
+clock, not for the work. The next step is the final one; there is no further participant round.
 
 - **Mentor J:**
-  - A disciplined closing round: the story, the slide text, the screen strings and the checklist
-    agree. Missing: the deck (agent) and everything people must do.
-  - Must fix: build the deck (rulings 1–2 applied, notes by Screen column, placeholders labelled,
-    transcript fallback, backup table, credits with PDOK, offline setup, pinned Slidev, build and
-    export scripts as B0/B12 assume; say whether it built); a person writes seven names; A → B →
-    D → C first thing; "Wi-Fi is off" only after B, "printed from this build" only after D, a time
-    only after C; over 4:15 → cut 2.
-  - If another round runs, it is only for checking the deck or copying a person's results.
-  - Ceiling: about 0.5–0.55 with the deck and steps A–D; not above about 0.6 without a real DCMR
-    or GGD voice.
+  - "The story is ready but the stage is not." Everything depends on the final step building the
+    deck and on people doing A → B → D → C.
+  - Must fix: build `src/slides/pitch/` exactly from "Pitch deck" (slide 3 title "The AI refuses
+    twice before it helps."; slide 5 without the 95%; three backup slides; notes by the Screen
+    column; placeholders labelled; the 3b fallback; credits with the PDOK line;
+    `fonts.provider: none`, no remote assets, `routerMode: hash`, pinned `@slidev/cli`, `build` →
+    `dist/`, `export` → `slides-export.pdf`); say in one line whether it built. People write
+    seven names, then A → B → D → C before any run-through. "Wi-Fi is off" only after B,
+    "printed from this build" only after D, a time only after C; over 4:15 → cut 2; no clip if A
+    is not done.
+  - Ceilings: about 0.5–0.55 with the deck built and steps A–D done; not above about 0.6 without
+    a real adopter voice.
 - **Mentor T:**
-  - Every slide number traced to the ledger; `npm test` 91/0 at 06:03.
-  - Must fix: the deck with `routerMode: hash` and exact pins; B12 without a network-dependent
-    server; the PDF exported and opened online; replace the old slide-5 text (done in this file);
-    owners, then A → B → D → C. Until B, "served from this laptop's own address".
-  - Drop: "never reload a slide URL" once hash routing is in; ×1.82 on stage.
+  - Must fix: the deck with hash routing, `fonts.provider: none`, exact pins, `build`/`export`, no
+    `vite.config.*`, no remote assets, placeholders labelled; if installing is not allowed, write
+    the source files anyway and say plainly it was never built. B0 must actually produce the PDF.
+    Seven names, then A → B → D → C; until B, "served from this laptop's own address"; until C,
+    cut 2 is the stopwatch's call.
+  - Drop: any change to the app, script, Q&A or numbers; rounds that only report "no deck";
+    "never reload" once hash routing is in; "built", "exported" or "works offline" without a run.
 
-Per role: `rounds/round-7/log.md`, "Steering for the next step".
+Per role: `rounds/round-8/log.md`, "Steering for the next step".

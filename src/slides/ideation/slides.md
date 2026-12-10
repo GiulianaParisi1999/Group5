@@ -717,3 +717,74 @@ T traced every slide number to the ledger and re-ran `npm test` (91/0). J's ceil
 
 **People:** write seven names, then A → B → D → C first thing tomorrow. "Wi-Fi is off" only after
 B; "printed from this build" only after D; a time only after C; over 4:15 → cut 2.
+
+---
+layout: section
+---
+
+# Round 8
+
+An empty round, honestly reported. The slide text is confirmed; the deck's offline server no
+longer needs `python3`. The pitch deck still does not exist (sixth round), and no human step is
+done. Scores flat; confidence −0.01 each again, for the clock.
+
+---
+
+# Round 8 · what the participants brought
+
+| Who | Contribution |
+| --- | --- |
+| Ideator A | No deck to check, so checked `concept.md` slides 1–5 against her table with J's two rulings: **they match**. No new lines. |
+| Ideator B | One line: `src/slides/pitch/` does not exist, so no ledger check. |
+| Data scout | Two checklist lines. **B12:** serve the deck's `dist/` with the installed Vite (`vite/8.4.2`) on 127.0.0.1:4174, no `python3`. **B0:** open the PDF in Preview. "Never reload" kept until a deck shows hash routing. Nothing filled in. |
+| Wind engineer | **No change**; 91 pass, 0 fail; svelte-check 0 errors, 9 warnings. |
+
+**Human steps: 0 of 4 done, no owner named** (sixth round). **`src/slides/pitch/` does not exist.**
+
+---
+
+# Round 8 · mentors' scores
+
+| Round | Mentor | Prob | Ins | Sol | Proof | Next | Blackout | Demo | Conf |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1a | J / T | 6 / 6 | 5 / 4 | 4 / 4 | 4 / 4 | 2 / 3 | 4 / 4 | 3 / 3 | 0.12 / 0.12 |
+| 1b | J / T | 7 / 6 | 6 / 5 | 5 / 5 | 6 / 6 | 6 / 5 | 5 / 5 | 4 / 3 | 0.20 / 0.20 |
+| 2 | J / T | 7 / 7 | 7 / 6 | 5 / 6 | 7 / 7 | 6 / 5 | 6 / 6 | 4 / 4 | 0.25 / 0.27 |
+| 3 | J / T | 7 / 7 | 8 / 7 | 5 / 5 | 7 / 7 | 6 / 6 | 7 / 7 | 5 / 4 | 0.27 / 0.27 |
+| 4 | J / T | 7 / 7 | 8 / 8 | 6 / 6 | 8 / 7 | 6 / 6 | 7 / 7 | 6 / 5 | 0.33 / 0.30 |
+| 5 | J / T | 7 / 7 | 8 / 8 | 7 / 7 | 8 / 8 | 6 / 6 | 7 / 7 | 6 / 5 | 0.36 / 0.33 |
+| 6 | J / T | 7 / 7 | 8 / 8 | 7 / 7 | 8 / 8 | 6 / 6 | 7 / 7 | 6 / 5 | 0.37 / 0.34 |
+| 7 | J / T | 7 / 7 | 8 / 8 | 7 / 7 | 8 / 8 | 6 / 6 | 7 / 7 | 6 / 5 | 0.36 / 0.33 |
+| **8** | **J / T** | **7 / 7** | **8 / 8** | **7 / 7** | **8 / 8** | **6 / 6** | **7 / 7** | **6 / 5** | **0.35 / 0.32** |
+
+Scores flat for the third round; confidence −0.01 each for the second round. J: "The story is
+ready but the stage is not." T reproduced 91/0. J's ceilings: about 0.5–0.55 with the deck and
+steps A–D; not above about 0.6 without a real adopter voice.
+
+---
+
+# Round 8 · decisions
+
+- **Slide table final** (A): slides 1–5 as in `concept.md`, J's two rulings applied.
+- **B12:** the installed Vite serves the deck on 127.0.0.1:4174, no `python3`; **B0** opens the
+  PDF in Preview (scout, both mentors). On paper; not run.
+- **No `vite.config.*`** in the pitch deck (T).
+- **3b fallback line:** "the broadcast's text, prepared earlier" (T; J silent). Conflict closed.
+- **"Never reload"** leaves B12 only once a built deck shows `routerMode: hash`.
+- **B0 must really export the PDF** online (`playwright-chromium`, a download) (T).
+- **No more participant rounds without a deck** (both). The next step is the final one.
+- **Pitch deck not built in this step** (sixth slip); full spec in `concept.md`.
+
+---
+
+# Round 8 · steering for the final step
+
+| Who | Next |
+| --- | --- |
+| Final step | **Build `src/slides/pitch/`** exactly from the spec: 5 + 3 slides, notes by Screen column, hash routing, `fonts.provider: none`, exact pins, `build`/`export`, no `vite.config.*`, placeholders labelled; try `npm install && npm run build`, say in one line whether it built |
+| Ideators A, B | Only if a deck exists: text against the table; numbers against the ledger |
+| Data scout | Only if a deck exists: drop "never reload" with hash routing; align B0 with its `package.json` |
+| Wind engineer | Frozen; only a step-B defect, with a test |
+
+**People:** write seven names, then A → B → D → C first thing. "Wi-Fi is off" only after B;
+"printed from this build" only after D; a time only after C; over 4:15 → cut 2; no clip without A.
