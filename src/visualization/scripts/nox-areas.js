@@ -14,7 +14,8 @@
 // grid; the yearly mean is the average over all hours. A screening estimate: flat terrain, no
 // chemistry (NOx as emitted), no traffic, shipping or background.
 //
-// Saved in data/industry/nox-areas.json: the most affected 10 % of grid squares.
+// Saved in data/industry/nox-areas.json: the most affected 10 % of grid squares, and the schools,
+// day nurseries, hospitals and care homes of the plume dataset that lie in them.
 
 import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -115,6 +116,20 @@ async function main() {
 			cells.push([round(w, 5), round(s, 5), round(e, 5), round(n, 5), round(c, 4)]);
 		}
 
+	// Schools, day nurseries, hospitals and care homes (from the plume dataset) in a shown square.
+	const sites = plume.sites
+		.map((/** @type {any[]} */ [x, y, type, name]) => {
+			const i = Math.floor((x - grid.x0) / grid.dx);
+			const j = Math.floor((y - grid.y0) / grid.dx);
+			if (i < 0 || j < 0 || i >= grid.nx || j >= grid.ny) return null;
+			const c = mean[j * grid.nx + i];
+			if (!(c >= cutoff)) return null;
+			const [lon, lat] = toLngLat(origin, x, y);
+			return { type, name, lon: round(lon, 5), lat: round(lat, 5), c: round(c, 4) };
+		})
+		.filter(Boolean)
+		.sort((/** @type {any} */ a, /** @type {any} */ b) => b.c - a.c);
+
 	const result = {
 		format: 'nox-areas',
 		version: 1,
@@ -128,10 +143,11 @@ async function main() {
 		max: round(Math.max(...mean), 4),
 		industries: sources.map(({ id, name, lon, lat, nox_t }) => ({ id, name, lon, lat, nox_t })),
 		weather: { source: 'Open-Meteo historical weather API (ERA5)', url: 'https://open-meteo.com/en/docs/historical-weather-api', licence: 'CC BY 4.0' },
-		cells // [west, south, east, north, yearly mean µg/m³]
+		cells, // [west, south, east, north, yearly mean µg/m³]
+		sites // [{ type: school | daycare | hospital | care, name, lon, lat, c: yearly mean of its square }], worst first
 	};
 	await writeFile(OUT, JSON.stringify(result));
-	console.log(`nox-areas: ${sources.map((s) => s.name).join(', ')}; ${hours.length} hours; ${cells.length} squares ≥ ${result.cutoff} µg/m³ (max ${result.max})`);
+	console.log(`nox-areas: ${sources.map((s) => s.name).join(', ')}; ${hours.length} hours; ${cells.length} squares ≥ ${result.cutoff} µg/m³ (max ${result.max}); ${sites.length} sites inside`);
 }
 
 // Run as a script (not when a test imports the helpers).

@@ -7,7 +7,7 @@
 	import { BUFFER_KM, DANGER, FACTORIES, FLAGGED, SECTORS, YEAR, addFactoryPins, addZoneOutline, filterFactoryPins, openFactory, showFactoryPins, showZoneOutline, zoneBounds } from '#lib/factories.js';
 
 	import { RECENT_FROM, SOURCE, THRESHOLDS } from '#lib/thresholds.js';
-	import { LEGEND, NOX_AREAS, addNoxAreas, showNoxAreas } from '#lib/nox-areas.js';
+	import { LEGEND, NOX_AREAS, SITE_COUNTS, SITE_KINDS, addNoxAreas, addNoxSites, showNoxAreas, showNoxSites } from '#lib/nox-areas.js';
 
 	// Evaluation of pollutants from industrial areas: the factories in Rotterdam city and 2 km around it,
 	// with a danger icon on those whose CO2 or NOx is over (or near) the EU threshold.
@@ -27,6 +27,9 @@
 	let pins = $state(true);
 	let outline = $state(true);
 	let noxAreas = $state(false); // yellow squares: most NOx from the factories over the threshold
+	let noxSites = $state(false); // schools, nurseries, hospitals and care homes in those squares
+	/** @type {maplibregl.Popup | null} */
+	let sitePopup = null;
 	let view = $state('all');
 	let query = $state('');
 	let flaggedOnly = $state(false);
@@ -56,6 +59,13 @@
 			addNoxAreas(m, underLabels);
 			addZoneOutline(m, underLabels);
 			addFactoryPins(m, { danger: true });
+			addNoxSites(m);
+			m.on('click', 'nox-sites', (e) => {
+				const p = e.features?.[0]?.properties;
+				if (p) showSite(m, { name: p.name, type: p.type, c: p.c, lon: e.lngLat.lng, lat: e.lngLat.lat });
+			});
+			m.on('mouseenter', 'nox-sites', () => (m.getCanvas().style.cursor = 'pointer'));
+			m.on('mouseleave', 'nox-sites', () => (m.getCanvas().style.cursor = ''));
 			map = m;
 		});
 		return () => m.remove();
@@ -76,6 +86,31 @@
 	$effect(() => {
 		if (map) showNoxAreas(map, noxAreas);
 	});
+	$effect(() => {
+		if (map) showNoxSites(map, noxSites);
+	});
+
+	/** A popup for a site in the yellow squares. @param {maplibregl.Map} m @param {{ name: string, type: string, c: number, lon: number, lat: number }} s */
+	function showSite(m, s) {
+		sitePopup?.remove();
+		const el = document.createElement('div');
+		const b = document.createElement('b');
+		b.textContent = s.name;
+		const small = document.createElement('div');
+		small.style.cssText = 'font-size:0.75rem;color:#444;margin-top:2px';
+		small.textContent = SITE_KINDS[s.type]?.label + '. Yearly mean NOx here from the factories over the threshold: ' + Number(s.c).toFixed(2) + ' µg/m³.';
+		el.append(b, small);
+		sitePopup = new maplibregl.Popup({ offset: 10 }).setLngLat([s.lon, s.lat]).setDOMContent(el).addTo(m);
+	}
+
+	/** @param {{ name: string, type: string, c: number, lon: number, lat: number }} s */
+	function locateSite(s) {
+		if (!map) return;
+		noxSites = true;
+		view = '';
+		map.flyTo({ center: [s.lon, s.lat], zoom: 15.5, duration: 2000 });
+		showSite(map, s);
+	}
 
 	/** @param {string} key */
 	function go(key) {
@@ -172,6 +207,26 @@
 					(20 from 2030); traffic, shipping and background are not included.
 				</p>
 			{/if}
+			<label class="check small">
+				<input type="checkbox" bind:checked={noxSites} />
+				<i class="tile">S</i> Schools, nurseries, hospitals and care homes in these areas ({NOX_AREAS.sites.length})
+			</label>
+			{#if noxSites}
+				<div class="kinds">
+					{#each Object.entries(SITE_KINDS) as [k, v] (k)}<span><i class="tile" style:--c={v.color}>{v.letter}</i> {v.plural} {SITE_COUNTS[k]}</span>{/each}
+				</div>
+				<ol class="list sites">
+					{#each NOX_AREAS.sites.slice(0, 15) as s (s.type + s.name + s.lon)}
+						<li>
+							<button onclick={() => locateSite(s)}>
+								<i class="tile" style:--c={SITE_KINDS[s.type]?.color}>{SITE_KINDS[s.type]?.letter}</i>
+								<span>{s.name}<small>{SITE_KINDS[s.type]?.label} · {s.c.toFixed(2)} µg/m³</small></span>
+							</button>
+						</li>
+					{/each}
+				</ol>
+				<p class="note">The 15 sites in the squares with the most NOx. Schools and day nurseries from DUO and LRK, hospitals and care homes from OpenStreetMap (some are missing).</p>
+			{/if}
 		</div>
 
 		<div class="views">
@@ -216,6 +271,10 @@
 	.page { position: relative; height: 100%; }
 	.nox { display: inline-block; width: 12px; height: 10px; background: rgba(253, 216, 53, 0.7); border: 1px solid #c9a400; }
 	.nox-legend { margin: 6px 0; }
+	.tile { --c: #1f77b4; display: inline-grid; place-items: center; width: 14px; height: 14px; border: 1.5px solid var(--c); border-radius: 3px; background: #fff; color: var(--c); font: 700 9px/1 system-ui, sans-serif; font-style: normal; flex-shrink: 0; }
+	.kinds { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: .6875rem; margin: 6px 0; }
+	.kinds span { display: inline-flex; align-items: center; gap: 4px; }
+	.list.sites { flex: none; min-height: 0; max-height: 200px; margin: 4px 0; }
 	.nox-legend .bar { height: 7px; border-radius: 2px; border: 1px solid #e0c200; }
 	.nox-legend .ticks { display: flex; justify-content: space-between; font-size: .6875rem; margin-top: 4px; color: var(--muted); }
 	.map { width: 100%; height: 100%; }
