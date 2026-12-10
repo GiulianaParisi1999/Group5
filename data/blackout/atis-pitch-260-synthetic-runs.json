@@ -1,0 +1,57 @@
+{
+ "format": "atis-pitch-260-runs",
+ "version": 1,
+ "note": "Dry runs of the pitch script data/blackout/atis-pitch-260.txt through the offline chain (src/visualization/scripts/atis-clip.sh run), outbound network denied (sandbox-exec, control curl failed). SYNTHETIC macOS system voices, for team tests only: the audio is NOT kept (Apple licence: personal, non-commercial). This is NOT the pitch clip; the pitch clip is a teammate reading the same script (atis-clip.sh record). Parser: src/lib/plume/atis.js as in the working tree on 2026-12-10 ~03:35 local (wind engineer, round 3, uncommitted at the time).",
+ "generated": "2026-12-10, data scout, blackout round 3",
+ "tools": "ffmpeg (Homebrew), whisper-cli 1.9.2, ggml-large-v3-turbo",
+ "runs": [
+  {
+   "voice": "Daniel",
+   "processing": "band-pass 300-3000 Hz, white noise amplitude 0.05, 16 kHz mono",
+   "whisper": "This is Rotterdam Information Juliet. Time 0645. Runway in U24. Transition level 50. Wind 260 degrees. 4 knots. Visibility 3000 meters. Overcast 300 feet. Temperature minus 2. Dewpoint minus 3. UNH 1040. Acknowledge Information Juliet on initial contact.",
+   "parsed": {
+    "dirDeg": 260,
+    "speedKt": 4,
+    "gustKt": null,
+    "time": "0645"
+   },
+   "wallS": 1.346
+  },
+  {
+   "voice": "Rishi",
+   "processing": "band-pass 300-3000 Hz, white noise amplitude 0.05, 16 kHz mono",
+   "whisper": "This is Rotterdam information Julie. Time 0645. Runaway in use 2 foot. Transition level 50. Wind 260 degrees. 4 knots. Visibility 3000 meters. Miss. Overcast 300 feet. Temperature minus 2. Dewpoint minus 3. QNH 1040. Acknowledge information Julie's on initial contact.",
+   "parsed": {
+    "dirDeg": 260,
+    "speedKt": 4,
+    "gustKt": null,
+    "time": "0645"
+   },
+   "wallS": 1.398
+  },
+  {
+   "voice": "Karen",
+   "processing": "band-pass 300-3000 Hz, white noise amplitude 0.05, 16 kHz mono",
+   "whisper": "This is Rotterdam Information Juliet, time 0645. Runway Amuse 24. Transition level 50. Wind 260 degrees, 4 knots. Visibility 3000 meters, missed. Overcast 300 feet. Temperature minus 2, dew point minus 3. QNH 1040. Acknowledge Information Juliet on initial contact.",
+   "parsed": {
+    "dirDeg": 260,
+    "speedKt": 4,
+    "gustKt": null,
+    "time": "0645"
+   },
+   "wallS": 1.375
+  },
+  {
+   "voice": "Moira",
+   "processing": "band-pass 300-3000 Hz, white noise amplitude 0.05, 16 kHz mono",
+   "whisper": "This is Rotetum information, Juliet. Time 0645. Runway in use 2-4. Transition level 5-0. Wind 260 degrees, 4 knots. Visibility 3,000 meters. Mist. Overcast 300 feet. Temperature minus 2. Dewpoint minus 3. QNH 1040. Acknowledge information, Juliet, on initial contact.",
+   "parsed": {
+    "dirDeg": 260,
+    "speedKt": 4,
+    "gustKt": null,
+    "time": "0645"
+   },
+   "wallS": 1.448
+  }
+ ]
+}

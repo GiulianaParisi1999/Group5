@@ -21,6 +21,15 @@ is withdrawn: no-op under the 100 m floor), section E (the control room's own wo
 phone and pager path, assumed). New: section F (the offline demo checklist) and two small stored
 files, `data/blackout/knmi344-2017-01.csv` and `data/blackout/atis-whisper-cases.json`.
 
+**Round 3.** Catalogue work stopped (Mentor J). No row added, no row changed. Three stored files
+landed and belong to rows already here: A1 now also has a month × UTC-hour wind climatology
+(direction 36 bins, speed on the app's ladder, direction × speed) in
+`data/plume/blackout-store.json` `wind.climatology`; B-section stored map data
+`data/blackout/cbs-wijken-2024.geojson` (CBS wijk outlines, 215 kB) and
+`data/blackout/site-wijk.json` (wijk per site, 24 kB); C1 has the pitch script at 260°
+(`data/blackout/atis-pitch-260.txt`) and a record-and-run tool (`scripts/atis-clip.sh`). Details
+and sizes: `rounds/round-3/data-scout.md`.
+
 ## The three streams the demo uses
 
 | Demo input | Stream | Live path in a blackout | Stored fallback | Status |

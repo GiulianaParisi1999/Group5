@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { gridConcentration, kgPerYearToGPerS } from './gaussian.js';
 import { sample } from './exposure.js';
 import { TRAVEL_HOURS, unpackEpisode } from './episode.js';
-import { HEARD_HALF, LIDS, PERSISTENCE, coneDirections, coneHalfWidth, directionPersistence, envelope, heardSpeeds, persistenceFromStore, plausibleWeather, possibleClasses, solarElevation } from './ensemble.js';
+import { HEARD_HALF, LIDS, PERSISTENCE, WEIGHT_SHAPES, callOrder, memberWeights, coneDirections, coneHalfWidth, directionPersistence, envelope, heardSpeeds, persistenceFromStore, plausibleWeather, possibleClasses, classesForElevation, solarElevation } from './ensemble.js';
 import { LOW_SUN } from './climate.js';
 import { KT, parseAtis } from './atis.js';
 import { resolveWind } from '../windsim/station.js';
@@ -84,16 +84,28 @@ test('sun: noon elevation at Rotterdam is 90° − 51.9° + declination (≈ −
 	assert.ok(solarElevation(Date.parse('2017-01-21T23:40Z'), 4.3, 51.91) < -50);
 });
 
-test('classes possible: day A–D under a high sun, night D–F at midnight, all six around sunrise and in midwinter', () => {
+test('classes possible by sun band: night D–F, 0–15° C–F, 15–35° B–D, higher A–D; no A in January', () => {
+	assert.deepEqual(classesForElevation(-5), ['D', 'E', 'F']);
+	assert.deepEqual(classesForElevation(5), ['C', 'D', 'E', 'F']);
+	assert.deepEqual(classesForElevation(20), ['B', 'C', 'D']);
+	assert.deepEqual(classesForElevation(50), ['A', 'B', 'C', 'D']);
 	assert.deepEqual(possibleClasses(Date.parse('2017-06-21T11:00Z'), 4.3, 51.91), ['A', 'B', 'C', 'D']);
 	assert.deepEqual(possibleClasses(Date.parse('2017-01-21T23:00Z'), 4.3, 51.91), ['D', 'E', 'F']);
-	// Sunrise in Rotterdam on 21 Jan 2017 is about 07:40 UTC.
-	assert.deepEqual(possibleClasses(Date.parse('2017-01-21T07:00Z'), 4.3, 51.91), ['A', 'B', 'C', 'D', 'E', 'F']);
-	// Midwinter noon: the sun reaches about 14.7°, below LOW_SUN (15°), so a night class is
-	// possible too (climate.js pasquill keeps the night classes below 15°). On 21 January the sun
-	// gets to about 18° and the noon hour is day classes only.
-	assert.deepEqual(possibleClasses(Date.parse('2017-12-21T11:00Z'), 4.3, 51.91), ['A', 'B', 'C', 'D', 'E', 'F']);
-	assert.deepEqual(possibleClasses(Date.parse('2017-01-21T11:00Z'), 4.3, 51.91), ['A', 'B', 'C', 'D']);
+	// Sunrise in Rotterdam on 21 Jan 2017 is about 07:40 UTC: night and the 0–15° band.
+	assert.deepEqual(possibleClasses(Date.parse('2017-01-21T07:00Z'), 4.3, 51.91), ['C', 'D', 'E', 'F']);
+	// Midwinter noon: the sun reaches about 14.7°, so the 0–15° band only.
+	assert.deepEqual(possibleClasses(Date.parse('2017-12-21T11:00Z'), 4.3, 51.91), ['C', 'D', 'E', 'F']);
+	// 21 January 11–12 UTC: the sun stays above 15° (about 18° at noon), so slight insolation, B–D.
+	assert.deepEqual(possibleClasses(Date.parse('2017-01-21T11:00Z'), 4.3, 51.91), ['B', 'C', 'D']);
+	// 21 January 08–09 UTC: from just above 0° to about 8°, the 0–15° band.
+	assert.deepEqual(possibleClasses(Date.parse('2017-01-21T08:00Z'), 4.3, 51.91), ['C', 'D', 'E', 'F']);
+	for (let h = 0; h < 24 * 31; h++) assert.ok(!possibleClasses(Date.parse('2017-01-01T00:00Z') + h * 3600e3, 4.3, 51.91).includes('A'), `January hour ${h}`);
+});
+
+test('the story hour (24 Jan 2017 07–08 UTC, 08:00 local) allows no A or B, and keeps its true class E', () => {
+	const p = possibleClasses(Date.parse('2017-01-24T07:00Z'), 4.3, 51.91);
+	assert.deepEqual(p, ['C', 'D', 'E', 'F']);
+	assert.ok(!p.includes('A') && !p.includes('B'));
 });
 
 test('the stored 2017 episode: every hour\'s class is among the classes possible at that hour', () => {
@@ -191,40 +203,6 @@ test('cautious, not typical: 4 h after the station falls silent, the site downwi
 	assert.ok(cone.votes[west] > 0);
 });
 
-test('real data, Tue 24 Jan 2017 08:00: each input lost keeps every warned site (PM10, 5 µg/m³)', () => {
-	const d = JSON.parse(readFileSync(new URL('../../../static/plume/rotterdam.json', import.meta.url), 'utf8'));
-	const ep = unpackEpisode(readJson('../../../static/plume/episode-2017-01.json'));
-	const k = ep.hours.findIndex((/** @type {any} */ h) => h.t === '2017-01-24T07:00Z');
-	const h = ep.hours[k];
-	const sources = d.sources.map((/** @type {any} */ s) => ({ x: s.x, y: s.y, height: s.height, buoyancy: s.buoyancy, q: kgPerYearToGPerS(s.emissions.PM10 ?? 0) }));
-	const sites = d.sites.map((/** @type {any[]} */ [x, y]) => ({ x, y }));
-	const possible = possibleClasses(Date.parse(h.t), d.origin.lon, d.origin.lat);
-	// The lid snapped to the nearest ensemble lid, so that "lid lost" is a strict superset.
-	const lid = LIDS.reduce((a, b) => (Math.abs(b - h.mix) < Math.abs(a - h.mix) ? b : a));
-	const wind = { direction: h.direction, u10: h.u10, calm: h.calm, ageMin: 0 };
-	const steps = [
-		{ wind, stability: h.stability, mix: lid, possible },
-		{ wind, stability: h.stability, mix: null, possible },
-		{ wind, stability: null, mix: null, possible },
-		{ wind: { ...wind, ageMin: 60 }, stability: null, mix: null, possible }
-	];
-	const counts = [];
-	let last = /** @type {number[]} */ ([]);
-	for (const kn of steps) {
-		const { votes } = envelope({ sources, grid: d.grid, members: plausibleWeather(kn).members, points: sites, level: 5, travel: TRAVEL_HOURS });
-		const now = warned(votes);
-		assert.ok(
-			last.every((i) => now.includes(i)),
-			'a site dropped'
-		);
-		counts.push(now.length);
-		last = now;
-	}
-	assert.ok(counts[0] > 0, 'some sites warned with full inputs');
-	assert.ok(counts[3] >= counts[0]);
-	console.log(`  warned sites as inputs are lost (lid ${lid} m snapped, lid, class, wind 1 h old): ${counts.join(' → ')}`);
-});
-
 test('heard wind: ±20° on a 5° grid and ±1 m/s when fresh, widening with age and never narrower than ±20°', () => {
 	const possible = /** @type {any[]} */ (['D', 'E', 'F']);
 	const at = (/** @type {number} */ ageMin) => plausibleWeather({ wind: { direction: 270, u10: 2, ageMin, heard: true }, stability: null, mix: null, possible });
@@ -257,40 +235,35 @@ test('heard wind: a fresh reading never drops a site that a wind within its own 
 	assert.ok(checked > 0);
 });
 
-test('real data, Tue 24 Jan 2017 08:00: the ATIS wind heard 3 h into the blackout keeps every site the true hour warns, and the list shrinks', () => {
-	const d = readJson('../../../static/plume/rotterdam.json');
-	const ep = unpackEpisode(readJson('../../../static/plume/episode-2017-01.json'));
-	const k = ep.hours.findIndex((/** @type {any} */ h) => h.t === '2017-01-24T07:00Z');
-	const h = ep.hours[k];
-	const silent = ep.hours[k - 3]; // inputs went silent at 05:00 local (04:00 UTC)
-	const possible = possibleClasses(Date.parse(h.t), d.origin.lon, d.origin.lat);
-	// The synthetic ATIS clip of the demo, as whisper wrote it (scripts/atis-parse.js examples).
-	const atis = parseAtis('This is Rotterdam Information Kilo. Time 0655. Runway in use 2-4. Transition level 5-0. Wind 270 degrees. 4 knots. Visibility 3000 meters. Mist.');
-	assert.equal(atis.dirDeg, h.direction); // 270°, the stored wind of the hour
-	/** @type {{ x: number, y: number }[]} */
-	const sites = d.sites.map((/** @type {any[]} */ [x, y]) => ({ x, y }));
-	const counts = [];
-	for (const [pollutant, level] of /** @type {[string, number][]} */ ([['PM10', 5], ['NOx', 1]])) {
-		const sources = d.sources.map((/** @type {any} */ s) => ({ x: s.x, y: s.y, height: s.height, buoyancy: s.buoyancy, q: kgPerYearToGPerS(s.emissions[pollutant] ?? 0) }));
-		const [f] = gridConcentration({ sources, grid: d.grid, met: { u10: h.u10, direction: h.direction, stability: h.stability, mix: h.mix }, travel: TRAVEL_HOURS });
-		/** @type {number[]} */
-		const truth = sites.map((p, i) => (sample(f, d.grid, p.x, p.y) >= level ? i : -1)).filter((i) => i >= 0);
-		const run = (/** @type {any} */ wind) => envelope({ sources, grid: d.grid, members: plausibleWeather({ wind, stability: null, mix: null, possible }).members, points: sites, level, travel: TRAVEL_HOURS });
-		const env = run({ direction: /** @type {number} */ (atis.dirDeg), u10: /** @type {number} */ (atis.speedKt) * KT, ageMin: 0, heard: true });
-		const heard = warned(env.votes);
-		const missing = truth.filter((i) => !heard.includes(i));
-		assert.deepEqual(missing, [], `${pollutant}: ${missing.length} of ${truth.length} truly warned sites not in the heard list`);
-		// The call order: of the K sites the true hour warns, how many are among the first K.
-		const order = sites.map((_, i) => i).sort((a, b) => env.votes[b] - env.votes[a] || env.peak[b] - env.peak[a]);
-		const top = order.slice(0, truth.length).filter((i) => truth.includes(i)).length;
-		let line = `${pollutant}: true ${truth.length}, heard ${heard.length}, top-${truth.length} holds ${((100 * top) / truth.length).toFixed(0)}%`;
-		if (pollutant === 'PM10') {
-			// The held reading it replaces (310°, 3 h old): slow (about 4,500 weathers), so PM10 only.
-			const held = warned(run({ direction: silent.direction, u10: silent.u10, calm: silent.calm, ageMin: 180 }).votes);
-			assert.ok(heard.length < held.length);
-			line += `, held 3 h ${held.length}`;
-		}
-		counts.push(line);
-	}
-	console.log(`  ${counts.join('; ')}`);
+test('weighted heard votes: weights fall with the distance from the heard direction, the list is unchanged, the order follows the weights', () => {
+	const members = plausibleWeather({ wind: { direction: 270, u10: 2, ageMin: 0, heard: true }, stability: 'D', mix: null, possible: ['D'] }).members;
+	const w = memberWeights(members, 270, 'tri30');
+	members.forEach((m, i) => assert.ok(Math.abs(w[i] - WEIGHT_SHAPES.tri30(Math.abs(m.direction - 270))) < 1e-12));
+	assert.equal(Math.max(...w), 1);
+	assert.ok(Math.abs(Math.min(...w) - (1 - 20 / 30)) < 1e-12); // the cone edge, ±20°, gets 1/3
+	assert.deepEqual([...memberWeights(members, 270, 'uniform')], members.map(() => 1));
+	assert.throws(() => memberWeights(members, 270, 'gauss'));
+	// Two points 1.5 km downwind of a wind from 250° and from 270°: the weighted order puts the one
+	// under the heard direction first.
+	const pts = [250, 270].map((dir) => ({ x: -1500 * Math.sin((dir * Math.PI) / 180), y: -1500 * Math.cos((dir * Math.PI) / 180) }));
+	const plain = envelope({ sources: stack, grid, members, points: pts, level: 5 });
+	const weighted = envelope({ sources: stack, grid, members, points: pts, level: 5, weights: w });
+	assert.deepEqual([...weighted.votes], [...plain.votes]);
+	assert.deepEqual([...plain.score], [...plain.votes]);
+	assert.ok(weighted.votes[0] > 0 && weighted.votes[1] > 0);
+	assert.equal(callOrder(weighted, true)[0], 1, `scores ${[...weighted.score]}`);
+});
+
+test('the cached demo hour (scripts/story-hour.js): heard 260° at 07:45 scored against the 270° hour, nothing true missed in any case', () => {
+	const s = readJson('../../../../../data/plume/story-hour.json');
+	assert.equal(s.hour.t, '2017-01-24T07:00Z');
+	assert.deepEqual([s.pollutant, s.level], ['NOx', 1]);
+	assert.deepEqual(s.possibleClasses, ['C', 'D', 'E', 'F']);
+	assert.deepEqual([s.clip.parsed.dirDeg, s.clip.parsed.speedKt, s.clip.parsed.time, s.clip.ageMin], [260, 4, '0645', 15]);
+	assert.equal(s.hour.stored.direction, 270); // the heard wind is not the true wind
+	const by = Object.fromEntries(s.cases.map((/** @type {any} */ c) => [c.id, c]));
+	for (const c of s.cases) assert.equal(c.missed, 0, c.id);
+	assert.ok(by.heard.list <= by.held.list && by.held.list <= by.silent.list);
+	assert.equal(s.truth.count, s.truth.sites.length);
+	for (const c of s.cases) for (const o of Object.values(c.orders)) assert.equal(/** @type {any} */ (o).top30.length, s.phonePage);
 });

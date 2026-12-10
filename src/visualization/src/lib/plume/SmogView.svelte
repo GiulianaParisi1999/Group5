@@ -6,13 +6,14 @@
 	import { kgPerYearToGPerS } from './gaussian.js';
 	import { MEASURED_AS, TRAVEL_HOURS, episodeInWorker, isStagnant, metOf, samplePoints, summarise } from './episode.js';
 	import { CONE, median, traceSources } from './trace.js';
-	import { describe, envelopeInWorker, plausibleWeather, possibleClasses } from './ensemble.js';
+	import { DEFAULT_SHAPE, describe, envelopeInWorker, memberWeights, plausibleWeather, possibleClasses } from './ensemble.js';
 	import { KT } from './atis.js';
 
 	// The smog episode over Rotterdam: the map at one hour, the episode controls and impact on the
 	// left, the triage list and the check against measurements on the right. The hourly fields are
 	// worked out in a worker whenever the pollutant or the sectors change (a few seconds).
-	let { ps, dataset, episode } = $props();
+	// `basemap`: the map style (offline-style.js on /smog), passed on to PlumeMap.
+	let { ps, dataset, episode, basemap = undefined } = $props();
 
 	/** @type {Float32Array[][] | null} */
 	let epFields = $state.raw(null);
@@ -101,8 +102,11 @@
 		const ageMin = (ps.hour - from) * 60;
 		// A wind heard on the ATIS and confirmed (BlackoutPanel) replaces the station's last reading
 		// from the hour it was heard; the class and lid stay unknown, the broadcast gives neither.
+		// Its age: from the moment it was heard (`at`, the broadcast's time if the transcript had one)
+		// to the start of the hour shown; heard at 07:45 local, the 08:00 hour sees it 15 min old.
 		const h = ps.heard && ps.heard.hour >= from && ps.heard.hour <= ps.hour ? ps.heard : null;
-		const heard = h ? { direction: h.direction, u10: +(h.kt * KT).toFixed(2), ageMin: (ps.hour - h.hour) * 60, heard: true } : null;
+		const heardAt = h ? (h.at ?? Date.parse(episode.hours[h.hour].t)) : 0;
+		const heard = h ? { direction: h.direction, u10: +(h.kt * KT).toFixed(2), ageMin: Math.max(0, Math.round((Date.parse(hour.t) - heardAt) / 60000)), heard: true } : null;
 		/** @type {import('./ensemble.js').Knowledge} */
 		const know = {
 			wind: heard ?? { direction: last.direction, u10: last.u10, calm: last.calm, ageMin },
@@ -111,9 +115,12 @@
 			possible: possibleClasses(Date.parse(hour.t), dataset.origin.lon, dataset.origin.lat)
 		};
 		const plan = plausibleWeather(know);
-		return { from, last, ageMin, heard, know, plan, desc: describe(plan) };
+		// A heard wind weights its members by direction (ensemble.js WEIGHT_SHAPES, shape ASSUMED)
+		// for the call order only; the list itself is still every site any member reaches.
+		const weights = heard ? memberWeights(plan.members, heard.direction, DEFAULT_SHAPE) : null;
+		return { from, last, ageMin, heard, know, plan, weights, shape: heard ? DEFAULT_SHAPE : null, desc: describe(plan) };
 	});
-	/** @type {{ field: Float32Array, votes: Uint16Array, peak: Float32Array } | null} */
+	/** @type {{ field: Float32Array, votes: Uint16Array, peak: Float32Array, score: Float64Array } | null} */
 	let ens = $state.raw(null);
 	let ensProgress = $state(0);
 	$effect(() => {
@@ -130,7 +137,7 @@
 		const points = dataset.sites.map((/** @type {any} */ s) => ({ x: s.x, y: s.y }));
 		let live = true;
 		const job = envelopeInWorker(
-			{ sources, grid: dataset.grid, members: $state.snapshot(b.plan.members), points, level, travel: TRAVEL_HOURS },
+			{ sources, grid: dataset.grid, members: $state.snapshot(b.plan.members), points, level, travel: TRAVEL_HOURS, weights: b.weights ?? undefined },
 			(d) => (ensProgress = d)
 		);
 		job.result.then((r) => {
@@ -159,7 +166,7 @@
 	});
 </script>
 
-<PlumeMap {ps} {dataset} {episode} {epFields} envelope={blackout ? (ens?.field ?? null) : null} silent={!!blackout} trace={traced} view={{ center: [4.33, 51.9], zoom: 10.4, pitch: 40, bearing: 0 }} />
+<PlumeMap {ps} {dataset} {episode} {epFields} style={basemap} envelope={blackout ? (ens?.field ?? null) : null} silent={!!blackout} trace={traced} view={{ center: [4.33, 51.9], zoom: 10.4, pitch: 40, bearing: 0 }} />
 <SmogControls {ps} {dataset} {episode} {before} {after}>
 	<BlackoutPanel {ps} {dataset} {episode} {blackout} {ens} progress={ensProgress} {truthWarned} />
 </SmogControls>

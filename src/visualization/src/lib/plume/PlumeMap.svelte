@@ -22,7 +22,9 @@
 	// With `trace` (SmogView), the upwind cone from the traced station and its ranked sources.
 	// With `silent` (SmogView, blackout), the hour's field is `envelope`, the highest of every
 	// plausible weather (ensemble.js), and nothing is drawn until it is worked out.
-	let { ps, dataset, city3d = false, view = { center: [4.3, 51.9], zoom: 10.3, pitch: 45, bearing: 0 }, episode = null, epFields = null, trace = null, envelope = null, silent = false } = $props();
+	// `style`: the base map, a style URL or object; default OpenFreeMap (needs the Internet). /smog
+	// passes the GeoJSON-only style of offline-style.js, so it draws with no network at all.
+	let { ps, dataset, city3d = false, view = { center: [4.3, 51.9], zoom: 10.3, pitch: 45, bearing: 0 }, episode = null, epFields = null, trace = null, envelope = null, silent = false, style = 'https://tiles.openfreemap.org/styles/positron' } = $props();
 	/** @type {((visible: Record<string, boolean>) => void) | null} */
 	let showCity = $state(null);
 
@@ -37,7 +39,7 @@
 	onMount(() => {
 		const m = new maplibregl.Map({
 			container,
-			style: 'https://tiles.openfreemap.org/styles/positron',
+			style,
 			center: view.center,
 			zoom: view.zoom,
 			pitch: view.pitch,

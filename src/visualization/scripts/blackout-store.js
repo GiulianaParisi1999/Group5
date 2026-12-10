@@ -15,6 +15,8 @@
 //   wind.persistence  how far the wind direction turns after 1–24 h (p50/p75/p90/p95), all hours
 //                     and hours that start with a low wind (the smog case)
 //   wind.silent     share of calm (DD = 0) and variable (DD = 990) hours
+//   wind.climatology  counts by month × UTC hour: direction (36 × 10° bins), speed (on the
+//                   UNKNOWN_SPEEDS ladder), direction × speed, calm, variable (round 3)
 //   seriesYear      the full year 2023 (2024 has no ERA5 mixing height for Jan–Jun in the cache), hourly: direction (°), speed (0.1 m/s), mixing height (m)
 //                   so fallbacks can be tested on a whole year, not only on the 2017 episode
 
@@ -131,9 +133,57 @@ async function main() {
 		});
 	const calm = hours.filter((h) => h.dd === 0).length;
 	const variable = hours.filter((h) => h.dd === 990).length;
+
+	// ── Wind climatology by month × UTC hour (blackout round 3, data scout) ──
+	// Counts, not shares, so the app can pool neighbouring hours (voi.mjs uses UTC hour ± 1) and
+	// still weight exactly as the script does. Same row filter as voi.mjs: DD and FH both present.
+	const SPEED_LADDER = [0.5, 1, 2, 4, 6]; // = UNKNOWN_SPEEDS in src/lib/plume/ensemble.js
+	const nearest = (/** @type {number[]} */ ladder, /** @type {number} */ v) =>
+		ladder.reduce((b, x) => (Math.abs(x - v) < Math.abs(b - v) ? x : b), ladder[0]);
+	const cell = () => Array.from({ length: 12 }, () => Array.from({ length: 24 }, () => 0));
+	const vec = (/** @type {number} */ k) => Array.from({ length: 12 }, () => Array.from({ length: 24 }, () => new Array(k).fill(0)));
+	const cN = cell();
+	const cCalm = cell();
+	const cVar = cell();
+	const cDir = vec(36);
+	const cSpd = vec(SPEED_LADDER.length);
+	const cDirSpd = vec(36 * SPEED_LADDER.length);
+	for (const h of hours) {
+		if (!Number.isFinite(h.dd) || !Number.isFinite(h.fh)) continue;
+		const d = new Date(h.t);
+		if (d.getUTCFullYear() < 2015 || d.getUTCFullYear() > 2024) continue;
+		const m = d.getUTCMonth();
+		const u = d.getUTCHours();
+		cN[m][u]++;
+		const s = SPEED_LADDER.indexOf(nearest(SPEED_LADDER, Math.max(h.fh / 10, 0.5)));
+		cSpd[m][u][s]++;
+		if (h.dd === 0) cCalm[m][u]++;
+		else if (h.dd === 990) cVar[m][u]++;
+		else {
+			const b = Math.round((h.dd % 360) / 10) % 36;
+			cDir[m][u][b]++;
+			cDirSpd[m][u][b * SPEED_LADDER.length + s]++;
+		}
+	}
+	const climatology = {
+		source: 'KNMI hourly data, station 344 Rotterdam Airport, 2015-2024; rows with DD and FH both present',
+		hourConvention: 'index [month 0-11][UTC hour 0-23]; UTC hour h is the KNMI slot HH = h + 1 (h:00-h+1:00 UT); DD is the 10-min mean at the end of that slot (KNMI header)',
+		dirBins: 'dir[m][h][i] = hours with DD in bin i, i = round(DD/10) mod 36, so bin 0 = 360 (north), bin 27 = 270 (west); KNMI reports DD in 10-degree steps, so the bins are exact. Calm (DD 0) and variable (DD 990) are counted apart, not in dir',
+		speedLadder: SPEED_LADDER,
+		speedBins: 'speed[m][h][j] = hours whose FH (m/s, floor 0.5) is nearest to speedLadder[j]; the same snap as scripts/voi.mjs',
+		dirSpeedBins: 'dirSpeed[m][h][i * speedLadder.length + j] = hours with direction bin i and speed bin j (calm and variable hours not included)',
+		n: cN,
+		calm: cCalm,
+		variable: cVar,
+		dir: cDir,
+		speed: cSpd,
+		dirSpeed: cDirSpd
+	};
+
 	const wind = {
 		source: 'KNMI hourly data, station 344 Rotterdam Airport, 2015-2024 (DD = 10-min mean direction of the last 10 min of the hour)',
 		silent: { hours: hours.length, calm, variable, share: +((calm + variable) / hours.length).toFixed(4) },
+		climatology,
 		persistence: {
 			note: 'turn = smallest angle between the direction now and lagH hours later; calm and variable hours skipped; quantiles p50, p75, p90, p95',
 			quantiles: QP,

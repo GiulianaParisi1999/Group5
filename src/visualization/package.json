@@ -16,6 +16,7 @@
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
 		"test": "node --test src/lib/**/*.test.js",
+		"test:slow": "node --test src/lib/**/*.slow-test.js",
 		"plume:data": "node scripts/plume-data.js --fetch",
 		"plume:episode": "node scripts/plume-episode.js --fetch"
 	},

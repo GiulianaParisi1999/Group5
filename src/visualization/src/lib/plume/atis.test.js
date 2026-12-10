@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KT, parseAtis } from './atis.js';
+import { readFileSync } from 'node:fs';
+import { KT, parseAtis, validDirection } from './atis.js';
 
 // The examples of scripts/atis-parse.js, which now imports this module.
 test('ATIS: the demo clip as whisper wrote it, clean and with radio noise', () => {
@@ -28,6 +29,41 @@ test('ATIS: spoken digits, gusts, calm, variable, a range, and no wind at all', 
 });
 
 test('ATIS: magnetic variation is added when given', () => {
-	assert.equal(parseAtis('wind 358 degrees 5 knots', { variation: 2 }).dirDeg, 360);
+	assert.equal(parseAtis('wind 360 degrees 5 knots', { variation: 2 }).dirDeg, 2);
+	assert.equal(parseAtis('wind 350 degrees 5 knots', { variation: 10 }).dirDeg, 360);
 	assert.equal(parseAtis('wind 270 degrees 5 knots', { variation: 2 }).dirDeg, 272);
+});
+
+// The data scout's six whisper transcripts (blackout round 2): synthetic voices, band-passed and
+// noised, transcribed offline. `safe` is what a parser that never guesses must return.
+const CASES = JSON.parse(readFileSync(new URL('../../../../../data/blackout/atis-whisper-cases.json', import.meta.url), 'utf8')).cases;
+
+for (const c of CASES) {
+	test(`ATIS whisper case, ${c.voice}: "${c.said}"`, () => {
+		const a = parseAtis(c.whisper);
+		for (const [k, v] of Object.entries(c.safe)) {
+			if (k === 'note') continue;
+			assert.equal(/** @type {any} */ (a)[k], v, `${k} for "${c.whisper}"`);
+		}
+	});
+}
+
+test('ATIS: the six whisper cases are all there, and "to niner 0" is never read as 90°', () => {
+	assert.equal(CASES.length, 6);
+	const misheard = parseAtis(CASES[3].whisper);
+	assert.equal(misheard.dirDeg, null);
+	assert.equal(misheard.gustKt, null);
+	assert.equal(misheard.speedKt, 12);
+});
+
+test('ATIS: a direction is three digits ending in 0, 010–360; a gust only above the mean', () => {
+	for (const d of ['010', '090', '270', '360']) assert.ok(validDirection(d), d);
+	for (const d of ['90', '275', '370', '000', '1600']) assert.ok(!validDirection(d), d);
+	assert.equal(parseAtis('wind 90 degrees 4 knots').dirDeg, null);
+	assert.equal(parseAtis('wind 275 degrees 4 knots').dirDeg, null);
+	assert.equal(parseAtis('wind 370 degrees 4 knots').dirDeg, null);
+	assert.equal(parseAtis('wind 090 degrees 4 knots').dirDeg, 90);
+	assert.equal(parseAtis('wind 260 degrees 12 knots gusting 22 knots').gustKt, 22);
+	assert.equal(parseAtis('wind 260 degrees 12 knots gusting 12 knots').gustKt, null);
+	assert.equal(parseAtis('wind 260 degrees 12 knots gusting to 2 knots').gustKt, null);
 });

@@ -18,15 +18,18 @@
 	let result = $derived.by(() => {
 		if (!blackout || !ens) return null;
 		const n = blackout.plan.members.length;
+		// Weighted (heard wind): the share is the members' summed weight; otherwise each counts 1.
+		const weighted = !!blackout.weights;
+		const total = weighted ? blackout.weights.reduce((/** @type {number} */ a, /** @type {number} */ b) => a + b, 0) : n;
 		const sites = [];
-		for (let i = 0; i < ens.votes.length; i++) if (ens.votes[i] > 0) sites.push({ ...dataset.sites[i], votes: ens.votes[i], peak: ens.peak[i] });
-		sites.sort((a, b) => b.votes - a.votes || b.peak - a.peak);
+		for (let i = 0; i < ens.votes.length; i++) if (ens.votes[i] > 0) sites.push({ ...dataset.sites[i], votes: ens.votes[i], share: (weighted ? ens.score[i] : ens.votes[i]) / total, peak: ens.peak[i] });
+		sites.sort((a, b) => b.share - a.share || b.peak - a.peak || a.k - b.k);
 		const set = new Set(sites.map((s) => s.k));
 		const missed = truthWarned ? truthWarned.filter((/** @type {number} */ k) => !set.has(k)).length : null;
 		/** @type {Record<string, number>} */
 		const byType = {};
 		for (const s of sites) byType[s.type] = (byType[s.type] ?? 0) + 1;
-		return { n, sites, missed, byType };
+		return { n, sites, missed, byType, weighted };
 	});
 
 	function silenceNow() {
@@ -53,7 +56,21 @@
 	function confirmHeard() {
 		if (!entryOk) return;
 		silentCount = result && !ps.heard ? result.sites.length : silentCount;
-		ps.heard = { hour: ps.hour, direction: Math.round(/** @type {number} */ (dirIn)) % 360, kt: /** @type {number} */ (ktIn), text: atisText.trim() };
+		ps.heard = { hour: ps.hour, direction: Math.round(/** @type {number} */ (dirIn)) % 360, kt: /** @type {number} */ (ktIn), text: atisText.trim(), at: heardAt(parsed?.time ?? null) };
+	}
+	/**
+	 * When the wind was heard, ms: the broadcast's own time (ATIS "time 0645" is UTC) on the day of
+	 * the hour shown, a day earlier if that would be after this hour; without a time, the start of
+	 * the hour shown.
+	 * @param {string | null} hhmm
+	 */
+	function heardAt(hhmm) {
+		const start = Date.parse(episode.hours[ps.hour].t);
+		if (!hhmm) return start;
+		const day = new Date(start).toISOString().slice(0, 10);
+		const t = Date.parse(`${day}T${hhmm.slice(0, 2)}:${hhmm.slice(2, 4)}:00Z`);
+		if (!Number.isFinite(t)) return start;
+		return t > start + 3600e3 ? t - 86400e3 : t;
 	}
 	function clearHeard() {
 		ps.heard = null;
@@ -144,11 +161,12 @@
 						<li>
 							<i style:background={SITE_TYPES[s.type]?.color ?? '#888'}></i>
 							<span class="name">{s.name}</span>
-							<small>{SITE_TYPES[s.type]?.label ?? s.type} · {pct(s.votes / result.n)} of the weathers</small>
+							<small>{SITE_TYPES[s.type]?.label ?? s.type} · {pct(s.share)} of the {result.weighted ? 'weighted ' : ''}weathers</small>
 						</li>
 					{/each}
 				</ol>
-				<p class="small">Call order: by the share of plausible weathers that reach the site, then by the highest value. The map shows the highest value of all of them; the residents count on the right is for that map too. The weather row above is the replay's, shown for checking.</p>
+				<p class="small">Call order: by the share of plausible weathers that reach the site, then by the highest value.
+					{#if result.weighted}With a heard wind the weathers are weighted by how far their direction is from the heard one (a triangle falling to 0 at 30°: <b>assumed</b>, not measured); the list itself still holds every site any of them reaches.{/if} The map shows the highest value of all of them; the residents count on the right is for that map too. The weather row above is the replay's, shown for checking.</p>
 			{/if}
 		{/if}
 	{/if}

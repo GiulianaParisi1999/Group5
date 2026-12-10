@@ -30,7 +30,7 @@
 //                light-wind start (FH ≤ 2 m/s), KNMI 344, restricted to the cone and renormalised
 // Realised: the list when the true value becomes known, one input after the other.
 //
-// valueOfInformation() below is a pure function (no Node APIs) for the page's "most valuable
+// valueOfInformation() (src/lib/plume/voi.js) is a pure function (no Node APIs) for the page's "most valuable
 // missing input"; it needs per-member hit bitsets from the ensemble worker (envelope() keeps
 // only votes today).
 
@@ -52,6 +52,7 @@ import {
 	possibleClasses,
 	solarElevation
 } from '../src/lib/plume/ensemble.js';
+import { pop, unionSize, valueOfInformation } from '../src/lib/plume/voi.js';
 
 /** ASSUMED (Ideator A, round 2): one caller, 90 minutes, about 3 minutes per call. */
 const CALL_N = 30;
@@ -59,70 +60,8 @@ const STATIC = new URL('../static/plume/', import.meta.url);
 const CACHE = new URL('../.cache/plume/', import.meta.url);
 const STORE = new URL('../../../data/plume/blackout-store.json', import.meta.url);
 
-// ───────────────────────── pure part (usable in the browser) ─────────────────────────
-
-/** Number of set bits in a 32-bit word. @param {number} v */
-const pop = (v) => {
-	v -= (v >>> 1) & 0x55555555;
-	v = (v & 0x33333333) + ((v >>> 2) & 0x33333333);
-	return (((v + (v >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
-};
-
-/**
- * Size of the union of the members' hit sets.
- * @param {Uint32Array} hits members × words bits, member m at [m·words, (m+1)·words)
- * @param {number} words @param {Iterable<number>} idx member indices
- * @param {Uint32Array} [acc] scratch, length words (returned filled with the union)
- */
-export function unionSize(hits, words, idx, acc = new Uint32Array(words)) {
-	acc.fill(0);
-	for (const m of idx) for (let w = 0; w < words; w++) acc[w] |= hits[m * words + w];
-	let n = 0;
-	for (let w = 0; w < words; w++) n += pop(acc[w]);
-	return n;
-}
-
-/**
- * Expected list size if one input becomes known, per input, and the input that shrinks it most.
- * @param {object} o
- * @param {Record<string, any>[]} o.members the members of the current state (plain objects)
- * @param {Uint32Array} o.hits their hit bitsets (members × words), same order
- * @param {number} o.words
- * @param {string[]} o.inputs keys of the members that are still unknown, e.g. ['direction', 'u10', 'stability', 'mix']
- * @param {Record<string, (v: any) => number>} [o.weights] per input, the weight of a value (renormalised over the
- *   values present); missing = uniform
- * @returns {{ now: number, expected: Record<string, number>, best: string | null }}
- */
-export function valueOfInformation({ members, hits, words, inputs, weights = {} }) {
-	const acc = new Uint32Array(words);
-	const all = members.map((_, i) => i);
-	const now = unionSize(hits, words, all, acc);
-	/** @type {Record<string, number>} */
-	const expected = {};
-	for (const key of inputs) {
-		/** @type {Map<any, number[]>} */
-		const groups = new Map();
-		members.forEach((m, i) => {
-			const v = m[key];
-			if (!groups.has(v)) groups.set(v, []);
-			/** @type {number[]} */ (groups.get(v)).push(i);
-		});
-		if (groups.size < 2) continue;
-		const wf = weights[key] ?? (() => 1);
-		let wsum = 0;
-		let e = 0;
-		for (const [v, idx] of groups) {
-			const w = Math.max(0, wf(v));
-			if (!w) continue;
-			wsum += w;
-			e += w * unionSize(hits, words, idx, acc);
-		}
-		if (wsum > 0) expected[key] = e / wsum;
-	}
-	let best = null;
-	for (const k of Object.keys(expected)) if (best === null || expected[k] < expected[best]) best = k;
-	return { now, expected, best };
-}
+// The pure part (pop, unionSize, valueOfInformation) lives in src/lib/plume/voi.js, with its test.
+export { unionSize, valueOfInformation };
 
 // ───────────────────────── worker: hit bitsets for a chunk of members ─────────────────────────
 

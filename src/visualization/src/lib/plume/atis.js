@@ -25,6 +25,9 @@ export function normalise(text) {
 	return s.replace(/\s+/g, ' ').trim();
 }
 
+/** Three digits, ending in 0, 010–360. @param {string} d */
+export const validDirection = (d) => /^\d{2}0$/.test(d) && Number(d) >= 10 && Number(d) <= 360;
+
 /**
  * @param {string} text  ATIS transcript
  * @param {{ variation?: number }} [opts] magnetic variation, degrees east (added to get true)
@@ -63,14 +66,17 @@ export function parseAtis(text, opts = {}) {
 		out.speedMs = 0;
 		return out;
 	}
-	const dir = p.match(/\b(\d{2,3}) degrees\b/);
+	// A direction only as exactly three digits ending in 0 and at most 360, as ATIS speaks it
+	// ("two niner zero"). Anything else is a mishearing, not a wind: whisper wrote "to niner 0"
+	// for "two niner zero", which normalises to "90 degrees" (data/blackout/atis-whisper-cases.json).
+	const dir = p.match(/(?<![\d.])(\d{3}) degrees\b/);
 	const vrb = /\bvariable\b/.test(p);
-	const between = p.match(/variable between (\d{2,3})(?: degrees)? and (\d{2,3})/);
+	const between = p.match(/variable between (\d{3})(?: degrees)? and (\d{3})\b/);
 	const spd = p.match(/\b(\d{1,3}) knots\b/);
 	const gust = p.match(/(?:gusting|gusts?|maximum)(?: to)? (\d{1,3})(?: knots)?/);
-	if (dir && !(between && dir.index !== undefined && between.index !== undefined && dir.index > between.index)) out.dirDeg = toTrue(Number(dir[1]));
+	if (dir && validDirection(dir[1]) && !(between && dir.index !== undefined && between.index !== undefined && dir.index > between.index)) out.dirDeg = toTrue(Number(dir[1]));
 	if (vrb) out.variable = true;
-	if (between) {
+	if (between && validDirection(between[1]) && validDirection(between[2])) {
 		out.dirFromDeg = toTrue(Number(between[1]));
 		out.dirToDeg = toTrue(Number(between[2]));
 	}
@@ -78,7 +84,8 @@ export function parseAtis(text, opts = {}) {
 		out.speedKt = Number(spd[1]);
 		out.speedMs = +(out.speedKt * KT).toFixed(1);
 	}
-	if (gust) {
+	// A gust only above the mean speed: "gusting to 2" with 12 knots is "gusting two two" misheard.
+	if (gust && Number(gust[1]) > (out.speedKt ?? Infinity)) {
 		out.gustKt = Number(gust[1]);
 		out.gustMs = +(out.gustKt * KT).toFixed(1);
 	}

@@ -174,25 +174,40 @@ export function coneDirections(center, half, step = DIRECTION_STEP) {
 }
 
 /**
- * The Pasquill classes possible in the hour from `t` (ms) at a place. The day classes if the sun
- * is up at any moment of the hour; the night classes if it is lower than climate.js LOW_SUN (15°)
- * at any moment. Both when either can hold: around sunrise and sunset, and all day in midwinter,
- * when the sun at Rotterdam stays below 15° from about November to early February. Wider than
- * `pasquill` on purpose: the 15° rule is a choice (see LOW_SUN), and Turner's own rule gives day
- * classes from an hour after sunrise. Checked every 10 minutes.
+ * The Pasquill classes possible for a sun at elevation `e` (degrees), by band. Blackout round 3
+ * (Mentor T): a band per insolation category, instead of "the sun is up and low, so A–F".
+ * - below 0° (night): D, E, F (Turner: cloud and wind; overcast is D).
+ * - 0–15°: C, D, E, F. The night classes (climate.js `pasquill` keeps them below LOW_SUN) and
+ *   Turner's weak insolation an hour after sunrise (C–D in a light wind). No A or B: a sun this
+ *   low cannot give the "moderate" (> 300 W/m²) or "strong" (> 600 W/m²) column.
+ * - 15–35° ("slight" insolation, Turner): B, C, D. `pasquill` gives B at most here, because a clear
+ *   sky gives about 1000·sin(e) W/m² [ASSUMED, a textbook rule of thumb, not fitted to KNMI],
+ *   i.e. under 600 W/m² below about 37°; so no A.
+ * - 35° and higher: A, B, C, D.
+ * In January the noon sun at Rotterdam is at most about 18.6°, so there is no class A all month.
+ * scripts/class-check.js checks the bands against `pasquill` on the 10 years of KNMI 344 hours.
+ * @param {number} e
+ * @returns {Stability[]}
+ */
+export function classesForElevation(e) {
+	if (e < 0) return ['D', 'E', 'F'];
+	if (e < LOW_SUN) return ['C', 'D', 'E', 'F'];
+	if (e < 35) return ['B', 'C', 'D'];
+	return ['A', 'B', 'C', 'D'];
+}
+
+/**
+ * The Pasquill classes possible in the hour from `t` (ms) at a place: the union of
+ * `classesForElevation` over the sun every 10 minutes of the hour. So an hour that crosses a band
+ * edge (sunrise, 15°, 35°) gets both bands. Before blackout round 3 any hour with the sun both up
+ * and below 15° got all six classes, so a January sunrise allowed A and B.
  * @param {number} t @param {number} lon @param {number} lat @param {number} [minutes] length of the hour
  * @returns {Stability[]}
  */
 export function possibleClasses(t, lon, lat, minutes = 60) {
-	let up = false;
-	let low = false;
-	for (let m = 0; m <= minutes; m += 10) {
-		const e = solarElevation(t + m * 60000, lon, lat);
-		if (e > 0) up = true;
-		if (e < LOW_SUN) low = true;
-	}
-	if (up && low) return ['A', 'B', 'C', 'D', 'E', 'F'];
-	return up ? [...DAY_CLASSES] : [...NIGHT_CLASSES];
+	const set = new Set();
+	for (let m = 0; m <= minutes; m += 10) for (const c of classesForElevation(solarElevation(t + m * 60000, lon, lat))) set.add(c);
+	return /** @type {Stability[]} */ (['A', 'B', 'C', 'D', 'E', 'F'].filter((c) => set.has(c)));
 }
 
 /**
@@ -271,25 +286,78 @@ export function plausibleWeather(k, { persistence = PERSISTENCE, step = DIRECTIO
  * @param {{ x: number, y: number }[]} o.points e.g. the sensitive sites
  * @param {number} o.level µg/m³
  * @param {number} [o.travel] hours of travel (episode.js TRAVEL_HOURS)
+ * @param {ArrayLike<number>} [o.weights] one weight per member (memberWeights); default 1 each
  * @param {(done: number) => void} [o.progress]
- * @returns {{ field: Float32Array, votes: Uint16Array, peak: Float32Array }}
- *   votes[i]: members with point i at or above the level; peak[i]: its highest value
+ * @returns {{ field: Float32Array, votes: Uint16Array, peak: Float32Array, score: Float64Array }}
+ *   votes[i]: members with point i at or above the level; peak[i]: its highest value;
+ *   score[i]: the summed weight of those members (equal to votes without weights)
  */
-export function envelope({ sources, grid, members, points, level, travel = Infinity, progress }) {
+export function envelope({ sources, grid, members, points, level, travel = Infinity, weights, progress }) {
 	const field = new Float32Array(grid.nx * grid.ny);
 	const votes = new Uint16Array(points.length);
 	const peak = new Float32Array(points.length);
+	const score = new Float64Array(points.length);
 	members.forEach((met, m) => {
 		const [f] = gridConcentration({ sources, grid, met, travel });
+		const w = weights ? weights[m] : 1;
 		for (let c = 0; c < f.length; c++) if (f[c] > field[c]) field[c] = f[c];
 		for (let i = 0; i < points.length; i++) {
 			const v = sample(f, grid, points[i].x, points[i].y);
 			if (v > peak[i]) peak[i] = v;
-			if (v >= level) votes[i]++;
+			if (v >= level) {
+				votes[i]++;
+				score[i] += w;
+			}
 		}
 		progress?.((m + 1) / members.length);
 	});
-	return { field, votes, peak };
+	return { field, votes, peak, score };
+}
+
+/**
+ * Weight shapes for the members of a heard wind, by how far a member's direction is from the
+ * heard direction (Δ, degrees). ASSUMED, not fitted: nothing in our data says how a 2-minute ATIS
+ * mean in tens of degrees spreads around the hour's 10-minute KNMI direction. `uniform` is every
+ * member alike (the call order before blackout round 3); `tri30` and `tri45` are triangles that
+ * fall to 0 at Δ = 30° and 45°. The app uses DEFAULT_SHAPE; scripts/story-hour.js reports all three.
+ * Only the direction is weighted: speeds, classes and lids stay uniform.
+ * @type {Record<string, (delta: number) => number>}
+ */
+export const WEIGHT_SHAPES = {
+	uniform: () => 1,
+	tri30: (delta) => Math.max(0, 1 - delta / 30),
+	tri45: (delta) => Math.max(0, 1 - delta / 45)
+};
+export const DEFAULT_SHAPE = 'tri30';
+
+/** Angle between two directions, 0–180°. @param {number} a @param {number} b */
+export const angleBetween = (a, b) => {
+	const x = Math.abs(a - b) % 360;
+	return x > 180 ? 360 - x : x;
+};
+
+/**
+ * One weight per member: the shape at the member's distance from `center`. A member outside the
+ * shape gets weight 0: it still counts in `votes` (so it is never dropped from the list), only
+ * not in the call order.
+ * @param {Met[]} members @param {number} center heard direction @param {string} [shape]
+ */
+export function memberWeights(members, center, shape = DEFAULT_SHAPE) {
+	const f = WEIGHT_SHAPES[shape];
+	if (!f) throw new Error(`no weight shape ${shape}`);
+	return Float64Array.from(members, (m) => f(angleBetween(m.direction, center)));
+}
+
+/**
+ * The call order: point indices, highest share first. With weights the share is score / total
+ * weight, otherwise votes / members; ties by the highest value, then by index.
+ * @param {{ votes: ArrayLike<number>, peak: ArrayLike<number>, score?: ArrayLike<number> }} env
+ * @param {boolean} [weighted] use env.score
+ * @returns {number[]}
+ */
+export function callOrder(env, weighted = false) {
+	const s = weighted && env.score ? env.score : env.votes;
+	return Array.from({ length: env.votes.length }, (_, i) => i).sort((a, b) => s[b] - s[a] || env.peak[b] - env.peak[a] || a - b);
 }
 
 /** Short description of the sets for the screen. @param {ReturnType<typeof plausibleWeather>} p */
@@ -311,16 +379,17 @@ export function describe(p) {
  * @param {Omit<Parameters<typeof envelope>[0], 'progress'>} o
  * @param {(done: number) => void} progress
  * @param {number} [threads] default: the browser's core count less one, 1–8
- * @returns {{ result: Promise<{ field: Float32Array, votes: Uint16Array, peak: Float32Array }>, stop: () => void }}
+ * @returns {{ result: Promise<{ field: Float32Array, votes: Uint16Array, peak: Float32Array, score: Float64Array }>, stop: () => void }}
  */
 export function envelopeInWorker(o, progress, threads = Math.min(8, Math.max(1, (globalThis.navigator?.hardwareConcurrency ?? 2) - 1))) {
 	const n = Math.max(1, Math.min(threads, o.members.length));
 	const chunks = Array.from({ length: n }, (_, i) => o.members.filter((_, m) => m % n === i));
+	const wChunks = o.weights ? Array.from({ length: n }, (_, i) => Array.from(o.weights ?? [], (w) => w).filter((_, m) => m % n === i)) : null;
 	const done = new Float64Array(n);
 	const workers = chunks.map(() => new Worker(new URL('./ensemble-worker.js', import.meta.url), { type: 'module' }));
 	const parts = workers.map(
 		(worker, i) =>
-			/** @type {Promise<{ field: Float32Array, votes: Uint16Array, peak: Float32Array }>} */ (
+			/** @type {Promise<{ field: Float32Array, votes: Uint16Array, peak: Float32Array, score: Float64Array }>} */ (
 				new Promise((resolve, reject) => {
 					worker.onmessage = (e) => {
 						if (e.data.field) {
@@ -332,7 +401,7 @@ export function envelopeInWorker(o, progress, threads = Math.min(8, Math.max(1, 
 						}
 					};
 					worker.onerror = (e) => reject(new Error(e.message));
-					worker.postMessage({ ...o, members: chunks[i] });
+					worker.postMessage({ ...o, members: chunks[i], weights: wChunks ? wChunks[i] : undefined });
 				})
 			)
 	);
@@ -342,6 +411,7 @@ export function envelopeInWorker(o, progress, threads = Math.min(8, Math.max(1, 
 			for (let c = 0; c < r.field.length; c++) if (r.field[c] > first.field[c]) first.field[c] = r.field[c];
 			for (let i = 0; i < r.votes.length; i++) {
 				first.votes[i] += r.votes[i];
+				first.score[i] += r.score[i];
 				if (r.peak[i] > first.peak[i]) first.peak[i] = r.peak[i];
 			}
 		}

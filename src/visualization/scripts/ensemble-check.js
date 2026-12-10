@@ -4,6 +4,7 @@
 //
 //   node scripts/ensemble-check.js [pollutant level ...]     default: PM10 5 NOx 1
 //   ONLY='p95 ±' node scripts/ensemble-check.js PM10 5          only the cases whose name matches
+//   STRIDE=6 ONLY='heard prev' node scripts/ensemble-check.js NOx 1   every 6th hour only
 //
 // Offline: reads static/plume/rotterdam.json and static/plume/episode-2017-01.json only. Sources
 // are built as SmogView.svelte builds them (all sectors on). Takes a few minutes.
@@ -19,17 +20,24 @@
 //             light-wind p95 of KNMI 344 (blackout round 2); OLD=1 adds round 1's in-sample cone.
 //   heard     a wind heard on the ATIS (the hour's own wind, rounded as the ATIS says it), 0 or
 //             1 h ago, with the class and lid unknown: what the radio buys back in a blackout.
+//   heard prev a wind heard 15 min before the hour, which is the PREVIOUS hour's stored wind
+//             (blackout round 3, Mentor T: the story's 260° at 07:45 scored on the 270° hour).
+//             Not circular: the heard wind is not the hour's own.
+// "Top-30": per hour, of the first 30 sites of the call order, how many the full inputs warn
+// (summed over the hours), uniform and weighted by direction (ensemble.js DEFAULT_SHAPE).
 
 import { readFileSync } from 'node:fs';
 import { gridConcentration, kgPerYearToGPerS } from '../src/lib/plume/gaussian.js';
 import { sample } from '../src/lib/plume/exposure.js';
 import { TRAVEL_HOURS, isStagnant, unpackEpisode } from '../src/lib/plume/episode.js';
-import { PERSISTENCE, envelope, directionPersistence, plausibleWeather, possibleClasses } from '../src/lib/plume/ensemble.js';
+import { PERSISTENCE, callOrder, envelope, directionPersistence, memberWeights, plausibleWeather, possibleClasses } from '../src/lib/plume/ensemble.js';
 import { KT } from '../src/lib/plume/atis.js';
 
 const d = JSON.parse(readFileSync(new URL('../static/plume/rotterdam.json', import.meta.url), 'utf8'));
 const ep = unpackEpisode(JSON.parse(readFileSync(new URL('../static/plume/episode-2017-01.json', import.meta.url), 'utf8')));
 const sites = d.sites.map((/** @type {any[]} */ [x, y]) => ({ x, y }));
+// STRIDE=n checks every n-th hour only (the heavy heard cases); default every hour.
+const STRIDE = Number(process.env.STRIDE ?? 1);
 const args = process.argv.slice(2);
 const runs = args.length ? args.reduce((/** @type {[string, number][]} */ a, v, i) => (i % 2 ? a : [...a, [v, +args[i + 1]]]), []) : [['PM10', 5], ['NOx', 1]];
 
@@ -57,19 +65,34 @@ for (const [pollutant, level] of runs) {
 		let members = 0;
 		let hours = 0;
 		let topHit = 0;
+		let top30 = 0;
+		let top30w = 0;
+		let hoursW = 0;
 		const t0 = performance.now();
 		ep.hours.forEach((h, k) => {
+			if (k % STRIDE) return;
 			const kn = know(h, k);
 			if (!kn) return;
 			hours++;
 			const p = plausibleWeather(kn, opts);
 			members += p.members.length;
-			const { votes, peak } = envelope({ sources, grid: d.grid, members: p.members, points: sites, level, travel: TRAVEL_HOURS });
+			// One pass gives both orders: votes (uniform) and score (weighted by direction around the
+			// wind held or heard; with no direction every weight is 1).
+			const weighted = !!kn.wind && !kn.wind.calm;
+			const weights = weighted ? memberWeights(p.members, /** @type {any} */ (kn.wind).direction) : undefined;
+			const { votes, peak, score } = envelope({ sources, grid: d.grid, members: p.members, points: sites, level, travel: TRAVEL_HOURS, weights });
 			// The call order: the K sites with the most votes (then the highest value), K being the
 			// number the full inputs warn. How many of the full-input sites are among them?
 			const K = truth[k].filter(Boolean).length;
 			const order = sites.map((_, i) => i).sort((a, b) => votes[b] - votes[a] || peak[b] - peak[a]);
 			for (const i of order.slice(0, K)) if (truth[k][i]) topHit++;
+			// The phone page: the first 30, uniform, and weighted by direction around the wind held.
+			const env = { votes, peak, score };
+			for (const i of callOrder(env).slice(0, 30)) if (truth[k][i] && votes[i] > 0) top30++;
+			if (weighted) {
+				hoursW++;
+				for (const i of callOrder(env, true).slice(0, 30)) if (truth[k][i] && votes[i] > 0) top30w++;
+			}
 			for (let i = 0; i < sites.length; i++) {
 				if (votes[i] > 0) unionSH++;
 				if (truth[k][i]) {
@@ -84,15 +107,15 @@ for (const [pollutant, level] of runs) {
 		});
 		const pct = (/** @type {number} */ a, /** @type {number} */ b) => (b ? `${((100 * a) / b).toFixed(1)}%` : '–');
 		console.log(
-			`| ${pollutant} ≥ ${level} | ${name} | ${hours} | ${Math.round(members / hours)} | ${truthSH} | ${unionSH} | ${(unionSH / Math.max(truthSH, 1)).toFixed(1)}× | ${missed} (${pct(missed, truthSH)}) | ${missedStag} of ${truthStag} | ${pct(topHit, truthSH)} | ${((performance.now() - t0) / 1000).toFixed(0)} s |`
+			`| ${pollutant} ≥ ${level} | ${name} | ${hours} | ${Math.round(members / hours)} | ${truthSH} | ${unionSH} | ${(unionSH / Math.max(truthSH, 1)).toFixed(1)}× | ${missed} (${pct(missed, truthSH)}) | ${missedStag} of ${truthStag} | ${pct(topHit, truthSH)} | ${top30} of ${30 * hours} | ${hoursW ? `${top30w} of ${30 * hoursW}` : '–'} | ${((performance.now() - t0) / 1000).toFixed(0)} s |`
 		);
 	};
 
 	const { lon, lat } = d.origin;
 	const possible = (/** @type {any} */ h) => possibleClasses(Date.parse(h.t), lon, lat);
 	const windNow = (/** @type {any} */ h) => ({ direction: h.direction, u10: h.u10, calm: h.calm, ageMin: 0 });
-	console.log(`\n| Pollutant, level (µg/m³) | Lost | Hours | Members per hour | Site-hours, full inputs | Site-hours, union | Growth | Missed | Missed in stagnant hours | Top-K call order holds | Time |`);
-	console.log('| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
+	console.log(`\n| Pollutant, level (µg/m³) | Lost | Hours | Members per hour | Site-hours, full inputs | Site-hours, union | Growth | Missed | Missed in stagnant hours | Top-K call order holds | Top-30 right, uniform | Top-30 right, weighted | Time |`);
+	console.log('| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
 	run('lid', (h) => ({ wind: windNow(h), stability: h.stability, mix: null, possible: possible(h) }));
 	run('lid + class', (h) => ({ wind: windNow(h), stability: null, mix: null, possible: possible(h) }));
 	// The wind cases: the shipped cone (10-year light-wind p95, ensemble.js PERSISTENCE); with
@@ -124,4 +147,10 @@ for (const [pollutant, level] of runs) {
 			return { wind: { direction: said.direction, u10: Math.max(kt * KT, 0.5), calm: said.calm || kt === 0, ageMin: n * 60, heard: true }, stability: null, mix: null, possible: possible(h) };
 		});
 	}
+	run('heard prev: the previous hour heard 15 min ago, lid + class lost', (h, k) => {
+		if (k < 1) return null;
+		const said = ep.hours[k - 1];
+		const kt = Math.round(said.u10 / KT);
+		return { wind: { direction: said.direction, u10: Math.max(kt * KT, 0.5), calm: said.calm || kt === 0, ageMin: 15, heard: true }, stability: null, mix: null, possible: possible(h) };
+	});
 }

@@ -327,6 +327,18 @@ async function main() {
 		}
 		await mkdir(dirname(SERVED), { recursive: true });
 		await copyFile(SAVED, SERVED);
+		// Blackout round 3: the offline base map of /smog (CBS wijk outlines, data scout) and the
+		// cached demo hour (scripts/story-hour.js), if they are there.
+		for (const [from, to] of [
+			['../../data/blackout/cbs-wijken-2024.geojson', 'static/plume/wijken.geojson'],
+			['../../data/plume/story-hour.json', 'static/plume/story-hour.json']
+		]) {
+			try {
+				await copyFile(join(ROOT, from), join(ROOT, to));
+			} catch {
+				console.log(`plume: ${from} not found; ${to} not served.`);
+			}
+		}
 		return;
 	}
 

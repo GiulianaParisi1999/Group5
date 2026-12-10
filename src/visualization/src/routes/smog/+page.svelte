@@ -4,6 +4,7 @@
 	import { loadRegional } from '#lib/plume/regional.js';
 	import { loadEpisode } from '#lib/plume/episode.js';
 	import { loadForecast } from '#lib/plume/forecast.js';
+	import { offlineStyle } from '#lib/plume/offline-style.js';
 
 	// Smog episode triage for Rotterdam: the January 2017 winter smog, hour by hour, with today's
 	// industrial emissions. Datasets from scripts/plume-data.js and scripts/plume-episode.js.
@@ -35,11 +36,19 @@
 		trace: /** @type {string | null} */ (null), // Luchtmeetnet station traced back to its sources
 		silentFrom: /** @type {number | null} */ (null), // blackout: hour from which station and lid are silent (ensemble.js)
 		// blackout: a wind heard on the airport's ATIS and confirmed by a person, at episode hour `hour`
-		heard: /** @type {{ hour: number, direction: number, kt: number, text: string } | null} */ (null),
+		// (`at`: when it was heard, ms; the broadcast's own time if the transcript gave one)
+		heard: /** @type {{ hour: number, direction: number, kt: number, text: string, at?: number } | null} */ (null),
 		// Low stacks: under a smog lid they, not the tall stacks, reach the ground.
 		curtail: /** @type {Record<string, boolean>} */ ({ logistics: true, metals: true, other: true })
 	});
-	const loading = Promise.all([loadRegional(DATASET), loadEpisode(EPISODE)]);
+	// The base map needs no network (offline-style.js): CBS wijk outlines served with the app,
+	// copied into static/ by scripts/plume-data.js. Without the file, a plain background.
+	const WIJKEN = asset(/** @type {any} */ ('plume/wijken.geojson'));
+	const basemap = fetch(WIJKEN)
+		.then((r) => (r.ok ? r.json() : null))
+		.catch(() => null)
+		.then(offlineStyle);
+	const loading = Promise.all([loadRegional(DATASET), loadEpisode(EPISODE), basemap]);
 
 	// Replay of January 2017, or the same triage on the weather forecast (forecast.js), fetched
 	// the first time it is chosen.
@@ -75,7 +84,7 @@
 <div class="page">
 	{#await loading}
 		<p class="msg">Loading the regional dataset and the episode…</p>
-	{:then [dataset, replay]}
+	{:then [dataset, replay, mapStyle]}
 		<div class="switch" role="group" aria-label="Which weather">
 			<button class:on={source === 'replay'} onclick={() => choose('replay')}>Replay January 2017</button>
 			<button class:on={source === 'forecast'} onclick={() => choose('forecast')}>Forecast, next 72 h</button>
@@ -84,7 +93,7 @@
 			{#await episodeFor(replay)}
 				<p class="msg">Fetching the forecast…</p>
 			{:then episode}
-				<SmogView {ps} {dataset} {episode} />
+				<SmogView {ps} {dataset} {episode} basemap={mapStyle} />
 			{:catch err}
 				<p class="msg err">{err.message}. The replay still works: switch back above.</p>
 			{/await}
