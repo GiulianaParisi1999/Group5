@@ -32,12 +32,7 @@
 <MapPanel title="Industrial plume screening" eyebrow="ROTTERDAM &amp; RIJNMOND">
 	<DataSourcePanel inventoryYear={dataset.emission_year} {ondata} />
 	<div class="section-label">Model scenario</div>
-	<label class="row">
-		<span>Inventory pollutant</span>
-		<select bind:value={ps.pollutant}>
-			{#each dataset.pollutants as p (p)}<option value={p}>{p}</option>{/each}
-		</select>
-	</label>
+	<div class="row"><span>Pollutant <b>{ps.pollutant}</b></span></div>
 	<label class="row">
 		<span>Wind from <b>{ps.direction}° {compass}</b></span>
 		<input type="range" min="0" max="355" step="5" bind:value={ps.direction} />

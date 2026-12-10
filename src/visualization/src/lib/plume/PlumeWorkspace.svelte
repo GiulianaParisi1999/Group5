@@ -11,14 +11,14 @@
 	const DATASET = asset(/** @type {any} */ ('plume/rotterdam.json'));
 
 	const ps = $state({
-		pollutant: 'NOx',
+		pollutant: 'NOx', // the only pollutant shown; the menu was removed to keep the map simple
 		direction: 240, // west-south-west, the most common wind in Rotterdam
 		speed: 5,
 		stability: /** @type {import('#lib/plume/gaussian.js').Stability} */ ('D'),
 		sectors: /** @type {Record<string, boolean>} */ ({}),
 		level: 1,
 		sites: true,
-		count: 60000,
+		count: 20000, // kept low so slower computers stay smooth
 		playing: typeof window === 'undefined' || !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
 		/** @type {any} */
 		result: null

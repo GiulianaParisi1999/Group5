@@ -102,7 +102,7 @@ export class PlumeParticleLayer {
 		this.origin = origin;
 		/** @type {PlumeStack[]} */
 		this.stacks = [];
-		this.params = { u10: 5, direction: 240, stability: /** @type {import('./gaussian.js').Stability} */ ('D'), count: 60000, timelapse: 120, playing: true, range: 30000 };
+		this.params = { u10: 5, direction: 240, stability: /** @type {import('./gaussian.js').Stability} */ ('D'), count: 20000, timelapse: 120, playing: true, range: 30000 };
 		this.time = 0;
 		this.dirty = true;
 		this.last = 0;
