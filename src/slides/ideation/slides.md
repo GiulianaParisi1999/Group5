@@ -484,3 +484,92 @@ four human steps; T: above 0.5 needs paper in a juror's hand, a clip with Wi-Fi 
 
 **Four human tasks, owners still blank:** record the clip · Wi-Fi physically off with `npm run
 preview` · print both sheets · one stopwatch read under 4:15.
+
+---
+layout: section
+---
+
+# Round 5
+
+The screen now says what the script says. The verb gets its interval: **about doubles**. What is
+left is human: a clip, Wi-Fi off, paper, a stopwatch, and the pitch deck.
+
+---
+
+# Round 5 · what the participants brought
+
+| Who | Contribution |
+| --- | --- |
+| Wind engineer | **Panel matches the script:** held shows no names, "No phone list: without a direction the order is no better than the list. Print the broadcast page."; heard shows **"List unchanged (1,357) · call order now weighted toward 260°"**, the top 8 and the phone button. Truth check and residents timeline folded. **Live refusal** "Direction unclear (heard 'to 90') …". PDOK credit on the map. Held cone aged to the end of the hour (no change at 3 h). Silent cross-check **349 / 1,926 = 18.1%**, equal to B hour by hour. **90 tests**; 41 requests, all to 127.0.0.1. |
+| Ideator B | One `voi-sweep` run after the held fix. **Paired 6-h block bootstrap: heard ÷ silent ×2.34 (1.68–3.38)**; heard ÷ held ×1.82 (1.46–2.33); held from hour 3 **23%**. Proof-slide line and footer. |
+| Data scout | **`pbcopy`** in `atis-clip.sh run`. Checklist: **four owner slots** (A clip, B Wi-Fi off, D print, C stopwatch), limit 4:15, print-preview step. PDOK line and transcript fallback handed over. |
+| Ideator A | Three edits: beat 4 names **three baselines** (one in six, one in four, two in five), "almost nobody", refusal before the clip. Machine read **4:21**. |
+
+**Human steps: 0 of 4 done, no owner named.**
+
+<small>Dispersion numbers: model, industrial sources only, NOx ≥ 1 µg/m³, 71 stagnant hours unless said.</small>
+
+---
+
+# Round 5 · the turn of the round
+
+| Right calls, 71 stagnant hours | Point | 90%, paired 6-h blocks |
+| --- | --- | --- |
+| silent (no wind reading) | 18% (two scripts) | 12–25% |
+| held 3 h (from hour 3) | 23% | 15–31% |
+| heard, 1 h old | 42% | 33–52% |
+| **heard ÷ silent** | **×2.34** | **1.68–3.38** |
+| heard ÷ held | ×1.82 | 1.46–2.33 (Q&A only) |
+
+The team's own rule, written in round 4: "more than doubles" only if the lower bound is ≥ 2. It
+is 1.68, so the sentence says **"about doubles"**, and the slide says **×2.3**.
+
+<small>`voi-sweep.mjs` (B); 18% also `ensemble-check.js` (engineer). Block length chosen, not fitted.</small>
+
+---
+
+# Round 5 · mentors' scores
+
+| Round | Mentor | Prob | Ins | Sol | Proof | Next | Blackout | Demo | Conf |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1a | J / T | 6 / 6 | 5 / 4 | 4 / 4 | 4 / 4 | 2 / 3 | 4 / 4 | 3 / 3 | 0.12 / 0.12 |
+| 1b | J / T | 7 / 6 | 6 / 5 | 5 / 5 | 6 / 6 | 6 / 5 | 5 / 5 | 4 / 3 | 0.20 / 0.20 |
+| 2 | J / T | 7 / 7 | 7 / 6 | 5 / 6 | 7 / 7 | 6 / 5 | 6 / 6 | 4 / 4 | 0.25 / 0.27 |
+| 3 | J / T | 7 / 7 | 8 / 7 | 5 / 5 | 7 / 7 | 6 / 6 | 7 / 7 | 5 / 4 | 0.27 / 0.27 |
+| 4 | J / T | 7 / 7 | 8 / 8 | 6 / 6 | 8 / 7 | 6 / 6 | 7 / 7 | 6 / 5 | 0.33 / 0.30 |
+| **5** | **J / T** | **7 / 7** | **8 / 8** | **7 / 7** | **8 / 8** | **6 / 6** | **7 / 7** | **6 / 5** | **0.36 / 0.33** |
+
+Up: solution (both), proof (T), confidence (both). Demo readiness is held down by the human
+steps, not by software. J: below about 0.4 until a person runs it offline and the deck exists.
+
+---
+
+# Round 5 · decisions
+
+- **"About doubles"** in the sentence and on slide 5; **"×2.3"** on the proof slide. "More than
+  doubles" and "doubles" retired.
+- **Beat 4 keeps A's three baselines**; "one in four" (23%) is now yes. Ledger closed: 18% and
+  13.4% two scripts; no pending row; 16.4% never near a slide.
+- **Beat 3b: type the misheard line** `Wind to niner 0 degrees, 4 knots`, so the real transcript
+  stays on the clipboard for 3c. The checklist tests that exact string.
+- **"The top 8 appears; the phone page holds 30."** `NO_PHONE` text kept as in the code.
+- **Mentors differ on the heard VOI count (426 → 562):** J hide or reword with a test; T correct
+  physics, optional label. Working line: reword to "a fresher reading would leave about N".
+- Two cuts now; zoom about 150% checked from 5 m; **no "Wi-Fi is off" unless a person did step B**;
+  engine frozen.
+- **Pitch deck not built in this step** (third slip); its full text is in `concept.md`.
+
+---
+
+# Round 5 · steering for round 6
+
+| Who | Next |
+| --- | --- |
+| Wind engineer | Reword or hide the heard VOI count, with a test; `test:slow`; one stage-zoom screenshot; freeze |
+| Ideator A | "About doubles", two cuts, typed 3b, "top 8", two pointing cues, Q&A 12, role table |
+| Ideator B | Backup slide (6-h row); three hardest proof questions, ≤ 15 s each |
+| Data scout | Checklist B5 strings, clipboard order, zoom and 5 m check, time 3b |
+| Documenter | Build `src/slides/pitch/` from `concept.md` |
+
+**Four human tasks, owners still blank:** A clip · B Wi-Fi off with `npm run preview` · D print
+both sheets · C stopwatch ≤ 4:15. Not done tonight → first task tomorrow, with names.

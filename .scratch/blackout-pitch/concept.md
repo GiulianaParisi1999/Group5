@@ -1,18 +1,25 @@
 # Concept · Group 5, AIR × AI, Rotterdam
 
-This is the current version, after round 4. The documenter owns it.
+This is the current version, after round 5. The documenter owns it.
 
 **FOUR HUMAN TASKS, EACH WITH A NAMED OWNER, BEFORE 06:10. NO AGENT CAN DO THESE.**
+**At 05:07 (data scout): none done, no owner named. If they are not done tonight, they are the
+first task tomorrow morning, in this order, with the names written here.**
 
-| # | **Task** | **Owner** | **Done?** |
+| Slot | **Task** | **Owner** | **Done?** |
 | --- | --- | --- | --- |
-| 1 | **Record the 260° clip** (`atis-clip.sh record 40`, then `run`; the text says "time zero six five five"). A teammate reads it, consents, and clicks Allow on the microphone prompt. Keep the transcript, the clip length and the offline time. | **______** | **not done** |
-| 2 | **One run with Wi-Fi physically off** on the stage laptop: `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort`, the `curl -sI` check that the worker `.mjs` is `text/javascript`, `/smog` at the story hour, held and heard, the ⌘V path from the transcript into the panel. | **______** | **not done** |
-| 3 | **Print both sheets** (broadcast page, phone page) from that build. Check the print preview first: one sheet per page, stamp visible. | **______** | **not done** |
-| 4 | **Read the final script aloud once with a stopwatch**, with the slides and the app. Limit **4:15**. | **______** | **not done** |
+| A | **Record the 260° clip** (`atis-clip.sh record 40`, then `run`; the text says "time zero six five five"). A teammate reads it, consents, and clicks Allow on the microphone prompt. `run` puts the transcript on the clipboard: copy nothing else before step B. Keep the transcript, the clip length and the offline time. | **______** | **not done** |
+| B | **One run with Wi-Fi physically off** on the stage laptop: `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort`, the `curl -sI` MIME check on the worker `.mjs`, `/smog` at the story hour. Held → type the misheard line → refusal → clear → ⌘V the real transcript → confirm → heard. Browser zoom about 150%: check from about 5 m that "No phone list" and "List unchanged … 260°" can be read, write down the zoom. Check that **Print phone page** can be reached by one scroll. Time beat 3b. | **______** | **not done** |
+| D | **Print both sheets** from B's build: **Print broadcast page (by wijk)** in the held state, **Print phone page** in the heard state. Check the print preview first: one sheet per page, stamp visible. | **______** | **not done** |
+| C | **Read the final script aloud once with a stopwatch**, with the slides and the app. Limit **4:15** (255 s). | **______** | **not done** |
 
-Details and the results table: `data/blackout/stage-checklist.md` (it still has three slots and a
-5:00 limit; to be changed to four slots and 4:15).
+Order A → B → D → C. Commands and the results table: `data/blackout/stage-checklist.md`.
+
+**What depends on a person:**
+
+- **"Wi-Fi is off" may be said on stage only if a person did step B.** Without it, show the
+  screenshots and say "served from this laptop's own address".
+- "Printed from this build" only after step D. The timing claim only after step C.
 
 Labels:
 
@@ -20,10 +27,9 @@ Labels:
   stack heights. It ranks places; it does not give levels.
 - **[measured]**: station, register or reanalysis data.
 - **[assumed]**: our own reasoning, not checked.
-- **[pending]**: a script still has to produce or confirm this number.
 
-Every number below has a script path in the ledger (Proof). A number goes on stage only if the
-ledger says "yes". Dead numbers are in the "Retired" table, each with its reason.
+Every stage number has a script path in the ledger (Proof). A number goes on stage only if the
+ledger says "yes". No number is pending. Dead numbers are in the "Retired" table.
 
 **In 60 seconds.**
 
@@ -32,38 +38,41 @@ ledger says "yes". Dead numbers are in the "Retired" table, each with its reason
   71 stagnant hours this is the input worth most (about 3×). The page says so on screen.
 - It also knows how old its copy is. Without a direction, it refuses to rank the phone calls
   and prints only the broadcast page by neighbourhood.
-- The airport radio gives the direction. Speech-to-text runs offline, refuses a misheard number,
-  and a person confirms it. Then the page ranks the calls, stamped with the reading's age. The
-  list stays wide; the order changes.
-- Over the episode, without a wind reading about one call in six is right; with a radio reading
-  an hour old, about two in five (18% → 42%). Our first radio step missed 13.4% of the places it
-  should have warned; the fixed one misses 0.1%.
+- The airport radio gives the direction. Speech-to-text runs offline, the parser refuses a
+  misheard direction with a reason, and a person confirms. Then the page ranks the calls, stamped
+  with the reading's age. The list stays wide; the order changes.
+- Over the episode, right calls go from about one in six without a wind reading (18%) to about
+  two in five with a radio reading an hour old (42%): ×2.3, **about doubles**. Our first radio
+  step missed 13.4% of the places it should have warned; the fixed one misses 0.1%.
 
 ## One sentence
 
-**Sentence (Mentor J, round 4, with "almost"):** "When the Internet goes down, our AI knows the
-one number it is missing, the wind direction, and how old it is. One sentence from the airport
-radio, confirmed by a person, more than doubles the calls that reach the right places, and
-almost nobody drops off the warning."
+**Sentence (Mentor J's wording, round 5; verb by the team's own rule):**
 
-Slide form (J): *"No Internet. One missing number. Heard on the radio. Twice the right calls; 6 in
-5,700 missed."*
+> "When the Internet goes down, our AI knows the one number it is missing, the wind direction,
+> and how old it is. One sentence from the airport radio, confirmed by a person, **about
+> doubles** the calls that reach the right places, and almost nobody drops off the warning."
+
+Slide form (J): *"No Internet. One missing number. Heard on the radio. About twice the right
+calls; 6 in 5,700 missed."*
 
 Conditions:
 
-- "More than doubles" is against the **silent** baseline (18%, "without a wind reading"), never
-  against held (23%). Point ratio 2.34 (B's Table 2 counts, my division). **[pending]** Mentor T's
-  paired 6-h block bootstrap: if the ratio's lower bound is below 2, the verb becomes "about
-  doubles". The rest of the sentence stays.
+- "About doubles" is against the **silent** baseline (18%, "without a wind reading"), which beat
+  4 names out loud. Point ×2.34, paired 6-h block bootstrap 90% **1.68–3.38** (Ideator B, round
+  5). The rule written in round 4: "more than doubles" only if the lower bound is ≥ 2. It is not,
+  so "about doubles".
+- Never with the held screen as the "before": held → heard is ×1.82 (Q&A only).
 - "Almost nobody drops" stands on 6 of 5,703 (0.1%), two scripts. Never "nobody", never "never".
 
 **Retired sentences:**
 
 - Round 1, first pass: "…which day nurseries to call first … warns wider, never less."
 - Round 1, second pass: "…shrinks that list … to the few hundred that matter". False at our hour.
-- Round 2 (Mentor J): "…makes them the right thirty". False at our hour: chance level.
-- Round 3 (Mentor J): "…and nobody drops off the warning". False next to 6 of 5,703; "almost"
-  added in round 4.
+- Round 2 (J): "…makes them the right thirty". False at our hour: chance level.
+- Round 3 (J): "…and nobody drops off the warning". False next to 6 of 5,703.
+- Round 4: "…more than doubles the calls…". The paired lower bound is 1.68 (round 5).
+- Round 5 (B's proposal): "…doubles the calls…". The team keeps its own rule: "about doubles".
 
 ## Problem
 
@@ -102,7 +111,7 @@ Context only, never next to the model numbers: SO₂ at Geulhaven reached 326 µ
 21 Jan 2017 **[measured, Luchtmeetnet, via the app README]**.
 
 Said before anyone asks: the page ranks where the port's stacks could reach. Traffic NOx in
-Charlois is the background, and we do not model it.
+Charlois is the background, and we do not model it (its share **[assumed, not checked]**).
 
 ## Insight
 
@@ -112,16 +121,17 @@ direction.**
 - It is the most valuable first input in **71 of 71 stagnant hours** of January 2017, **at all
   seven swept levels** (NOx 1/5/10/20 µg/m³, PM10 2/5/10).
 - Knowing it cuts the expected warning list by **about 3×** at the stage level (episode median
-  3.2×, range 2.91–3.29 in the round-4 app-path run; 1,357 → 424 expected sites).
+  3.2×, range 2.91–3.29; 1,357 → 424 expected sites). Same values in the round-4 and round-5
+  runs.
 - Its value **rises with the level** (round 3): NOx 3.2× → 6.2×, PM10 5.8× → 12.8×. So the 3× is
   the conservative end, not a threshold artefact.
 - Knowing the speed, the class or the lid first cuts far less.
 - **It is on screen:** "Most valuable missing input: wind direction (last measured 3 h ago) …
-  about 426 of 1,357" (held), "(last heard 5 min ago) … about 562" (heard), from `voi.js` over
-  the members' bitsets, cached at the story hour.
+  Knowing it would leave about 426 of 1,357" (held). After the radio the same line reads "(last
+  heard 5 min ago) … about 562". That rise at the payoff is open (see Open issues).
 
 Source: **[model, `src/visualization/scripts/voi-sweep.mjs --classes=shipped` with
-`src/lib/plume/voi.js`, Ideator B, rounds 3–4]**. Weights: KNMI 344 and ERA5, same month and UTC
+`src/lib/plume/voi.js`, Ideator B, rounds 3–5]**. Weights: KNMI 344 and ERA5, same month and UTC
 hour ±1, 2015–2024 (the store's climatology matches in 288 of 288 cells). Class weights: uniform
 over the classes possible at the hour **[assumed]**.
 
@@ -131,46 +141,47 @@ NOx 1, 10 at NOx 5). Say it as "the plume footprint of the port's stacks, howeve
 a health level.
 
 **What the insight is not.** At NOx ≥ 1 the silent and held lists hold 1,357 of 1,369 sites. A
-heard direction an hour old does not shorten the list (1,357 → 1,357 at the story hour; episode
-median 1,326). Said first, this is the insight (Mentor T): "with no wind, the honest warning is
+heard direction an hour old does not shorten the list (1,357 in every state at the story hour;
+episode median 1,326). Said first, this is the insight (T): "with no wind, the honest warning is
 the whole city; that is why the direction is worth 3×". The radio's worth shows in **who gets
 called first, on average over the episode**, and in **keeping the warning complete**.
 
 ## Solution
 
 The `/smog` page (episode triage, source tracing, all client-side) is an **autonomous triage
-that knows what it does not know, how old what it knows is, and when to refuse**:
+that knows what it does not know, how old what it knows is, and when to refuse**. All of it is
+built and tested (90 tests, round 5).
 
 1. **Every lost input is replaced by all its plausible values.** The page warns on the union of
-   those weathers. A badge per input shows measured, held, heard or unknown. *Built.*
-2. **It names the missing input worth most** (VOI line, with the reading's age). *Built.*
-3. **Without a direction, it refuses to rank.** The broadcast page by wijk can always print; the
-   phone-page button is disabled until a wind is heard or measured. *Built.* **Not yet true on
-   screen:** the held state still draws a ranked top 8 (`BlackoutPanel.svelte` 227–234). *To fix:*
-   no list unless `canPhone`, and in its place "No phone list: without a direction the order is
-   no better than the list. Print the broadcast page."
+   those weathers. A badge per input shows measured, held, heard or unknown.
+2. **It names the missing input worth most** (VOI line, with the reading's age).
+3. **Without a direction, it refuses to rank.** In the held and silent states the panel shows no
+   names; in their place: "No phone list: without a direction the order is no better than the
+   list. Print the broadcast page." (`NO_PHONE`, `panel-text.js`, held to the script by a test).
+   The phone-page button is disabled until a wind is heard or measured (`canPhone`).
 4. **The airport radio supplies the direction.**
-   - Speech-to-text runs offline on the laptop (Whisper, native).
-   - The parser accepts only three digits ending in 0, and refuses "to niner 0" (gives no
-     direction). *Built, tested.* *To build:* the message "Direction unclear (heard 'to 90'): not
-     used. Type it or listen again."
-   - `atis-clip.sh run` copies the transcript to the clipboard (`pbcopy`). *To build.* Then ⌘V,
-     Read wind, a person confirms. *Built.*
-   - The badge turns "heard" and shows the reading's age. *Built.*
-5. **Widen the list, weight the order.** *Built (round 4).*
-   - The **list** is the union over the heard reading's cone **aged to the end of the hour it
+   - Speech-to-text runs offline on the laptop (Whisper, native, `atis-clip.sh run`), which also
+     copies the transcript to the clipboard (`pbcopy`, local).
+   - ⌘V into the panel, Read wind, a person confirms. The badge turns "heard" and shows the age.
+   - The parser accepts only three digits ending in 0. A misheard "to niner 0" gets: "Direction
+     unclear (heard 'to 90'): not used. Type it or listen again." (`refusal()` in `atis.js`;
+     shown live in the served page by the engineer). Input with no "degrees" or "knots" is also
+     refused, with "No direction in …".
+5. **Widen the list, weight the order.**
+   - The **heard** list is the union over the reading's cone **aged to the end of the hour it
      triages**: `coneHalfWidth(ageMin + 60)`, ±91.7° at 5 min, ±95° at 15 min; 5° steps within
      ±45°, 10° beyond. It misses 6 of 5,703 stagnant site-hours (0.1%).
+   - The **held** cone is aged the same way since round 5 (`heldHalfWidth`): ±110° at 1 h (1-h
+     misses 20 → 0), ±126.7° at 3 h. At 3 h it adds no direction on the 10° grid, so the story
+     hour is unchanged.
    - The **order** is votes weighted toward the heard value (tri30, **[assumed]** shape). Without
      the weighting, right calls fall from 42% to 35%.
-   - The **held** cone still ages to the start of the hour (0.2–0.4% missed). *To fix* the same
-     way.
-   - On screen after the radio: "List unchanged (1,357) · call order now weighted toward 260°"
-     replaces "Heard wind: 1,357 → 1,357". *To fix.*
+   - On screen after the radio: **"List unchanged (1,357) · call order now weighted toward
+     260°"**, the top 8 names, and the phone button on (`heardLine()`, tested).
 6. **The phone page** shows the first N, N = 30 per caller **[assumed: 1 caller, 3 min per
    call]**, stamped with the wind's age and "a best guess of who is hit first, not a promise".
-   *Built.* **The broadcast page** groups every listed site by CBS wijk. *Built.* Print CSS shows
-   one sheet. *Built; never printed on paper.*
+   **The broadcast page** groups every listed site by CBS wijk. Print CSS gives one sheet each;
+   **never printed on paper yet.**
 7. **Re-listen before each batch of calls** **[assumed operating rule]**.
 
 The AI, said honestly, has three parts:
@@ -186,179 +197,216 @@ M weathers", never a health level.
 
 | Question from the brief | Answer | Status |
 | --- | --- | --- |
-| **What runs locally** | The production build, served on the laptop with `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort`. In the browser: plume model, ensemble (Web Worker), triage, tracing, VOI, the two sheets, and the tile-free map (our own CBS wijk outlines). Natively on the same laptop: `whisper-cli` with `ggml-large-v3-turbo`, ffmpeg and the parser (`atis-clip.sh run`). | Served page: 38 requests, all to 127.0.0.1 (engineer, round 4, his own static server). `npm run preview` serves `.mjs` as `text/javascript` and answers `/smog` with the app shell, **read from source only** (scout). Python's `http.server` returns 404 on `/smog`: fallback only. **Wi-Fi has never been physically off.** The ATIS chain ran network-denied on a synthetic voice at 0655 in 2.0 s; **no teammate clip exists.** |
-| **What data is stored** | In the app: 94 industrial sources, 19,890 CBS squares, 1,369 sensitive sites, the 2017 episode, KNMI 344 2015–2024. `data/plume/blackout-store.json` (235 kB): lid percentiles, the 10-year wind-turn table, the 2023 series, the direction × speed climatology by month × UTC hour. `data/blackout/`: `cbs-wijken-2024.geojson` (211 wijken, CC BY 4.0 via PDOK), `site-wijk.json`, `knmi344-2017-01.csv`, `atis-whisper-cases.json`, `atis-pitch-260.txt` (0655), `stage-checklist.md`. `data/plume/story-hour.json` (511 kB): the cached demo hour with three envelopes (silent, held, heard). | **The cache is wired:** held and heard at the story hour in about 50 ms (were 9.0 s / 5.6 s). Any other hour computes live (6.7 s measured under load). A `planKey` test guards against a stale cache. To regenerate after the held-cone fix. |
-| **When sensors or services go silent** | **Wind direction:** every direction in a cone around the last reading. Held: ±90/110/120/140/160/170° at 1/2/3/6/12/24 h (10-year light-wind p95, 94.6–98.1% out of sample on 2023). Heard: the cone aged to the end of the triaged hour (about ±92–95°), order weighted toward the heard value. No reading: all 36 directions. **Speed:** the ladder 0.5/1/2/u/u+2 m/s. **Class:** the classes allowed by the sun's elevation (C–F at the story hour). **Lid:** 100/150/200/300/400 m plus the class default, floored at 100 m, and we say so. **Silent direction:** no phone ranking, broadcast page only. **Airport radio down too:** the page stays silent; any wind a person reads from any source goes in the same box. | All in code and tested (85 tests). The held cone still ages to the start of the hour (to fix). **True weather hidden in blackout mode:** header "Weather: not known to the room", truth column titled and folded. **Still leaking:** the residents timeline and the green "Check against the replay's real inputs" line (to fold). Forecast mode (Open-Meteo) must fail quietly. |
+| **What runs locally** | The production build, served on the laptop with `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort`. In the browser: plume model, ensemble (Web Worker), triage, tracing, VOI, the two sheets, and the tile-free map (our own CBS wijk outlines, PDOK credit on the map). Natively on the same laptop: `whisper-cli` with `ggml-large-v3-turbo`, ffmpeg, the parser and `pbcopy` (`atis-clip.sh run`). | Served page: **41 requests, all to 127.0.0.1** (engineer, round 5, `npm run preview`). **Wi-Fi has never been physically off** (step B). The ATIS chain ran network-denied on synthetic voices (2.0 s at 0655, round 4; `pbcopy` tested on the older synthetic sample, round 5); **no teammate clip exists** (step A). |
+| **What data is stored** | In the app: 94 industrial sources, 19,890 CBS squares, 1,369 sensitive sites, the 2017 episode, KNMI 344 2015–2024. `data/plume/blackout-store.json` (235 kB): lid percentiles, the 10-year wind-turn table, the 2023 series, the direction × speed climatology by month × UTC hour. `data/blackout/`: `cbs-wijken-2024.geojson` (211 wijken, CC BY 4.0 via PDOK), `site-wijk.json`, `knmi344-2017-01.csv`, `atis-whisper-cases.json`, `atis-pitch-260.txt` (0655), `stage-checklist.md`. `data/plume/story-hour.json` (about 511 kB): the cached demo hour with three envelopes (silent, held, heard), regenerated in round 5. | The cache is wired: held and heard at the story hour in about 50 ms (round 4); 16 ms from click to the heard line (round 5, cache hit). Any other hour computes live (6.7 s measured under load). A `planKey` test guards against a stale cache. |
+| **When sensors or services go silent** | **Wind direction:** every direction in a cone around the last reading. Held: the 10-year light-wind p95 cone aged to the end of the hour (±110/120/126.7/143.3/170.4° at 1/2/3/6/24 h; 94.6–98.1% out of sample on 2023 for the base cone). Heard: aged to the end of the hour (about ±92–95°), order weighted toward the heard value. No reading: all 36 directions. **Speed:** the ladder 0.5/1/2/u/u+2 m/s. **Class:** the classes allowed by the sun's elevation (C–F at the story hour). **Lid:** 100/150/200/300/400 m plus the class default, floored at 100 m, and we say so. **No direction:** no phone ranking, broadcast page only. **Misheard direction:** refused with a reason. **Airport radio down too:** the page stays where it is; any wind a person reads from any source goes in the same box. | All in code and tested (90 tests). **True weather hidden in blackout mode:** header "Weather: not known to the room", truth column folded, the replay-truth check and the residents timeline in closed `<details>`, the "Stagnant" badge hidden. Forecast mode (Open-Meteo) must fail quietly (not re-checked). |
 | **What is client-side** | Everything at run time, with no server logic. Whisper runs natively, outside the browser, and we say so. | `/smog` uses the offline style. Still remote: OpenFreeMap on `/plume`, `/plume3d`, `/windsim`; `api.open-meteo.com` (forecast mode); loaders.gl/Draco and Cesium/3DBAG CDNs (`/plume3d`). All outside the demo. |
-| **Who still gets helped** | Day nurseries, schools and care homes on the phone page, called by the DCMR control room. Every site in the footprint is on the broadcast page by wijk, for regional radio; this is where Prokino Charlois is (Charlois, 64 sites). | Phone and pager in an outage: **[assumed]**. DCMR in the NCV emergency network: **[unknown]**. Site phone numbers are not in our data; they come from the room's own list. Paper needs no assumption, but **nothing has been printed yet.** |
+| **Who still gets helped** | Day nurseries, schools and care homes on the phone page, called by the DCMR control room. Every site in the footprint is on the broadcast page by wijk, for regional radio; this is where Prokino Charlois is (Charlois, 64 sites). GGD and Veiligheidsregio receive the same two sheets **[assumed]**. Port workers are not served by this demo, and we say so. | Phone and pager in an outage: **[assumed]**. DCMR in the NCV emergency network: **[unknown]**. Site phone numbers are not in our data; they come from the room's own list. Paper needs no assumption, but **nothing has been printed yet** (step D). |
 
 ## Demo plan (five minutes, offline)
 
 **Before going on stage** (after the four human tasks at the top):
 
 1. `npm run build`; `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort`; `curl -sI`
-   on the worker `.mjs`.
-2. Turn the Wi-Fi off, visibly. Open `/smog`, move the clock to 05:00, "Inputs go silent at this
-   hour", then to the 08:00 hour (the cached hour, held 3 h).
-3. Terminal open next to the browser, the clip ready; both sheets pre-printed from this build.
+   on the worker `.mjs` (must be `text/javascript`).
+2. Turn the Wi-Fi off, visibly (only if step B was done by a person). Open `/smog`, move the clock
+   to 05:00, "Inputs go silent at this hour", then to the 08:00 hour (the cached hour, held 3 h).
+   Browser zoom as recorded in step B (about 150%).
+3. Terminal open next to the browser, the real transcript on the clipboard; both sheets
+   pre-printed from this build.
+
+**Roles** (J asks for three names): presenter ______, laptop driver ______, sheet holder ______.
 
 **Not rehearsed.** No clip, no Wi-Fi-off run, no paper, no human stopwatch. Timing is Ideator A's
-machine read: **4:09** at about 103 wpm (3:34 at 130 wpm), 6 s under the 4:15 limit.
+machine read: **4:21** at about 103 wpm (3:40 at 130 wpm), 6 s over 4:15, **before** the two cuts
+below (about −4 s, A's estimate) and the typing in 3b (about +5 s, T's estimate). Not re-measured.
 
-| # | What (one script, Ideator A, with the round-4 word fixes) | Runs from | Fallback |
+**Final script** (Ideator A, round 5, with the round-5 rulings applied by the documenter: the two
+cuts, the typed misheard line, "top 8", "about doubles"; A to confirm in round 6).
+
+| # | Spoken | Stage | Fallback |
 | --- | --- | --- | --- |
-| 1 | **Problem.** Five to eight, a Tuesday in January, no Internet. The DCMR room is staffed, responsible and blind. In Charlois a day nursery has just opened. | slide 1 | none needed |
-| 2 | **Insight.** One missing number: the wind direction. The input worth most in all 71 stagnant hours; knowing it cuts the warning list about three times. | slide 2 | none needed |
-| 3a | **Silent / held.** Wi-Fi off. Badges: wind "held 3 h", class and lid "unknown"; no true weather on screen. VOI line: "Most valuable missing input: wind direction". **No call order on screen** ("No phone list …", *to fix*). Prints the broadcast page by wijk (sheet 1 held up). | `/smog` + cache | screenshot of the held state; sheet 1 |
-| 3b | **Refusal, then radio.** Paste "Wind to niner 0 degrees, 4 knots" into the panel: "Direction unclear … not used" (*message to build*; terminal line as fallback). Then the teammate's clip, labelled "read by a team member, not a real broadcast". | panel; audio file | read the line aloud; transcript slide |
-| 3c | **Heard and ranked.** Transcript in about two seconds, ⌘V, a person confirms 260° / 4 kt. Badge "heard, 5 min". "List unchanged (1,357) · call order now weighted toward 260°"; the top 30 appears and the phone button turns on. "The list stays wide; only the order leans toward two sixty." Prokino "on the broadcast page for Charlois, in every state". Sheet 2 held up. | `/smog` + cache + print | sheet 2; screenshot of the heard state |
-| 4 | **Proof: "we found our own bug".** "Over the episode, without a wind reading, about one call in six is right; with a radio reading an hour old, about two in five. Our first radio cone missed thirteen in a hundred of the site-hours the real weather reached. Aged to the end of the hour, it misses six in five thousand seven hundred." Sheet 2 goes to a juror. "It ranks places; it does not measure air." | slide 4 + paper | the sheet survives a projector failure |
-| 5 | **Next step.** One laptop in the DCMR room, one stagnant-night drill this winter with these two sheets. Then a fresher source for the one number: with the exact wind, right calls reach 95%. The sentence, with "almost". | slide 5 | none needed |
+| 1 | **Problem.** "Five to eight, a Tuesday in January. The air over Rotterdam has not moved all night. The DCMR control room runs the smog protocol, and it starts with a website and an e-mail. Tonight the Internet is gone. The room is staffed, responsible, and blind. In Charlois, a day nursery has just opened." | slide 1 | none needed |
+| 2 | **Insight.** "One number: the wind direction. In all seventy-one stagnant hours of the January 2017 episode, it is the input worth most: knowing it cuts the warning list about three times." | slide 2 | none needed |
+| 3a | **Held, refusing.** "This laptop has no Wi-Fi. *(only after step B)* The page's last wind reading is three hours old, so it keeps every wind that could be blowing. It names what it misses most: the wind direction. And it refuses to rank phone calls it cannot justify. It prints one thing: the broadcast page, by neighbourhood." | `/smog` 08:00; badges wind "held 3 h", class and lid "unknown"; **point at and read** "No phone list …"; hold up sheet 1 | held screenshot; sheet 1 |
+| 3b | **Bad read, refused; then the radio.** "First, a bad read: the speech model heard 'to niner zero'. The page says: direction unclear, not used. Now the real broadcast." | **Type** `Wind to niner 0 degrees, 4 knots` in the transcript box (do not paste: the clipboard holds the real transcript), Read wind → "Direction unclear (heard 'to 90'): not used. Type it or listen again." Clear the box. Play the clip, labelled "read by a team member, not a real broadcast" | read the line aloud; transcript slide |
+| 3c | **Heard and ranked.** "The laptop turns the radio into text, offline. A person checks: two sixty, four knots, and confirms. Now the page ranks: thirty calls, one caller, ninety minutes, stamped with the reading's age. The list stays wide, because by nine this reading is an hour old; only the order leans toward two sixty. Prokino Charlois is on the broadcast page for Charlois, in every state." | ⌘V, Read wind, confirm 260° / 4 kt; badge "heard, 5 min"; **point at and read** "List unchanged (1,357) · call order now weighted toward 260°"; **the top 8 appears (the phone page holds 30)**; phone button on; scroll once to Print phone page; hold up sheet 2 | heard screenshot; sheet 2 |
+| 4 | **Proof.** "Over the whole episode, without a wind reading, about one call in six is right; with the three-hour-old reading, one in four; with the radio reading, an hour old, about two in five. And we found our own bug. Our first radio cone was too narrow: it missed thirteen in a hundred of the site-hours the real weather reached. Aged to the end of the hour, it misses six in five thousand seven hundred. It ranks places; it does not measure air." | slide 4; hand sheet 2 to a juror | the sheet survives a projector failure |
+| 5 | **Next step and sentence.** "Next: one laptop in the DCMR control room and one stagnant-night drill this winter, with these two sheets. Then a fresher source for the one number: with the exact wind, right calls reach ninety-five percent. When the Internet goes down, our AI knows the one number it is missing, the wind direction, and how old it is. One sentence from the airport radio, confirmed by a person, about doubles the calls that reach the right places, and almost nobody drops off the warning." | slide 5 | none needed |
+
+Further cuts if the stopwatch is over 4:15, in this order only (A): "one caller, ninety minutes"
+(about 2 s; the page still prints it) → "Then a fresher source … ninety-five percent." (about 8 s;
+95% stays on slide 5).
 
 **Why the heard step is not circular:** the radio gives 260°, the 06:50–07:00 UT mean. The page
 triages 08:00–09:00 local, whose stored wind is 270°, and every score is against that hour.
 
-**Q&A ready (not spoken unless asked):**
+**Q&A ready (not spoken unless asked; Ideator A's list, round 5, plus T's additions):**
 
-- "And at your own hour?" Five of the first thirty with the weighted order (none unweighted);
-  chance is about 4.6 (30 × 208 / 1,357). A westerly that turned ten degrees, which is why the
-  page stamps the age and asks again (`story-hour.json`).
-- "Compared to the three-hour-old reading?" 23% → 42%, nearly double (Table 2; held figure
-  **[pending]** the held-cone re-run).
-- "Never misses?" 0.1% in this episode; at most about 5% by design (a p95 cone). The one miss is a
-  120° turn in an hour, at 13:00 local on 24 Jan.
-- "Isn't NOx ≥ 1 cherry-picked?" The level was fixed by a rule written before the sweep, and the
-  direction is worth more at every higher level.
-- "Does the weight shape matter?" Barely; weighting at all does (35% → 42%).
-- "Where does 260° come from?" KNMI's 10-minute mean ending 07:00 UT; the broadcast at 0655 sits
-  inside that window; a real ATIS uses its own averaging, which we did not check.
-- Traffic NOx; Whisper is native, not in the browser; thirty calls are an assumption printed on
-  the page; the hours are correlated (71 hours, about 4 days), so the intervals are block
-  bootstraps.
+- "Isn't the radio step circular?" No: see above.
+- "Traffic is most of the NOx in Charlois." Yes, and we do not model it; the page ranks where the
+  port's stacks could reach.
+- "Why no phone list without the wind?" Without a wind reading a top thirty gets about one call in
+  six right; with a three-hour-old reading, one in four.
+- "Thirty calls?" One caller, three minutes a call, ninety minutes: our assumption, printed.
+- "Where is Prokino on the list?" On the broadcast page for Charlois, in every state; no rank.
+- "Is the speech recognition in the browser?" No, natively on the same laptop, offline.
+- "What if the airport radio is down too?" The page stays on the broadcast page and "most
+  valuable missing input: wind direction"; any wind a person reads goes in the same box.
+- "And at your own hour?" Five of the first thirty; chance is about 4.6 (30 × 208 / 1,357). A
+  westerly that turned ten degrees, which is why the page stamps the age and asks again
+  (`story-hour.json`; T asks to re-read it from the regenerated file with one line).
+- "Where does 260° come from?" KNMI's 10-minute mean ending 07:00 UT; a real ATIS uses its own
+  averaging, which we did not check.
+- "Never misses?" Six in 5,700 in this episode; by design the cone is a p95, so up to about one
+  in twenty.
+- "Compared to the three-hour-old reading?" 23% → 42%, nearly double (×1.8; 90%: 1.5–2.3).
+- **(T) "Why is the most valuable input still the direction after the radio, and why is the
+  count higher?"** "Still the direction, because by nine the reading is an hour old: ±92° at 65
+  minutes. That is why the page asks again before each batch of calls."
+- **(T) "±92° for a reading five minutes old?"** It is the p95 turn over ten years of KNMI 344
+  for the age at the **end** of the triaged hour (65 min); light winds wander.
+- **(T) "The map did not change."** "With an hour-old reading the honest warning is still the
+  whole city; what changes is the order of the calls." Say it before a juror notices.
+- Isn't NOx ≥ 1 cherry-picked? Fixed by a rule before the sweep; the direction is worth more at
+  every higher level. Does the weight shape matter? Barely; weighting at all does (35% → 42%).
+  The hours are correlated (71 hours, about 4 days), so the intervals are block bootstraps.
 
-### Pitch deck, slide text (to go into `src/slides/pitch/`)
+### Pitch deck, slide text (for `src/slides/pitch/`; not built yet)
 
-Ledger-"yes" numbers only; the speaker notes are Ideator A's beats above.
+Ledger-"yes" numbers only. Speaker notes: the script above, beat by beat.
 
-1. **Problem.** "07:55 · Charlois · no Internet · DCMR: staffed, responsible, blind." Notes:
-   beat 1. Sources: Draaiboek Smog 2024 §2.3; DCMR peer review 2024 (24/7).
+1. **Problem.** "07:55 · Charlois · no Internet · DCMR: staffed, responsible, blind." Notes: beat
+   1. Sources: Draaiboek Smog 2024 §2.3; DCMR peer review 2024 (24/7).
 2. **Insight.** "One missing number: the wind direction." "Worth most in **71 of 71** stagnant
    hours · about **3×**." Footer: "NOx ≥ 1 µg/m³ plume footprint, level fixed by a rule before the
-   sweep; `voi-sweep.mjs`."
+   sweep; `voi-sweep.mjs`." Notes: beat 2.
 3. **Live demo.** Held (refuses; broadcast page) → refusal → radio → heard (confirmed, aged) →
-   phone page. No number beyond the badges.
-4. **Proof** (B's line, baseline named): "Missed: **13.4% → 0.1%** · Right calls: **18% without a
-   wind reading → 42% with a radio reading an hour old**." Footer: "71 stagnant hours, Jan 2017,
-   NOx ≥ 1 µg/m³; scored on each hour's own weather; `voi-sweep.mjs`, two runs; misses confirmed
-   by `ensemble-check.js`." Built: 85 tests; served page all-localhost; the parser refuses "to
-   niner 0". Limits: industrial sources only, lid floor 100 m, weighting and N assumed.
-5. **Next step + sentence.** DCMR control room, one laptop, one drill this winter. "With the exact
-   wind: 95%." The sentence, with "almost".
-6. **Fallback: transcript.** "Airport radio, 07:55, read by a team member (not a real
-   broadcast)" · "… Wind two six zero degrees, four knots …" · offline transcript → parser 260°,
-   4 kt → operator confirms (text in `stage-checklist.md`).
-7. **Backup: Table 2** (below, Proof), with "71 correlated hours, about 4 days".
+   phone page. Fallback: the round-5 held and heard screenshots
+   (`rounds/round-5/wind-engineer-1-held.jpg`, `-2-heard.jpg`), or the stage-zoom screenshot the
+   engineer is asked for. Notes: beats 3a–3c.
+4. **Proof.** Line (B): `Missed 13.4% → 0.1% · Right calls 18% → 42%`. Footer (B, with T's ledger
+   correction): "Right calls: of the first 30 calls, the share the real plume reached (÷ the
+   smaller of 30 and the places reached). 18% without a wind reading → 42% with a radio wind an
+   hour old (×2.3; 90%: 1.7–3.4). Missed: places the plume reached that the radio list left out,
+   before → after our cone fix (762 → 6 of 5,703). 71 stagnant hours, January 2017, NOx ≥ 1
+   µg/m³, each hour scored on its own weather. `voi-sweep.mjs`; 18% and the misses also
+   `ensemble-check.js`." Never "more than". Notes: beat 4.
+5. **Next step + sentence.** "DCMR control room · one laptop · one drill this winter." "With the
+   exact wind: 95%." Slide form: *"No Internet. One missing number. Heard on the radio. About
+   twice the right calls; 6 in 5,700 missed."* Notes: beat 5.
+6. **Fallback: transcript** (scout). "Airport radio, 07:55, read by a team member (not a real
+   broadcast)" · "… Wind two six zero degrees, four knots …" · offline transcript *Wind 260
+   degrees. 4 knots.* → parser 260°, 4 kt → operator confirms. Until step A is done, label it
+   "synthetic voice, team test"; never play the synthetic audio (macOS voice licence). Replace
+   the quote with the words in `atis-pitch-260-teammate.transcript.txt` after step A.
+7. **Backup: the proof table** (B, 6-h row and points; "paired" = every resample draws the same
+   hours for every state). See Proof.
 8. **Credits.** "Wijkgrenzen: CBS Wijk- en Buurtkaart 2024 (CBS; gemeentegrens Kadaster BRK), via
-   PDOK, CC BY 4.0. Vereenvoudigd door Group 5." KNMI, ERA5, Luchtmeetnet, the register sites.
+   PDOK, CC BY 4.0. Vereenvoudigd door Group 5." Also KNMI, ERA5, Luchtmeetnet, the register
+   sites.
 
 ## Proof
 
 What we can show today:
 
-- **85 tests pass in 1.55–1.6 s** in `src/visualization` (engineer; both mentors re-ran `npm
-  test`). svelte-check: 0 errors (engineer). `npm run test:slow`: 3 pass.
+- **90 tests pass** in `src/visualization` (engineer; both mentors re-ran `npm test`, 1.6 s).
+  svelte-check: 0 errors; build exit 0 (engineer). `npm run test:slow`: not run since the held
+  change.
+- **The panel text is held to the script by tests** (`panel-text.test.js`): "No phone list …"
+  with no names before a direction; "List unchanged (1,357) · call order now weighted toward
+  260°" after it.
+- **The refusal:** "Wind to niner 0 degrees, 4 knots" → "Direction unclear (heard 'to 90'): not
+  used. Type it or listen again." (T ran `parseAtis` + `refusal` on 11 strings; engineer saw it
+  in the served page).
 - **The cone fix, two scripts written apart:** the age-correct heard cone misses **6 of 5,703**
-  stagnant site-hours; the round-3 cone missed **762**; at the 07:00-local hour **258 → 0**
-  (`ensemble-check.js` + `ensemble-merge.js`, engineer; `voi-sweep.mjs`, B).
-- **Right calls over the episode** (`voi-sweep.mjs`, app path, one definition: right calls ÷
-  min(30, true list), pooled): silent 18% → heard 42%; oracle 95%.
-- **The served `/smog` made 38 requests, all to 127.0.0.1**, with the tile-free map. Wi-Fi was
-  not physically off.
-- The parser refuses "to niner 0" (T re-ran `parseAtis`).
+  stagnant site-hours; the round-3 cone missed **762**; at the 07:00-local hour **258 → 0**.
+- **Right calls over the episode**, one definition: for each hour, the first 30 places of the call
+  order, counted if the real plume reached them (NOx ≥ 1 µg/m³, that hour's own weather), pooled:
+  Σ hits ÷ Σ min(30, places reached). Silent 18% (two scripts) → heard 42%; oracle 95%.
+- **The served `/smog` made 41 requests, all to 127.0.0.1.** Wi-Fi was not physically off.
 - The team found and retired its own numbers (self-scored claims in round 3, the 13.4% bug and
-  the 16.9% sample in round 4) before the jury did.
+  the 16.9% sample in round 4, "more than doubles" in round 5) before the jury did.
 
-**Table 2 (backup slide).** Right calls in the first 30, NOx ≥ 1, 71 stagnant hours, app path,
-`voi-sweep.mjs --classes=shipped` (Ideator B). 90% intervals, 5,000 resamples.
+**The proof table (backup slide).** Right calls in the first 30, NOx ≥ 1, stagnant hours,
+`voi-sweep.mjs --classes=shipped`, 05:18 run (Ideator B, round 5). Paired 6-h block bootstrap,
+90%, 10,000 draws; block length chosen, not fitted **[assumed]**; 3 h and 12 h give lower bounds
+1.77 and 1.65 for heard ÷ silent.
 
-| State | right / possible | pooled | 6-h block bootstrap | per hour, median (p10–p90) of 30 |
-| --- | --- | --- | --- | --- |
-| silent (uniform) | 349 / 1,926 | **18%** | 12–25% | 3 (0–14) |
-| held 3 h | 434 / 1,926 | 23% **[pending the held-cone re-run, from hour 3]** | 15–30% | 5 (0–16) |
-| **heard, 1 h old (tri30)** | 818 / 1,926 | **42%** | **33–52%** | 11 (0–29) |
-| heard, no weights | 680 / 1,926 | 35% | 28–43% | 11 (0–20) |
-| oracle (true direction and speed) | 1,828 / 1,926 | **95%** | 92–97% | 30 (11–30) |
+| | silent | held 3 h (from hour 3, 69 h) | heard 1 h old (tri30) | heard ÷ silent | heard ÷ held |
+| --- | --- | --- | --- | --- | --- |
+| point | 349 / 1,926 = **18%** | 434 / 1,891 = **23%** | 818 / 1,926 = **42%** | **×2.34** | ×1.82 |
+| 90%, 6-h blocks | 12–25% | 15–31% | 33–52% | **1.68–3.38** | 1.46–2.33 |
+
+Also from `voi-sweep.mjs` (round 4): heard without weights 35% (28–43%); oracle 95% (92–97%).
+Heard − silent: +24.4 pp (15–34). Share of resamples with heard ÷ silent ≥ 2: 79%.
 
 **Numbers ledger.**
 
-"Stage": **yes** = may go on a slide now; **backup** = backup slide or Q&A; **pending** = waiting
-for a script; **no** = retired (see below). "Two scripts" = reproduced by a second script written
-apart. "08:00" is the app's hour 08:00–09:00 local, Tue 24 Jan 2017. "Heard" in the episode = the
-previous hour's wind, 15 min old, scored on the hour's own weather.
+"Stage": **yes** = may go on a slide; **backup** = backup slide or Q&A; **no** = retired. "Two
+scripts" = reproduced by a second script written apart. "08:00" is the app's hour 08:00–09:00
+local, Tue 24 Jan 2017.
 
 | Number | Meaning | Pollutant, hours | Script | Stage |
 | --- | --- | --- | --- | --- |
 | **71 of 71 hours, all 7 levels** | the direction is the most valuable first input | NOx 1/5/10/20, PM10 2/5/10; 71 h | `voi-sweep.mjs` | **yes** |
-| **about 3×** (median 3.2×, 2.91–3.29) | expected list, silent ÷ direction known | NOx ≥ 1, 71 h | `voi-sweep.mjs --classes=shipped` (round 4) | **yes** |
+| **about 3×** (median 3.2×, 2.91–3.29) | expected list, silent ÷ direction known | NOx ≥ 1, 71 h | `voi-sweep.mjs --classes=shipped` | **yes** |
 | 1,357 → 424 | the 3× as expected list sizes | NOx ≥ 1, 71 h | same run | backup |
 | 3.2× → 6.2× (NOx); 5.8× → 12.8× (PM10) | the value rises with the level | 71 h | `voi-sweep.mjs` (round 3) | backup |
 | NOx ≥ 1 by rule; median true list 44 / 10 | the stage level, from a rule stated in advance | 71 h | `voi-sweep.mjs` | **yes** (as a rule line) |
-| **18% → 42%** | right calls: silent ("without a wind reading") → heard tri30 ("a radio reading an hour old") | NOx ≥ 1, 71 h | `voi-sweep.mjs --classes=shipped`; 42% cross-checked as 43.4% by `ensemble-check.js` under another denominator; 18% single-source | **yes**, with the baseline named |
-| "more than doubles" (point 2.34) | heard ÷ silent | NOx ≥ 1, 71 h | paired 6-h block bootstrap, to run (B) | **pending**: "more than" only if the lower bound ≥ 2, else "about doubles" |
-| 23% → 42%, "nearly double" (point 1.88) | heard ÷ held 3 h | NOx ≥ 1, 71 h | same, after the held-cone fix | **pending**; Q&A only |
+| **18%**, "about one in six" | right calls, silent (349 / 1,926) | NOx ≥ 1, 71 h | `voi-sweep.mjs` **and** `ensemble-check.js ONLY='^silent'` (equal hour by hour) | **yes**, two scripts |
+| **23%**, "one in four" | right calls, held 3 h, from hour 3 (434 / 1,891) | NOx ≥ 1, 69 h | `voi-sweep.mjs` (05:18 run, after the held fix) | **yes** (beat 4) |
+| **42%**, "about two in five" | right calls, heard tri30 (818 / 1,926) | NOx ≥ 1, 71 h | `voi-sweep.mjs`; `ensemble-check.js` gives 43.4% under another denominator | **yes** |
+| **×2.3, "about doubles"** (×2.34; 90% 1.68–3.38) | heard ÷ silent, paired 6-h block bootstrap | NOx ≥ 1, 71 h | B's reader of the `voi-sweep` JSON | **yes** ("×2.3" on the slide, "about doubles" spoken) |
+| ×1.82 (1.46–2.33), "nearly double" | heard ÷ held 3 h | NOx ≥ 1, 69 h | same | **Q&A only** |
 | **13.4% → 0.1%** (762 → 6 of 5,703) | true site-hours missed: round-3 cone → age-correct cone | NOx ≥ 1, 71 h | `voi-sweep.mjs` (`--heard-hour=0` and default) **and** `ensemble-check.js` | **yes**, two scripts |
 | 258 → 0 | the 07:00-local hour, before → after | NOx ≥ 1, 07:00 local | slow test + `voi-sweep.mjs` | backup, two scripts |
 | 6 of 10,751; 792 (7.4%) | the same on all 143 hours | NOx ≥ 1 | `ensemble-check.js` | backup |
-| "at most about 5% by design" | the cone is a p95 | — | `cone-check.js` | **Q&A only** (J) |
-| **95%** | right calls with the true direction and speed | NOx ≥ 1, 71 h | `voi-sweep.mjs` | **yes** (next-step slide, "exact wind known") |
-| 35% | heard without weights (weighting keeps 42%) | NOx ≥ 1, 71 h | `voi-sweep.mjs` | backup |
-| Table 2 intervals | block bootstrap, 6 h | 71 h | B's reader of the `voi-sweep` JSON | backup |
-| 1,357 in every state; 0 of 208 missed | story hour list and misses | NOx ≥ 1, 08:00 | `story-hour.js` → `story-hour.json` (v2); B's `--no-write` run agrees | backup; "the list stays wide" may be said without the number |
-| R1 5 of 30 (tri30), 0 (uniform); R0 0; chance ≈ 4.6 | right calls at the story hour | NOx ≥ 1, 08:00 | `story-hour.json` | **Q&A only** |
+| held 1 h misses 20 → 0 | the held-cone fix at 1 h | NOx ≥ 1, 143 h | `ensemble-check.js` (engineer, round 5) | backup |
+| "at most about 5% by design" | the cone is a p95 | — | `cone-check.js` | **Q&A only** |
+| **95%** | right calls with the true direction and speed | NOx ≥ 1, 71 h | `voi-sweep.mjs` | **yes** (next-step slide, "exact wind") |
+| 35% | heard without weights | NOx ≥ 1, 71 h | `voi-sweep.mjs` | backup |
+| 1,357 in every state; 0 of 208 missed | story-hour list and misses | NOx ≥ 1, 08:00 | `story-hour.json` | backup; "the list stays wide" may be said without the number; "List unchanged (1,357)" is on screen |
+| R1 5 of 30 (tri30), 0 (uniform); chance ≈ 4.6 | right calls at the story hour | NOx ≥ 1, 08:00 | `story-hour.json` (held plan byte-identical after regeneration, engineer; not re-read by a second agent) | **Q&A only** |
 | 208 (88 / 106 / 12 / 2) | the 08:00 hour's true list by type | NOx ≥ 1, 08:00 | `story-hour.json` | backup |
-| VOI 426 (held) / 562 (heard) of 1,357 | the VOI line on screen | NOx ≥ 1, 08:00 | `story-hour.json`, `voi.js` | on screen; not spoken |
+| VOI 426 (held) / 562 (heard) of 1,357 | the VOI line on screen | NOx ≥ 1, 08:00 | `story-hour.json`, `voi.js` | on screen; not spoken; heard wording to change (open) |
 | Prokino on the broadcast page, Charlois 64 sites, every state | where the persona is | NOx ≥ 1, 08:00 | `story-hour.json`; the broadcast sheet | **yes**, as "on the broadcast page for Charlois". No rank |
-| ±90/110/120/140/160/170°; 94.6–98.1% on 2023 | the held cone, 10-year p95, out of sample | KNMI 344 2015–2024 | `blackout-store.js`, `cone-check.js` | **yes** (measured) |
-| ±91.7° (5 min) / ±95° (15 min), 29 directions | the heard list cone | — | `ensemble.js`, tests | backup |
+| ±90/110/120/140/160/170°; 94.6–98.1% on 2023 | the base held cone, 10-year p95, out of sample | KNMI 344 2015–2024 | `blackout-store.js`, `cone-check.js` | backup |
+| ±91.7° (5 min) / ±95° (15 min); ±92° at 65 min | the heard list cone | — | `ensemble.js`, tests | backup; ±92° at 65 min for Q&A |
 | 0 of 87,696 hours; C–F at the story hour | class bands never exclude our own class | KNMI 344 | `class-check.js` | backup |
-| 38 requests, all localhost | served `/smog` | — | engineer's served run (round 4) | **yes**, said as "served, network-free"; not "Wi-Fi off" until a human does it |
-| about 50 ms | held / heard step at the story hour | 08:00 | engineer, `performance.now()` | internal |
-| 85 tests | engineering | — | `npm test` | **yes** |
-| "to niner 0" → refused | a confident wrong wind, caught | — | `atis.test.js`; T's `parseAtis` run | **yes**, shown |
-| about 2 s | clip to wind, network denied | synthetic voice, 0655 | `atis-clip.sh run` | pending the teammate's clip |
+| 41 requests, all localhost | served `/smog` (`npm run preview`) | — | engineer, round 5 | **yes**, said as "served from this laptop's own address"; not "Wi-Fi off" until step B |
+| 90 tests | engineering | — | `npm test` | **yes** |
+| "to niner 0" → refused with a reason | a confident wrong wind, caught | — | `atis.test.js`; T's run; the served page | **yes**, shown |
+| about 2 s | clip to wind, network denied | synthetic voice, 0655 | `atis-clip.sh run` | backup until the teammate's clip (step A) |
 | N = 30 per caller | phone capacity | — | none | **yes**, labelled **[assumed: 3 min per call]** |
 | 326 µg/m³ SO₂ | it happens here | SO₂, 21 Jan 2017 | Luchtmeetnet via the app README | yes, context only |
 | p10 40 m, median 120 m, p90 372 m | ERA5 lid, low-wind winter nights | lid | `blackout-store.js` | backup, with the 100 m floor said |
 | −1.4° sun; sunrise 08:34 local | the story hour is before sunrise | 08:00 | `sun-check.js` | backup |
 | 288 of 288; 1,369 of 1,369 | climatology = VOI weights; every site has a wijk | — | `climatology-check.js`, `cbs-wijken.js` | backup |
 
-**The only pending numbers:** the paired ratio (heard ÷ silent, heard ÷ held) and the held 23%,
-both from one `voi-sweep.mjs` run after the held-cone fix.
-
 **Retired numbers and claims (not to be used anywhere, with the reason):**
 
 | Retired | Reason |
 | --- | --- |
+| **"More than doubles"** in any form; B's bare "doubles"; "doubles" with held as the "before" | Paired lower bound 1.68 < 2 (round 5); the team keeps its own rule. |
+| "Nearly double" (23% → 42%) on stage | Q&A only (J). |
+| **16.4%** (349 / 2,130) | ensemble-check's other denominator (30 × hours). Never near a slide. |
+| `wind to 90 knots` as the test string | Parses 90 kt and gives a different message (T). |
+| "The top 30 appears" as a stage direction | The panel shows 8; the phone page holds 30. |
+| B's "13.4% single-source" row; B's alternative beat 4 ("it doubles … one in a thousand") | 13.4% is two scripts (T); A's three-baseline beat stays (J). |
+| Pasting the misheard line in beat 3b | It would overwrite the real transcript on the clipboard (T). |
+| The engineer's round-4 partial silent figure (8.2% on 17 hours) | Partial run, other denominator. |
 | "The right thirty"; 26 of 30; 80%; 69% | Self-scored (heard = true wind). Round 3. |
-| R1 ≥ 27 and R1 − R0 ≥ 10 bars | Moot: right calls at 08:00 are not the climax. |
-| "Nobody drops off the warning"; "a heard wind never dropped a site"; 0 of 10,778; "warns wider, never less" as a general rule | 6 of 5,703 were missed. Say "six in five thousand seven hundred" or "almost nobody". |
-| **1,357 → 1,298**, and any line, visual or panel text where the list or map shrinks after the radio ("Heard wind: 1,357 → 1,357" included) | 1,298 came from the round-3 cone. The honest heard list is 1,357. |
-| "The cone closes to forty degrees" | ±20° is where the weights peak; the list cone is about ±92–95°. |
-| **31%** (heard uniform) | The app's 10° outer grid gives 35%. |
-| **16.9%** (282 of 1,670) | A stride-6 sample of the round-3 cone; the full run gives 13.4%. |
-| Every Prokino rank: #11, #37, #63, #476, #487, #506, #538, #552, #554, #691; "her nursery is on the sheet" | Ranks depend on small input changes in a flat part of the order; she is on the broadcast page, not the phone page. |
-| "More than double" with no named baseline; "one in six" said as if it were the held state; any held → heard "more than double" | The stage shows held (23%); 42 / 23 = 1.8. |
-| R1 = 5 of 30 as a stage number | Chance level (≈ 4.6). Q&A only. |
-| "At most about 5% by design" as a spoken line | Invites a statistics debate. Q&A only. |
-| Screenshot 5 (broadcast page) as app output | The Charlois highlight and the Prokino mark were drawn by hand. |
-| 9.0 s / 5.6 s waits | Removed by the cache. |
-| "Serve `build/`" with any static server; the checklist's 5:00 / 4:45 limit | Use `npm run preview` (Python 404s on `/smog`); the limit is 4:15. |
-| 1,239, 1,279, 1,300, 1,301; the heard270 rows | Heard = truth, other grids. |
-| PM10 stage rows (0 of 3,250, 39.6%, 422 / 227) | PM10 is not a stage pollutant. |
-| 188 → 55 | Lid-floor artefact. |
-| 14% / 32% (round-2 `voi.mjs`) | Replaced by `voi-sweep.mjs`. |
-| Round-1 numbers (386 / 203; 1,340 → 97; 20 / 66 / 411; 87% / 97%; …) | Class C, uniform weights, old cones, scratch scripts. |
-| The mean-concentration order; B's in-hour re-listen twist; the sub-hour truth sensitivity | Exploratory; not needed; story frozen. |
+| "Nobody drops off the warning"; "never dropped"; 0 of 10,778; "warns wider, never less" as a rule | 6 of 5,703 were missed. |
+| 1,357 → 1,298; "Heard wind: 1,357 → 1,357"; any shrinking list or map after the radio | Round-3 cone; the honest heard list is 1,357. |
+| "The cone closes to forty degrees" | The list cone is about ±92–95°. |
+| 31% (heard uniform); 16.9% | 10° grid gives 35%; 16.9% was a stride-6 sample. |
+| Every Prokino rank | Unstable in a flat part of the order; she is on the broadcast page. |
+| R1 = 5 of 30 as a stage number; "at most about 5% by design" spoken | Chance level; invites a statistics debate. Q&A only. |
+| Screenshot 5 (round 4, broadcast page) as app output | Hand-drawn highlight. |
+| Python `http.server`; the 5:00 / 4:45 limit; 9.0 s / 5.6 s waits | Use `npm run preview`; limit 4:15; cache wired. |
+| 1,239, 1,279, 1,300, 1,301; heard270 rows; PM10 stage rows; 188 → 55; 14% / 32%; round-1 numbers | Older grids, artefacts and scripts. |
+| The mean-concentration order; B's in-hour re-listen twist; the sub-hour truth sensitivity | Exploratory; story frozen. |
 
 **Limits said out loud:**
 
@@ -366,15 +414,16 @@ both from one `voi-sweep.mjs` run after the held-cone fix.
 - Hourly timing correlation is r ≈ 0.
 - Stack heights are assumed per sector.
 - It is a steady-plume screening model with Pasquill–Gifford σy; a light-wind plume meanders
-  wider, so our right-calls scoring is harsh on a 10° error (Q&A defence, not a rescue).
+  wider, so our right-calls scoring is harsh on a 10° error.
 - Every lid is floored at 100 m, while ERA5 gives 40 m at the story hour.
 - The heard reading is a KNMI 10-minute mean, not an ATIS 2-minute mean. We hold no ATIS
   recordings and no sub-hour wind.
-- The weighting shape and N = 30 are assumed.
+- The weighting shape, N = 30 and the bootstrap block length are assumed.
 - Airport wind is not port wind.
 - NOx ≥ 1 µg/m³ is a near-zero increment, chosen by a rule. It is the footprint, not a health
   level.
-- The 71 hours are correlated (about 4 days), so intervals are block bootstraps.
+- The 71 hours are correlated (about 4 days). The bootstrap resamples per-hour counts and does
+  not model error within an hour.
 
 ## Next step
 
@@ -385,14 +434,14 @@ Pager and phone stay its outputs.
 First action: keep the page and its stored data on one control-room laptop, and run one
 stagnant-night drill this winter with the two sheets.
 
-**The next source is a fresher direction.** The page already knows the one number it needs. With
-the exact direction (class and lid still unknown) right calls reach 95%, against 42% for an
-hour-old heard wind (`voi-sweep.mjs`). A port mast, or a person reading a wind sock on site, goes
-in the same box as the radio. This also closes the airport-to-port gap.
+**The next source is a fresher direction.** With the exact direction (class and lid still
+unknown) right calls reach 95%, against 42% for an hour-old heard wind (`voi-sweep.mjs`). A port
+mast, or a person reading a wind sock on site, goes in the same box as the radio. This also
+closes the airport-to-port gap.
 
-Still missing:
+Still missing (both mentors keep next step at 6 for this):
 
-- A contact at DCMR, or a sentence from DCMR itself.
+- A named contact at DCMR, or a sentence from DCMR itself; a date for the drill.
 - Whether pager and phone work in an outage **[assumed]**.
 - Whether DCMR takes part in the NCV **[unknown]**.
 - Staffing per shift (not found), so N stays assumed.
@@ -442,74 +491,90 @@ Still missing:
 7. Hide the replay truth in blackout mode. Clip 0655 / operator 07:55. One home for the shared
    code. Story frozen. Next step: a fresher direction source (95%).
 
-**Round 4** (this version)
+**Round 4** (`70b42ce`)
 
-1. **The cone fix is done in the app and confirmed by two scripts:** 762 → 6 of 5,703 missed,
-   258 → 0 at 07:00 local. The four pending ledger rows are resolved.
-2. **The radio changes the order, not the list** (1,357 in every state). The visible change must
-   be: no call order before a direction, the top 30 and the phone button after it, and "List
-   unchanged (1,357) · call order now weighted toward 260°".
-3. **The doubling's baseline is named:** 18% "without a wind reading" → 42% "with a radio reading
-   an hour old" (J's option). The verb waits for T's paired ratio test. Held → heard is "nearly
-   double", Q&A only.
-4. **Sentence: "almost nobody drops off the warning"** (J rules; T's physics vetoes "nobody").
-5. **Held cone gets the end-of-hour fix** (T must; J optional): working line, do it, re-run once.
-6. **Silent `ensemble-check` run** (J: finish; T: not for the stage): stage numbers from
-   `voi-sweep.mjs` only; the other run is a cross-check if time allows.
-7. **Fold the residents timeline and the green truth-check line** in blackout mode.
-8. **Refusal shown from a stored case before the clip:** panel paste with a clear message
-   (T; working line), terminal line as fallback (J).
-9. **`pbcopy` + ⌘V path; `npm run preview` + curl; limit 4:15; PDOK credit on the map and slide.**
-10. **Retired:** 1,357 → 1,298, 31%, 16.9%, "nobody", "the cone closes", every Prokino rank, R1
-    on stage, "5% by design" spoken, screenshot 5 as app output.
-11. **Four human tasks with owner slots** at the top of this file.
+1. The cone fix is done in the app and confirmed by two scripts: 762 → 6 of 5,703; 258 → 0.
+2. The radio changes the order, not the list (1,357 in every state); the visible change must be
+   no call order before a direction and "List unchanged …" after it.
+3. The doubling's baseline is named (silent, "without a wind reading"); the verb waits for a
+   paired test.
+4. Sentence: "almost nobody drops off the warning".
+5. Held cone gets the end-of-hour fix; truth leaks folded; refusal shown before the clip;
+   `pbcopy`; `npm run preview`; limit 4:15; PDOK credit; four human tasks with owner slots.
+6. Retired: 1,357 → 1,298, 31%, 16.9%, "nobody", "the cone closes", every Prokino rank.
+
+**Round 5** (this version)
+
+1. **Verb: "about doubles"** (both mentors; A's pre-written rule; paired lower bound 1.68).
+   "×2.3" on the slide. "More than doubles" and B's "doubles" retired.
+2. **Beat 4: A's three baselines, no verb** (J): one in six, one in four (23%, now yes), two in
+   five. B's alternative beat 4 dropped.
+3. **Ledger closed:** 18% two scripts; 13.4% two scripts (T corrects B); 23% and ×2.34 yes; ×1.82
+   Q&A only; no pending row; 16.4% retired.
+4. **`NO_PHONE` text kept with "Print the broadcast page."** (J); script and code already match.
+5. **Beat 3b: the misheard line is typed, not pasted** (T), so the real transcript stays on the
+   clipboard for 3c. Checklist uses the exact string `Wind to niner 0 degrees, 4 knots` and the
+   exact refusal text; `wind to 90 knots` dropped.
+6. **Stage direction "top 8 appears; the phone page holds 30"** (T); scroll to Print phone page
+   checked in step B.
+7. **Heard-state VOI line — mentors differ.** J: hide the count or reword it, with a test; T:
+   the number is correct, no code change needed, an optional "fresher" label under 10 minutes.
+   **Working line:** reword to "a fresher reading would leave about N" with a test; hide only if
+   562 cannot be justified in one sentence; T's answer in Q&A.
+8. **Timing:** A's first two cuts made now ("Not the forecast.", "What is the room missing?").
+9. **Projector:** stage zoom about 150%, readable from about 5 m, checked and recorded in step B.
+10. **"Wi-Fi is off" only after step B by a person** (T).
+11. **Engine frozen** after the VOI wording and one `test:slow` run.
+12. **Pitch deck:** must-fix from both; not built in this documentation step (limited to three
+    files); slide text complete in this file.
 
 ## Open issues
 
-**Human-only tasks:** the four at the top of this file. None is done; no owner is named.
+**Human-only tasks:** the four at the top of this file (A, B, D, C). None is done; no owner is
+named. If not done tonight, they are the first task tomorrow morning.
 
 **Agent tasks:**
 
 | Issue | Owner |
 | --- | --- |
-| Held and silent states: no ranked list unless `canPhone`, J's line in its place | wind engineer (B pairs) |
-| Replace "Heard wind: 1,357 → 1,357" with "List unchanged (1,357) · call order now weighted toward 260°" | wind engineer |
-| Fold the residents timeline and the green truth-check line in blackout mode | wind engineer |
-| Held cone `ageMin + 60`, with a test; regenerate `story-hour.json` | wind engineer |
-| Refusal message for a parsed "to 90" with no direction | wind engineer |
-| PDOK attribution on the `wijken` source (`offline-style.js`; none there today) | wind engineer |
-| `story-hour.js` calls `callOrder` | wind engineer |
-| New held and heard screenshots that show the change | wind engineer |
-| One `voi-sweep.mjs` run after the held-cone fix, held from hour 3; paired block bootstrap of heard ÷ silent and heard ÷ held; one verdict on the verb; one line defining right calls | Ideator B |
-| Silent baseline in `ensemble-check.js` (own denominator), if time allows | wind engineer |
-| `pbcopy` in `atis-clip.sh run`; checklist limit 4:15; fourth owner slot (print) and a print-preview check | data scout |
-| Three word edits in the script; Q&A 9 chance 4.6 | Ideator A |
-| Pitch deck in `src/slides/pitch/` from the slide text above | documenter |
+| Heard-state VOI line: reword ("a fresher reading would leave about N") or hide, with a test; one sentence on why 426 → 562 | wind engineer |
+| `npm run test:slow` once after the held-cone change; then freeze and name the commit | wind engineer |
+| One heard screenshot at stage zoom (about 150%) for the demo-fallback slide | wind engineer |
+| Script: "about doubles"; the two cuts; 3b typed with the keystrokes; "top 8"; two pointing cues; Q&A 12; role table | Ideator A |
+| Backup slide (6-h row, one line on "paired"); three hardest proof questions with ≤ 15 s answers; fix the 13.4% ledger row | Ideator B |
+| Checklist B5: exact misheard string and refusal text, full `NO_PHONE`, "top 8 shows; print button reachable by scroll", clipboard order, zoom and 5 m check, time 3b | data scout |
+| Build `src/slides/pitch/` from "Pitch deck, slide text" above; `slidev build` or an honest "could not build" | documenter / final step |
+| Re-read R1 and the chance level from the regenerated `story-hour.json` with one line | Ideator A or engineer |
 | DCMR contact; phones and pager in an outage; NCV | team (open; not for tonight) |
 | Should the m4a in `data/blackout/` stay in the repo if it goes public? | team |
 
+**Stage risks named by the mentors (round 5):**
+
+- The visible change at the radio is about 11-px text in a side panel; the map (about 70% of the
+  screen, J) does not change. Answer: zoom, pointing cues and reading the lines aloud, not new
+  code.
+- The VOI count rises 426 → 562 at the payoff (J).
+- Beat 3b adds live operator steps nobody has rehearsed.
+- Machine read 4:21 before cuts; no human time.
+
 ## Mentors' steering for the next round
 
-Confidence: **Mentor J 0.33, Mentor T 0.30** (both up, from 0.27). Demo readiness: J 6 (his
+Confidence: **Mentor J 0.36, Mentor T 0.33** (from 0.33 / 0.30). Demo readiness: J 6 (his
 ceiling without the human steps), T 5.
 
 - **Mentor J:**
-  - Strong engineering round; "we found our own bug" can go on stage with confidence.
-  - Two jury problems: the wow moment has lost its picture (the screen shows no change at the
-    radio and a ranking before it), and the doubling is measured from the wrong start.
-  - Must fix: code matches the script in the held state; name the baseline; finish the silent
-    baseline; the four human steps with names before 06:10 ("the fourth round I have asked";
-    without them his confidence cannot pass about 0.4); the pitch deck; the PDOK credit;
-    "almost nobody".
-  - Expects a deck he can click through in round 5.
+  - A clean round: the screen matches the script; the AI "refuses twice before it helps".
+  - Must fix: build the pitch deck now (third slip); the four human steps with names before
+    06:10, or say plainly they are tomorrow's first task; hide or reword the heard-state VOI
+    count; projector readability at about 150% from 5 m; "about doubles" everywhere; the two
+    cuts.
+  - Ceiling: below about 0.4 until a person runs the demo offline and the deck exists; about
+    0.5–0.55 with both and a readable panel.
 - **Mentor T:**
-  - The physics is sound now; what remains is the spoken claims and the room.
-  - Must fix: the baseline matches the stage and the ratio is tested (paired); "nobody" goes;
-    the held-cone fix and one re-run; the panel stops printing 1,357 → 1,357; the four human
-    steps; one paste from transcript to panel and a clear refusal message; the PDOK credit; one
-    definition of right calls, stage numbers from `voi-sweep.mjs` only.
-  - Above 0.5 needs a printed sheet in a juror's hand, a teammate's clip run with Wi-Fi off, and
-    a stopwatch under 4:15.
-  - Expects one script, one ledger, and one list of who does what by 06:10.
+  - The best round so far; freeze the engine.
+  - Must fix: the 3b/3c clipboard conflict (type the misheard line); the checklist's test string;
+    "about doubles"; the ledger (13.4% two scripts, held one in four yes); "top 8", not "top
+    30", and the print button reachable; owners for the four human steps; `test:slow` once.
+  - Do not say "Wi-Fi is off" on stage unless step B was done by a person.
 
-Per role: `rounds/round-4/log.md`, "Steering for round 5".
+Per role: `rounds/round-5/log.md`, "Steering for round 6".
