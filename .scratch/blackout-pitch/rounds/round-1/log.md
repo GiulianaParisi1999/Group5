@@ -1,99 +1,113 @@
 # Round 1 · Log
 
-Documenter. Sources: the six files in this folder (`ideator-a.md`, `ideator-b.md`,
-`data-scout.md`, `wind-engineer.md`, `mentor-jury.md`, `mentor-tech.md`) and
-`../../data-streams.md`. I ran nothing myself this round; every number below is quoted from the
+Documenter. The harness ran round 1 twice. The first pass (participants `39541a2`, mentors
+`1ddc768`, documentation `c9defdc`) is in git. The overnight gate (`b7ba2fc`) restarted the
+round, so the participants and mentors wrote a second pass over the same file names (`8af0332`,
+`a69149f`). This log covers the second pass and keeps the first pass as the first row of the
+trend. The next round is round 2.
+
+Sources: the six files in this folder, `../../data-streams.md`, `data/plume/blackout-store.json`
+and `src/visualization/package.json`. I ran no model, test or build. I only read
+`blackout-store.json` to confirm the 10-year cone (p95 90/110/120/140/160/170° at 1/2/3/6/12/24 h,
+about 19,600–20,300 pairs per lag) and `package.json` to confirm that `prebuild` runs
+`windsim-fake.js`, `plume-data.js` and `plume-episode.js`. Every other number is quoted from the
 file named next to it.
 
-## What each participant did
+## What each participant did (second pass)
 
-| Who | Brought | Main open point |
+| Who | Brought | Weak point the mentors found |
 | --- | --- | --- |
-| **Ideator A** (users and impact) | The hour with a face: Tue 24 Jan 2017, 08:00, school run after a stagnant night. Model (PM10, industrial only, level 5 µg/m³): 401,080 residents and 386 sensitive sites in the footprint, 203 of them day nurseries. A fictional nursery manager at a real register site. The prop: a printed A4 call sheet handed to a juror. Who gets helped and through which non-Internet channel (table, channels assumed). | Proposed "no lid: take 100 m, the worst case, the list only grows"; Mentor T's run shows this is false for NOx. Figures come from a scratch script not in the repo. |
-| **Ideator B** (contrarian) | The two holes: (1) the mixing height ("lid") is the input a blackout removes first, and without it the code uses class defaults (E 400 m, F 200 m), which may flip the "low stacks" insight; (2) there is no AI. The rule "a missing input never means no warning". A degradation ladder from forecast to a person at a window to paper. Alternatives: smog atlas, "noses as sensors", local LLM translator. | Several alternatives the mentors dropped (atlas, noses, flares, LoRa). |
-| **Data scout** | `data-streams.md` (20 streams). The app already stores 10 years of KNMI 344 wind climatology, 94 sources, sites, CBS squares, the 2017 episode. The AI that exists because of the blackout: offline speech-to-text of the airport's ATIS voice broadcast (128.565 MHz, H24 per LVNL eAIP). Killed false lines: NOAA APT decommissioned 2025; EUMETCast and TTN not blackout-safe. | ATIS at night (airport night closure) not checked; PMTiles size not checked. |
-| **Wind engineer** | `lib/windsim/station.js` + `StationFeed.svelte`: a station fallback chain *measured* (≤ 75 min) → *held* (≤ 3 h) → *typical* (240°, 3.6 m/s, class D), with a badge on screen. Replays real KNMI 344 hours from the 2017 episode. 10 new tests, 41 pass; svelte-check 0 errors. Measured direction persistence in the episode (p90 change: 40° at 1 h, 60° at 3 h, 90° at 6 h, 150° at 24 h). | Built on `/windsim`, not `/smog`. The last step (most common wind, 240°) is the least cautious choice in an easterly smog episode. |
+| **Data scout** | **Adopter, sourced:** the DCMR control room (meldkamer), staffed 24/7. It runs the Draaiboek Smog 2024 of Zuid-Holland, but the chain starts with an RIVM e-mail and the LML website. In a blackout the room is staffed and blind. **ATIS:** listed H24 in the LVNL eAIP (seen in search results, page gave 403). A labelled synthetic clip (macOS voice; wind 270°, 4 kt = the stored 08:00 hour) went through `whisper-cli` + `large-v3-turbo` on the laptop in 1.7 s. New `scripts/atis-parse.js` (7 examples pass). **Store:** `scripts/blackout-store.js` → `data/plume/blackout-store.json` (100 kB, built from the local cache, no network): lid percentiles, a 10-year light-wind persistence table, the 2023 hourly series. **Map decision:** no tiles tomorrow, our own GeoJSON layers only. | Proposed lids of 40 and 65 m: no effect, because `gaussian.js` floors every lid at 100 m (Mentor T). Quoted the stale 40/60/90° cone. Nothing run with Wi-Fi off. Apple voice licence not checked. |
+| **Wind engineer** | **The ensemble on `/smog`:** `lib/plume/ensemble.js`, a Web Worker, `BlackoutPanel.svelte` (button "Inputs go silent", badges per input, the call order with vote share). Cone by age of the last reading, speed ladder 0.5/1/2/u/u+2 m/s, every class possible at the hour, lids 100–400 m plus the class default. 12 new tests: **53 pass**, svelte-check 0 errors (both mentors re-ran the tests). Whole-episode check `scripts/ensemble-check.js`: losing lid and class misses **0** PM10 site-hours, call order holds **84–88%**. Losing the wind misses **1.0–2.8%**, the list grows **25–35×**, and the call order holds only **19–23%**. Browser run at 08:00 after 3 h of silence: **4,140** weathers in about 5 s, **1,350 of 1,369** sites, all 386 real sites kept. Withdrew his own 40/60/90° table, which he could not reproduce. | The cone is in-sample (fitted on the same 144 h). Nothing run offline. No production build. The map is still OpenFreeMap. The map turns one purple sheet. |
+| **Ideator A** (users and impact) | Proposed switching the story to **NOx in Charlois**. Persona: the manager of **Prokino Charlois KDV** (fictional person, real register site). With a lid ensemble the NOx top 50 shares only 29 sites with the stored-lid top 50. "Price of the blackout in phone calls": **20 → 66 → 411** calls at 08:00. A phone/broadcast split of the sheet. A 285 s script, call-sheet page 1. | Scratch scripts outside the repo. ±60° cone is not the shipped one. "Prokino 1st or 180th" is a model artefact (all-or-nothing plume penetration, Mentor T). The counter's climax is "call everyone". |
+| **Ideator B** (contrarian) | Broke "warns wider, never less": in one hour without wind the list holds **87%** of all sites, after three hours **97%**. Showed that **"low speed" drops far sites** (the 6 h travel cap): at 1 m/s only 98 of 386 kept. Turned it into the insight: **value of information**. From "no wind" (1,340 sites), learning the direction gives an expected **97** sites, the lid 686, the speed 1,150 (uniform over 36 directions). Realised at 08:00: 1,340 → 545 (direction) → 386 (direction and speed). Reverse the demo. A new sentence. Cut the source-throttling lever. | One hour, PM10, class held at C (the wrong class, see below), uniform weights, scratch script, old cone. |
 
 ## Mentors' scores and confidence
 
-Each item 0–10; confidence is the chance the entry wins among eleven teams.
+Each item 0–10. Confidence is the chance the entry wins among eleven teams.
 
 | Round | Mentor | Problem | Insight | Solution | Proof | Next step | Blackout | Demo | Confidence |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | J (jury) | 6 | 5 | 4 | 4 | 2 | 4 | 3 | **0.12** |
-| 1 | T (technical) | 6 | 4 | 4 | 4 | 3 | 4 | 3 | **0.12** |
+| 1, first pass | J (jury) | 6 | 5 | 4 | 4 | 2 | 4 | 3 | 0.12 |
+| 1, first pass | T (technical) | 6 | 4 | 4 | 4 | 3 | 4 | 3 | 0.12 |
+| **1, second pass** | **J (jury)** | **7** | **6** | **5** | **6** | **6** | **5** | **4** | **0.20** |
+| **1, second pass** | **T (technical)** | **6** | **5** | **5** | **6** | **5** | **5** | **3** | **0.20** |
 
-Trend: round 1 is the first round, so there is no earlier row. Weakest items for both mentors:
-next step (no adopter) and demo readiness (nothing shown offline).
+Trend: both confidences rose from 0.12 to 0.20. Next step gained most (J 2 → 6, T 3 → 5), thanks
+to the sourced DCMR adopter. Proof gained 2 for both (ensemble, tests, whole-episode check).
+Demo readiness stays the weakest item (J 4, T 3): nothing has been shown offline.
 
-## The key result of the round: the lid test (Mentor T)
+## Two physics findings (Mentor T) that put every story-hour number on hold
 
-Made by Mentor T with scratch Node scripts outside the repo, calling the repo's own
-`episodeFields`, `samplePoints`, `summarise`, `isStagnant` (`src/visualization/src/lib/plume/episode.js`)
-on the bundled 2017 episode and `rotterdam.json`. Not reproduced by the documenter.
-
-NOx, level 1 µg/m³, one sector switched off in the stagnant hours, share of person-hours avoided
-(own stagnant hours / the stored lid's 72 stagnant hours):
-
-| Sector off | Stored lid | No lid (class defaults) | Lid fixed at 100 m |
-| --- | --- | --- | --- |
-| energy (150 m stacks) | 0% | 7% / **14%** | 0% / 0% |
-| refining (100 m) | 0% | 1% / 8% | 0% / 0% |
-| metals (40 m) | 10% | 0% / 1% | 19% / 18% |
-| logistics (15 m) | **24%** | 0% / **3%** | 36% / 34% |
-| other (30 m) | 9% | 1% / 1% | 15% / 13% |
-
-Sensitive site-hours above the level:
-
-| | Stored lid | No lid | 100 m | Union of no lid and 100 m | Stored site-hours the union misses |
-| --- | --- | --- | --- | --- | --- |
-| PM10 ≥ 5 µg/m³ | 3,082 | 413 | 3,366 | 3,377 | 0 |
-| NOx ≥ 1 µg/m³ | 10,388 | 23,224 | 7,069 | 24,008 | 532 (5%) |
-
-Meaning: without the lid the headline advice flips (energy becomes the best lever); a fixed 100 m
-lid misses 35% of the stored NOx site-hours. Only an ensemble of lids, warned on the union, is
-honest.
+1. **Wrong stability class at sunrise.** `pasquill()` in `climate.js` treats any radiation > 0 as
+   daytime. So 08:00 local on 24 Jan 2017 is class C, and 09:00–10:00 are class B, while ERA5
+   puts the lid at 20–40 m (a surface inversion). The sunrise time (about 08:35 local) is Mentor
+   T's general knowledge, not looked up. Fix: night classes until the sun is above about 15° (or
+   a stated radiation threshold), regenerate the classes offline, re-run everything. The size of
+   the change is unknown. **386, 203, 20/66/411, 1,350, the VOI table and the
+   `ensemble-check.js` table all come from the old classes.**
+2. **Lids below 100 m do nothing.** `gaussian.js` (`URBAN_MIN_MIX = 100`) floors every lid, so the
+   scout's 40 and 65 m members equal the 100 m member. Keep the floor and say it.
 
 ## Decisions taken this round
 
-Both mentors asked for one story; I record their joint recommendation as the team's working
-decision (they agree on every point below).
+The mentors agree on every point below except where noted. I record their joint line as the
+team's working decision.
 
-1. **Story:** the 08:00 school-run hour of Tue 24 Jan 2017 (Ideator A) is the spine; the measured
-   Geulhaven SO₂ spike is "it happens here" context only, never on the same slide as the
-   low-stack insight (fumigation, Mentor T).
-2. **Blackout mechanic:** a missing input makes the warning wider, never silent (Ideator B).
-3. **Missing lid:** lid ensemble (e.g. 100/150/200/300/400 m plus class default), warn on the
-   union, test that dropping an input never removes a site or hour. Replaces both the current
-   code (class default) and "take 100 m".
-4. **Silent wind:** after the hold limit, a cone around the last direction that widens with age
-   (spread from the measured persistence), at low speed, union of sites. The 240° typical wind is
-   context only. A missing stability class at night is not D.
-5. **AI:** autonomous triage (the brief's own words) plus offline speech-to-text of an ATIS
-   clip, recorded or labelled synthetic, values shown for a person to confirm. No LLM writes or
-   decides warnings live.
-6. **Language:** ranking ("ranked first", "in the plume footprint"), never "exposed above a
-   level".
-7. **Demo:** served from the laptop on localhost (production build), Wi-Fi off; not `file://`
-   from a USB stick. One pre-printed call sheet as the prop.
-8. **Dropped:** `/plume3d` and remote 3D tiles; LBM street wind as a section (one 10 s shot at
-   most, offline only); live LLM warnings; LoRa, EUMETCast, Meteor LRPT, AIS as demo items;
-   "it is a static build" as the blackout answer; noses as sensors; concentrations as health
-   levels; the 72–432 page atlas; the "port flares" story; NOAA APT; unconditioned climatology
-   ensemble; two-thermometer lid height (yes/no inversion flag at most); live printing; live ATIS
-   reception on stage.
+1. **Problem line:** the DCMR control room runs the smog protocol 24/7, but its chain starts
+   with an RIVM e-mail and a website. In a blackout it is staffed and blind (data scout, sourced).
+2. **Adopter:** the DCMR control room. GGD is a recipient, not the owner.
+3. **Story:** NOx in Charlois, Prokino Charlois KDV as the persona, the 08:00 hour of Tue 24 Jan
+   2017. **Provisional:** both mentors lean this way, but it is confirmed only after the class fix
+   and a map check of the district. If NOx is chosen, the PM10 numbers (401,080 residents, 203
+   nurseries, the Maassluis-area sites) leave the pitch.
+4. **Insight:** value of information. The wind direction is the one missing number worth most,
+   and the radio buys it back. The lid result becomes one proof line and a Q&A answer.
+5. **Demo reversed:** start silent with the list wide, play the radio clip, a person confirms the
+   wind, the list shrinks, with no real site lost. Growth is shown for 10 s at most.
+6. **Sentence:** an open choice between Mentor J's proposal and Ideator B's (both in
+   `concept.md`). The round-1 first-pass sentence over-claims for a silent wind and is retired.
+   "Warns wider, never less" becomes the rule on the badges, with its qualifier: with a lost wind
+   it keeps 97–99% of the warned site-hours, not 100%.
+7. **Claim:** "which nurseries to call first" only when the direction is known. For a silent
+   wind: "who could be downwind, and which input would narrow it".
+8. **Cone:** from the 10-year store, p95 in light wind: 90/110/120/140/160° at 1/2/3/6/12 h
+   (`blackout-store.json`, `wind.persistence.lowWindStart`). Checked out of sample on the 2023
+   series. The p90 40/60/90° figures are removed everywhere. The episode p95 now in the code
+   (80/110/120° at 1/3/6 h) is to be replaced.
+9. **Lid:** ensemble 100/150/200/300/400 m plus the class default. The 100 m floor stays and is
+   said out loud. 40 and 65 m are dropped. (Mentor J asked to test them in `ensemble-check.js`.
+   Mentor T's code reading shows they are computed as 100 m, so the test can only return the same
+   result. A one-line confirmation by the wind engineer is enough.)
+10. **Silent speed:** the speed ladder 0.5/1/2/u/u+2 m/s, already in code. "Low speed" is
+    removed from the concept. The 6 h travel cap stays.
+11. **Call sheet:** two tiers. A phone page (top N; N is an assumption until the adopter gives
+    a figure) and a broadcast page by area. Printable from the page, one copy pre-printed.
+12. **Map:** a style built only from our stored GeoJSON (no tiles, glyphs or sprite). In
+    blackout mode, colour by vote share.
+13. **Numbers:** a number goes on a slide only if a script in `src/visualization/scripts/`
+    produces it with the shipped cone and the fixed classes.
+14. **Dropped:** the source-throttling lever from the five minutes (Q&A only); the lid table as
+    headline; "Prokino 1st or 180th"; a demo that ends on the list growing; vote-share ranking as
+    the call order under a silent wind; the 40/60/90° cone and the ±60° cone; 40 and 65 m lids;
+    Coastguard VHF; PMTiles; rival-team speculation; Whisper in the browser; solver speed-ups
+    before the offline dry run.
 
 ## Steering for round 2
 
 | Who | Do | Stop | Expected |
 | --- | --- | --- | --- |
-| Ideator A | Timed 5-min script (45/45/120/45/30 s); call sheet content from a run in the repo; persona site after the lid ensemble; uncertain lid inside the story | "100 m worst case", "above 5 µg/m³", USB double-click, more channels | Script, sheet as a file, every channel marked checked or assumed |
-| Ideator B | Three hardest technical and AI questions with answers; attack the station chain, the ensemble and each demo failure point; check the rival (AIR × Data-driven) | New alternatives | Ranked top-3 risks with fixes, one cut |
-| Data scout | Who issues smog warnings in Rijnmond (one adopter, with source); an ATIS sample and phrase format; ATIS night operation; PMTiles size and licence; a stored lid range (ERA5 BLH) and the full-year KNMI 344 hourly series | Widening the catalogue | Files or numbers in the repo, checked/assumed marked |
-| Wind engineer | (1) lid ensemble with union and monotonic tests; (2) widening cone instead of 240°; (3) wire the ladder into `/smog` with a cached forecast and its age; offline base style if time | `/windsim` work | `npm test` green, svelte-check 0 errors, a production build served on localhost with the network off, written down |
-| Documenter | One-page concept, numbers list with sources, demo runbook, five-slide pitch skeleton | Long file summaries | A concept a juror repeats after one reading |
+| **Wind engineer** | In this order: (1) fix `pasquill()` for low sun, regenerate the classes offline, re-run tests, `ensemble-check.js` and the story-hour counts, before and after; (2) the 10-year p95 cone, with a test that recomputes it from the store, checked on 2023; (3) a wind entry field in BlackoutPanel, "heard" or typed, confirmed by a person; the cone collapses to the reading's own uncertainty and the list shrinks; test that a fresh reading never drops a site its own uncertainty flags; (4) a GeoJSON-only map style, vote-share colouring; (5) `npm run build`, serve on localhost, Wi-Fi off, run and time the demo steps, write down what failed, check whether `prebuild` needs the network; (6) cache the demo hour's ensemble; (7) print CSS for the call sheet; "most valuable missing input" in the panel | `/windsim`, solver speed-ups | Tests green, svelte-check 0 errors, a written offline dry run with a screenshot |
+| **Ideator B** | Value of information that holds: the shipped cone, the speed ladder, the class unknown and fixed, at least three stagnant hours, in the chosen pollutant; weighted by the cone around the last reading and, separately, by the KNMI 344 climatology; the function handed to the wind engineer; script in the repo; the three hardest Q&A attacks against the reversed demo (with "class C at sunrise?") | New twists, rival speculation, Coastguard VHF | A table of realised list sizes (silent → direction → direction and speed) for three or more hours, from a repo script |
+| **Ideator A** | Re-time the script (under 4:50) around the shrinking list; the DCMR operator as the user on stage, the nursery manager as the person helped; the call sheet as a two-page print layout (phone page capped at an assumed N, broadcast by area), regenerated from the repo after the class fix; Charlois checked on a map; calls per 90 minutes stated as an assumption; scripts handed to the wind engineer | "1st or 180th", the ±60° cone, scratch scripts, new channels, a counter that only goes up | Script, sheet layout, every number with its script |
+| **Data scout** | DCMR's first action in its own terms, with a source; the ATIS chain timed end to end with Wi-Fi off; the voice licence answered or a clip re-recorded with an open voice; the KNMI rows and a sunrise check for the class fix; a checklist of what the offline demo needs on disk (build folder, whisper binary and model, the clip, sizes); whether DCMR has a phone path without the Internet, or "assumed" | Catalogue growth, PMTiles, 40/65 m lids | The checklist, an offline timing, one DCMR sentence with source |
+| **Documenter** | Keep the numbers ledger: no number in `concept.md` without its script path and status; update after the class fix; the pitch slides start with the scout's problem line | Long summaries per file | A concept a juror understands in 60 seconds |
+
+**Offline dry run:** owner the wind engineer, in round 2, right after the class fix and before
+any other new feature. The result goes in `rounds/round-2/wind-engineer.md`. The whole team
+rehearses on it before the final pitch is written.
 
 ## Not checked by the documenter
 
-The app offline, a production build, Ideator A's figures and Mentor T's lid tables (both from
-scratch scripts not in the repo), any communication-channel assumption.
+The app, a build, anything offline, the tests, `ensemble-check.js`, the participants' scratch
+scripts, the DCMR source, the eAIP entry, the sunrise time, the district of any site.

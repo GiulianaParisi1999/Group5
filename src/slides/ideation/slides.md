@@ -31,17 +31,20 @@ Mentor T (technical).
 2. Mentors score on the rubric (0–10) and give a confidence (0–1) → commit
 3. Documenter: round log, `concept.md`, this deck → commit
 
-Stop: after round 5 when both mentors ≥ 0.9, otherwise after round 7.
+Stop: at least five rounds. Overnight run: rounds go on while it is before 06:10 and at least
+40% of the weekly limit is left; then the final pitch is written.
+
+Round 1 ran twice: the overnight gate restarted it. Both passes are below (1a, 1b).
 
 ---
 layout: section
 ---
 
-# Round 1
+# Round 1 · first pass
 
 ---
 
-# Round 1 · what the participants brought
+# Round 1a · what the participants brought
 
 | Who | Contribution |
 | --- | --- |
@@ -52,7 +55,7 @@ layout: section
 
 ---
 
-# Round 1 · the lid test (Mentor T)
+# Round 1a · the lid test (Mentor T)
 
 NOx, 1 µg/m³, sector switched off in the 72 stagnant hours, person-hours avoided (model):
 
@@ -69,7 +72,7 @@ Without the lid the advice flips. A fixed 100 m lid misses 35% of the stored NOx
 
 ---
 
-# Round 1 · mentors' scores
+# Round 1a · mentors' scores
 
 | Mentor | Problem | Insight | Solution | Proof | Next step | Blackout | Demo | Confidence |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -82,7 +85,7 @@ Weakest: no adopter, nothing shown offline.
 
 ---
 
-# Round 1 · decisions
+# Round 1a · decisions
 
 - **Sentence:** "When the Internet goes down, Rotterdam still knows which day nurseries to call
   first: our AI listens to the airport radio for the wind, and when even that goes silent, it
@@ -95,7 +98,7 @@ Weakest: no adopter, nothing shown offline.
 
 ---
 
-# Round 1 · steering for round 2
+# Round 1a · steering
 
 | Who | Next |
 | --- | --- |
@@ -106,3 +109,100 @@ Weakest: no adopter, nothing shown offline.
 | Documenter | One-page concept, numbers list, demo runbook, pitch skeleton |
 
 Open: offline base map, ATIS at night, adopter, figures from scripts not in the repo.
+
+---
+layout: section
+---
+
+# Round 1 · second pass
+
+The overnight gate restarted the round; the team answered the first-pass steering.
+
+---
+
+# Round 1b · what the participants brought
+
+| Who | Contribution |
+| --- | --- |
+| Data scout | **Adopter, sourced:** the DCMR control room runs the smog protocol 24/7, but its chain starts with an RIVM e-mail and a website: in a blackout it is staffed and blind. ATIS clip (synthetic, labelled) → Whisper on the laptop in 1.7 s → parser (7/7). A 10-year offline store (`blackout-store.json`). |
+| Wind engineer | Ensemble on `/smog`: cone, speed ladder, every possible class, five lids; badges; 53 tests pass. Whole episode: a lost lid misses 0 PM10 site-hours; a lost wind misses 1–3% and the list grows 25–35×. |
+| Ideator A | NOx in Charlois; persona at Prokino Charlois KDV; phone and broadcast tiers; a timed script |
+| Ideator B | "Warns wider" ends at everyone; "low speed" drops far sites. The edge: **value of information**: the wind direction is the missing number worth most. Reverse the demo. |
+
+<small>All dispersion numbers: model, industrial sources only, on hold until the stability fix.</small>
+
+---
+
+# Round 1b · the turn of the round
+
+Wind silent 3 h at 08:00 (PM10, browser run): **1,350 of 1,369** sites warned. Honest, but no
+triage.
+
+If one input becomes known (one hour, PM10, uniform weights, scratch script):
+
+| Learn… | Expected list |
+| --- | --- |
+| nothing | 1,340 |
+| the speed | 1,150 |
+| the lid | 686 |
+| **the wind direction** | **97** |
+
+**So the demo runs backwards:** start silent, the radio gives the direction, the list shrinks.
+
+<small>Ideator B, `voi.mjs`, not in the repo; class held at C (wrong class). Not a slide number yet.</small>
+
+---
+
+# Round 1b · two physics findings (Mentor T)
+
+1. **Wrong class at sunrise.** `pasquill()` treats any radiation > 0 as day: 08:00 on 24 Jan is
+   class C, 09:00–10:00 class B, under a 20–40 m ERA5 lid. Fix with solar elevation; re-run
+   every story-hour number.
+2. **Lids below 100 m do nothing.** The code floors every lid at 100 m. Keep the floor, say it
+   out loud, drop the 40 and 65 m members.
+
+---
+
+# Round 1b · mentors' scores
+
+| Round | Mentor | Prob | Ins | Sol | Proof | Next | Blackout | Demo | Conf |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1a | J | 6 | 5 | 4 | 4 | 2 | 4 | 3 | 0.12 |
+| 1a | T | 6 | 4 | 4 | 4 | 3 | 4 | 3 | 0.12 |
+| **1b** | **J** | **7** | **6** | **5** | **6** | **6** | **5** | **4** | **0.20** |
+| **1b** | **T** | **6** | **5** | **5** | **6** | **5** | **5** | **3** | **0.20** |
+
+Confidence trend: 0.12 → **0.20** (both). Biggest gain: next step (sourced adopter).
+Weakest: demo readiness: nothing shown offline, map tiles remote, no way for the radio wind into
+the page.
+
+---
+
+# Round 1b · decisions
+
+- **Problem:** the DCMR control room, staffed and blind. **Adopter:** DCMR.
+- **Story:** NOx in Charlois, 08:00 Tue 24 Jan 2017 (provisional until the class fix)
+- **Insight:** the wind direction is the one number worth most; the lid result is proof and Q&A
+- **Demo:** silent → ATIS clip → transcript → person confirms the wind → list shrinks → phone
+  page printed
+- **Sentence:** open choice, Mentor J's or Ideator B's; "warns wider, never less" becomes the
+  badge rule (97–99% kept when the wind is lost)
+- **Cone:** 10-year light-wind p95 (90/110/120/140/160° at 1/2/3/6/12 h); 40/60/90° removed
+- **Lid:** 100 m floor kept and said. **Speed:** ladder 0.5/1/2/u/u+2 m/s, not "low speed".
+- **Map:** our own GeoJSON only. **Numbers:** only from scripts in the repo.
+- **Dropped:** source throttling (Q&A only), "1st or 180th", a demo ending on growth, Coastguard
+  VHF, PMTiles, Whisper in the browser
+
+---
+
+# Round 1b · steering for round 2
+
+| Who | Next |
+| --- | --- |
+| Wind engineer | Class fix and re-run; 10-year cone; wind entry field ("heard"); GeoJSON map; **offline dry run, written down**; cached demo hour; print CSS |
+| Ideator B | Value of information from a repo script: weighted, three or more hours, chosen pollutant |
+| Ideator A | Script under 4:50 around the shrinking list; two-page call sheet from the repo; Charlois on a map |
+| Data scout | DCMR's first action in its words; ATIS chain timed offline; voice licence; on-disk checklist |
+| Documenter | Numbers ledger: no number without its script and status |
+
+Mentors expect: a demo shown with Wi-Fi off, and a concept a juror gets in 60 seconds.
