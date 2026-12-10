@@ -21,7 +21,7 @@ Order: **A → B → D → C.** Between A3 and B5, copy nothing (the clipboard h
 
 0. **B0, online, deck:** repo root, `(cd src/slides/pitch && npm install && npm run build)` (static, `dist/`), then
    `(cd src/slides/pitch && npm run export)` (PDF; default name `slides-export.pdf`). Copy the PDF to a USB stick. PDF fallback:
-   laptop `src/slides/pitch/slides-export.pdf` · USB ______. Never present from `slidev dev`.
+   laptop `src/slides/pitch/slides-export.pdf` · USB ______. `open -a Preview src/slides/pitch/slides-export.pdf`: opens, every slide there? yes/no. Never present from `slidev dev`.
 1. Online: `cd src/visualization && npm run build`.
 2. Wi-Fi off, cable out. `networksetup -getairportpower en0` → `Off`; `curl -m 5 -sI https://example.com` → fails.
 3. `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort`
@@ -49,7 +49,7 @@ Order: **A → B → D → C.** Between A3 and B5, copy nothing (the clipboard h
     says); **Print phone page is reachable by scrolling**. From about 5 m: can you read the
     "List unchanged … 260°" line? Write yes/no.
 11. **Heard screenshot at the stage zoom** (⌘⇧4, the panel): save as `data/blackout/heard-150.png` for the documenter.
-12. **Deck, Wi-Fi still off:** `python3 -m http.server 4174 --bind 127.0.0.1 --directory src/slides/pitch/dist`,
+12. **Deck, Wi-Fi still off:** `src/visualization/node_modules/.bin/vite preview src/slides/pitch --outDir dist --host 127.0.0.1 --port 4174 --strictPort`,
     (repo root) open `http://127.0.0.1:4174/`, never reload a slide URL; switch to `/smog` and back once (⌘-Tab or tabs); time it. Deck blank? Open the PDF.
 
 ## D. Print both sheets (10 min, same build)
