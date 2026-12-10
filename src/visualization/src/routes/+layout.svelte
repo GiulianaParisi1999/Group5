@@ -22,6 +22,7 @@
 			<a href={resolve('/plume')} class:active={page.url.pathname === resolve('/plume')}>Industrial plumes</a>
 			<a href={resolve('/plume3d')} class:active={page.url.pathname === resolve('/plume3d')}>Plumes in 3D</a>
 			<a href={resolve('/smog')} class:active={page.url.pathname === resolve('/smog')}>Smog episode</a>
+			<a href={resolve('/shelter')} class:active={page.url.pathname === resolve('/shelter')}>Smoke shelter · Eindhoven</a>
 		</nav>
 	</header>
 

@@ -19,6 +19,6 @@ export default defineConfig({
 	// MapLibre loads its web worker from a file next to its own code. Vite's pre-bundling
 	// would move that code and break the worker, so leave MapLibre as it is.
 	optimizeDeps: {
-		exclude: ['maplibre-gl']
+		exclude: ['maplibre-gl', 'oxigraph']
 	}
 });
