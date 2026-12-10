@@ -18,6 +18,7 @@
             <a href={resolve('/city')} aria-current={page.url.pathname.startsWith(resolve('/city')) ? 'page' : undefined}>3D city</a>
             <a href={resolve('/co2')} aria-current={page.url.pathname.startsWith(resolve('/co2')) ? 'page' : undefined}>CO₂ / NO₂</a>
             <a href={resolve('/industry')} aria-current={page.url.pathname.startsWith(resolve('/industry')) ? 'page' : undefined}>Industrial areas</a>
+            <a href={resolve('/pollutants')} aria-current={page.url.pathname.startsWith(resolve('/pollutants')) ? 'page' : undefined}>Evaluation of pollutants</a>
         </nav>
         <span class="project-label">4TU · GROUP 05</span>
     </header>

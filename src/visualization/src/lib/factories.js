@@ -9,8 +9,9 @@
 import * as maplibregl from 'maplibre-gl';
 import co2 from '../../../../data/co2/rotterdam-co2.json';
 import zone from '../../../../data/industry/rotterdam-factories.json';
+import { NEAR_SHARE, SOURCE, THRESHOLDS, assess } from './thresholds.js';
 
-/** @typedef {{ id: string, name: string, activity: string, place: string, sector: string, source: 'prtr' | 'osm', lon: number, lat: number, co2: number | null, nox: number | null }} Factory */
+/** @typedef {{ id: string, name: string, activity: string, place: string, sector: string, source: 'prtr' | 'osm', lon: number, lat: number, co2: number | null, nox: number | null, level: import('./thresholds.js').Level | null, readings: import('./thresholds.js').Reading[] }} Factory */
 
 export const YEAR = co2.latest_year;
 export const ZONE = zone;
@@ -41,7 +42,8 @@ export const FACTORIES = [
 			lon: f.lon,
 			lat: f.lat,
 			co2: latest(f.co2_t),
-			nox: latest(f.nox_t)
+			nox: latest(f.nox_t),
+			...assess(f)
 		})),
 	...zone.osm.map((/** @type {any} */ f) => ({
 		id: f.id,
@@ -53,7 +55,9 @@ export const FACTORIES = [
 		lon: f.lon,
 		lat: f.lat,
 		co2: null,
-		nox: null
+		nox: null,
+		level: null,
+		readings: []
 	}))
 ].sort((a, b) => a.name.localeCompare(b.name));
 
@@ -89,14 +93,74 @@ function pinImage(color) {
 	return { image: g.getImageData(0, 0, w, h), pixelRatio: s };
 }
 
+/** Colours of the danger icons: over a threshold, and near it. */
+export const DANGER = {
+	above: { label: 'Above EU threshold', color: '#c62828', mark: '#fff' },
+	near: { label: `Near EU threshold (${NEAR_SHARE * 100}–100 %)`, color: '#f9a825', mark: '#222' }
+};
+
+/** The factories over or near a threshold, worst first. */
+export const FLAGGED = FACTORIES.filter((f) => f.level).sort(
+	(a, b) => Math.max(...b.readings.map((r) => r.ratio)) - Math.max(...a.readings.map((r) => r.ratio))
+);
+
+/** A danger icon: a warning triangle with "!" on a short stem, drawn on a canvas (2×). @param {string} color @param {string} mark */
+function dangerImage(color, mark) {
+	const s = 2, w = 30 * s, h = 36 * s;
+	const c = document.createElement('canvas');
+	c.width = w;
+	c.height = h;
+	const g = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));
+	const top = 2 * s, base = 26 * s, cx = w / 2;
+	// stem to the location
+	g.beginPath();
+	g.moveTo(cx - 3 * s, base - 1 * s);
+	g.lineTo(cx, h - 1 * s);
+	g.lineTo(cx + 3 * s, base - 1 * s);
+	g.closePath();
+	g.fillStyle = color;
+	g.fill();
+	g.lineWidth = 1.5 * s;
+	g.strokeStyle = '#fff';
+	g.stroke();
+	// triangle
+	g.beginPath();
+	g.moveTo(cx, top);
+	g.lineTo(w - 2 * s, base);
+	g.lineTo(2 * s, base);
+	g.closePath();
+	g.lineJoin = 'round';
+	g.fillStyle = color;
+	g.fill();
+	g.lineWidth = 2 * s;
+	g.strokeStyle = '#fff';
+	g.stroke();
+	// exclamation mark
+	g.fillStyle = mark;
+	g.fillRect(cx - 1.5 * s, 9 * s, 3 * s, 9 * s);
+	g.beginPath();
+	g.arc(cx, 21.5 * s, 1.8 * s, 0, Math.PI * 2);
+	g.fill();
+	return { image: g.getImageData(0, 0, w, h), pixelRatio: s };
+}
+
+/** Whether the map shows the danger icons and threshold details (the pollutant evaluation page). */
+let dangerOn = false;
+
 /**
  * Add the factory pins (with names from zoom 13) and their popups to a loaded map.
  * @param {maplibregl.Map} m
+ * @param {{ danger?: boolean }} [options] danger: mark factories over or near an EU threshold with a danger icon
  */
-export function addFactoryPins(m) {
+export function addFactoryPins(m, { danger = false } = {}) {
+	dangerOn = danger;
 	for (const s of SECTORS) {
 		const { image, pixelRatio } = pinImage(s.color);
 		m.addImage(`pin-${s.id}`, image, { pixelRatio });
+	}
+	for (const [level, d] of Object.entries(DANGER)) {
+		const { image, pixelRatio } = dangerImage(d.color, d.mark);
+		m.addImage(`danger-${level}`, image, { pixelRatio });
 	}
 	m.addSource('factories', {
 		type: 'geojson',
@@ -104,7 +168,7 @@ export function addFactoryPins(m) {
 			type: 'FeatureCollection',
 			features: FACTORIES.map((f) => ({
 				type: 'Feature',
-				properties: { id: f.id, name: f.name, sector: f.sector },
+				properties: { id: f.id, name: f.name, sector: f.sector, level: f.level ?? 'none', rank: f.level === 'above' ? 2 : f.level ? 1 : 0 },
 				geometry: { type: 'Point', coordinates: [f.lon, f.lat] }
 			}))
 		}
@@ -114,7 +178,11 @@ export function addFactoryPins(m) {
 		type: 'symbol',
 		source: 'factories',
 		layout: {
-			'icon-image': ['concat', 'pin-', ['get', 'sector']],
+			// Factories over or near an EU threshold get a danger icon instead of their sector's pin.
+			'icon-image': danger
+				? ['match', ['get', 'level'], 'above', 'danger-above', 'near', 'danger-near', ['concat', 'pin-', ['get', 'sector']]]
+				: ['concat', 'pin-', ['get', 'sector']],
+			'symbol-sort-key': ['get', 'rank'],
 			'icon-anchor': 'bottom',
 			'icon-size': ['interpolate', ['linear'], ['zoom'], 9, 0.7, 14, 1.1],
 			'icon-allow-overlap': true,
@@ -156,15 +224,41 @@ export function openFactory(m, f) {
 	const loc = document.createElement('small');
 	loc.style.color = '#666';
 	loc.textContent = `${f.lat.toFixed(5)}, ${f.lon.toFixed(5)}`;
-	el.append(b, sector, detail, em, loc);
+	el.append(b, sector, detail, em);
+	if (dangerOn && f.level) {
+		const d = DANGER[f.level];
+		const warn = document.createElement('div');
+		warn.style.cssText = `margin-top:6px;padding:4px 6px;border-radius:4px;background:${d.color};color:${d.mark}`;
+		const head = document.createElement('b');
+		head.textContent = `⚠ ${d.label}`;
+		warn.append(head);
+		for (const r of f.readings) {
+			const line = document.createElement('div');
+			line.textContent = `${THRESHOLDS[r.gas].label} ${fmt(r.tonnes)} (${r.year}) = ${Math.round(r.ratio * 100)} % of ${r.threshold.toLocaleString('en-GB')} t`;
+			warn.append(line);
+		}
+		const src = document.createElement('small');
+		src.textContent = SOURCE.label;
+		warn.append(src);
+		el.append(warn);
+	}
+	el.append(loc);
 	popup?.remove();
 	popup = new maplibregl.Popup({ offset: [0, -26] }).setLngLat([f.lon, f.lat]).setDOMContent(el).addTo(m);
 }
 
-/** @param {maplibregl.Map} m @param {Set<string>} hidden sector ids to hide */
-export function filterFactoryPins(m, hidden) {
+/**
+ * @param {maplibregl.Map} m
+ * @param {Set<string>} hidden sector ids to hide
+ * @param {boolean} [flaggedOnly] show only the factories over or near a threshold
+ */
+export function filterFactoryPins(m, hidden, flaggedOnly = false) {
 	if (!m.getLayer('factory-pins')) return;
-	m.setFilter('factory-pins', hidden.size ? ['!', ['in', ['get', 'sector'], ['literal', [...hidden]]]] : null);
+	/** @type {any[]} */
+	const all = ['all'];
+	if (hidden.size) all.push(['!', ['in', ['get', 'sector'], ['literal', [...hidden]]]]);
+	if (flaggedOnly) all.push(['!=', ['get', 'level'], 'none']);
+	m.setFilter('factory-pins', all.length > 1 ? /** @type {any} */ (all) : null);
 }
 
 /** @param {maplibregl.Map} m @param {boolean} on */
