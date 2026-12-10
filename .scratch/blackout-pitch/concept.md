@@ -1,32 +1,40 @@
 # Concept · Group 5, AIR × AI, Rotterdam
 
-This is the current version, after round 6. The documenter owns it.
+This is the current version, after round 7. The documenter owns it.
 
-**State at round 6.** The heard-state VOI count is hidden (with a test). `src/visualization` is
-**frozen** at `d7e4776` (91 tests pass; `test:slow` 3 of 3). The script is **final** (Ideator A),
-with the first cut taken and one typed misheard string. Q&A has 12 items plus Ideator B's three
-proof answers. **The pitch deck in `src/slides/pitch/` does not exist yet** (fourth round), and
-**no human step is done or owned.**
+**State at round 7 (06:05).** `src/visualization` is **frozen** (91 tests pass, re-run by Mentor
+T at 06:03; svelte-check 0 errors, 9 warnings). The script is **final** (Ideator A): **cut 1 is
+taken** ("one caller, ninety minutes" is not spoken), and beat 3b types **one string**, the
+checklist's `Wind to niner 0 degrees, 4 knots`. Ideator A's **slide table** maps every script line
+to a slide (S1–S5) or the app (APP); Mentor J's two slide rulings are applied below (slide 3 title,
+slide 5 without the 95%). The checklist now has **B0** (deck build and PDF, online), **B11**
+(`heard-150.png`) and **B12** (deck ↔ `/smog` offline, timed).
+
+**The pitch deck in `src/slides/pitch/` does not exist** (fifth round). Nobody has built,
+exported or opened it, online or offline. This documentation step was again limited to the round
+log, this file and the ideation deck, and installing packages was not allowed; the deck goes to
+the final step, with its full text and setup in "Pitch deck" below. **No human step is done and
+no owner is named.**
 
 **Say "Wi-Fi is off" only after step B.** Say "printed from this build" only after step D. Say a
-timing only after step C.
+timing only after step C. If step C is over 4:15, take cut 2 without discussion.
 
-**FOUR HUMAN TASKS, EACH WITH A NAMED OWNER. NO AGENT CAN DO THESE.** At round 6 (data scout,
-05:44; both mentors, 05:56): none done, no owner named. If they are not done tonight, they are the
-**first task tomorrow**, before any run-through, in this order, with the names written here.
+**FOUR HUMAN TASKS, EACH WITH A NAMED OWNER. NO AGENT CAN DO THESE.** At round 7 (data scout,
+06:02; both mentors, 06:03): none done, no owner named. They are the **first task tomorrow**,
+before any run-through, in this order, with the names written here.
 
 | Slot | **Task** | **Owner** | **Done?** |
 | --- | --- | --- | --- |
 | A | **Record the 260° clip** (`atis-clip.sh record 40`, then `run`; the text says "time zero six five five"). A teammate reads it, consents, and clicks Allow on the microphone prompt. `run` puts the transcript on the clipboard: copy nothing else before step B. Keep the transcript, the clip length and the offline time. | **______** | **not done** |
-| B | **One run with Wi-Fi physically off** on the stage laptop. Before Wi-Fi goes off (B0, T, round 6): install and build the pitch deck to static or export it to PDF. Then `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort`, the `curl -sI` MIME check on the worker `.mjs`, `/smog` at the story hour. Held → **type** `Wind to niner 0 degrees, 4 knots` → refusal → clear → ⌘V the real transcript → confirm → heard. Zoom about 150%: check from about 5 m that "No phone list" and "List unchanged … 260°" can be read; write down the zoom. Check the heard VOI line has no count. Check **Print phone page** is reachable by one scroll. Time beat 3b. **Take the heard screenshot at the stage zoom.** With Wi-Fi off, open the deck and switch to `/smog` and back once. | **______** | **not done** |
-| D | **Print both sheets** from B's build: **Print broadcast page (by wijk)** in the held state, **Print phone page** in the heard state. Check the print preview first: one sheet per page, stamp visible. Also print A's stopwatch sheet for the step-C person. | **______** | **not done** |
-| C | **Read the final script aloud once with a stopwatch**, with the slides and the app, the laptop driver doing the real keystrokes. Limit **4:15** (255 s). | **______** | **not done** |
+| B | **One run with Wi-Fi physically off** on the stage laptop. **B0, online first:** `(cd src/slides/pitch && npm install && npm run build)`, then `npm run export` (PDF `slides-export.pdf`), PDF to a USB stick; check that the server for B12 needs no network (T: `python3 --version` prints a version, or serve with Vite preview). Then the app: `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort`, the `curl -sI` MIME check, `/smog` at the story hour. Held → **type** `Wind to niner 0 degrees, 4 knots` → refusal → clear → ⌘V the real transcript → confirm → heard. Zoom about 150%, readable from about 5 m; write the zoom down. Heard VOI line has no count. **Print phone page** reachable by one scroll. Time beat 3b. **B11:** save the heard screenshot at stage zoom as `data/blackout/heard-150.png`. **B12:** with Wi-Fi off, open the deck from `dist/` on 127.0.0.1:4174, switch to `/smog` and back once, write the seconds; if the deck is blank, open the PDF. | **______** | **not done** |
+| D | **Print both sheets** from B's build: **Print broadcast page (by wijk)** in the held state, **Print phone page** in the heard state. Check the print preview first: one sheet per page, stamp visible. Also print A's stopwatch sheet (with the two switch boxes) for the step-C person. | **______** | **not done** |
+| C | **Read the final script aloud once with a stopwatch**, with the slides and the app, the laptop driver doing the real keystrokes and both switches. Limit **4:15** (255 s). Over 4:15: take cut 2. | **______** | **not done** |
 
 Stage roles (names blank until a person writes them): presenter **______** · laptop driver
 **______** (the person who did step B) · sheet holder **______** (the person who did step D).
 
-Order A → B → D → C. Commands and the results table: `data/blackout/stage-checklist.md` (the B0
-deck step is not in it yet; data scout, round 7).
+Order A → B → D → C. Commands and the results table (8 rows, all "not done, owner ______"):
+`data/blackout/stage-checklist.md`.
 
 Labels:
 
@@ -60,10 +68,12 @@ ledger says "yes". No number is pending. Dead numbers are in the "Retired" table
 > and how old it is. One sentence from the airport radio, confirmed by a person, **about
 > doubles** the calls that reach the right places, and almost nobody drops off the warning."
 
-Slide form (J): *"No Internet. One missing number. Heard on the radio. About twice the right
-calls; 6 in 5,700 missed."*
+Slide form (slide 5, Ideator A's table with J's round-7 ruling): **"Next: a DCMR drill, this
+winter. One radio sentence about doubles the right calls."** The older slide form ("About twice
+the right calls; 6 in 5,700 missed") is retired: "twice" breaks the team's "about doubles" rule (T).
 
-The repeatable line (J, round 6): **"The AI refuses twice before it helps."**
+The repeatable line (J, round 6): **"The AI refuses twice before it helps."** Since round 7 it is
+**slide 3's title**, so the screen says it, not only the presenter (J).
 
 Conditions:
 
@@ -212,7 +222,7 @@ M weathers", never a health level.
 
 | Question from the brief | Answer | Status |
 | --- | --- | --- |
-| **What runs locally** | The production build, served on the laptop with `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort`. In the browser: plume model, ensemble (Web Worker), triage, tracing, VOI, the two sheets, and the tile-free map (our own CBS wijk outlines, PDOK credit on the map). Natively on the same laptop: `whisper-cli` with `ggml-large-v3-turbo`, ffmpeg, the parser and `pbcopy` (`atis-clip.sh run`). **The pitch deck** must also run locally: built to static files or a PDF before the blackout run, never `slidev dev`. | Served page: **41 requests, all to 127.0.0.1** (engineer, round 5). **Wi-Fi has never been physically off** (step B). The ATIS chain ran network-denied on synthetic voices (2.0 s at 0655, round 4); **no teammate clip exists** (step A). **The pitch deck does not exist**; Slidev is not installed on this machine (T, round 6). |
+| **What runs locally** | The production build, served on the laptop with `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort`. In the browser: plume model, ensemble (Web Worker), triage, tracing, VOI, the two sheets, and the tile-free map (our own CBS wijk outlines, PDOK credit on the map). Natively on the same laptop: `whisper-cli` with `ggml-large-v3-turbo`, ffmpeg, the parser and `pbcopy` (`atis-clip.sh run`). **The pitch deck** must also run locally: built to static `dist/` (hash routing, so a reload survives a plain file server) and exported to a PDF while online (B0), served on 127.0.0.1:4174 (B12), never `slidev dev`; the PDF in Preview is the zero-server fallback. | Served page: **41 requests, all to 127.0.0.1** (engineer, round 5). **Wi-Fi has never been physically off** (step B). The ATIS chain ran network-denied on synthetic voices (round 3: four runs, 260°/4 kt in 1.35–1.45 s, `atis-pitch-260-synthetic-runs.json`); **no teammate clip exists** (step A). **The pitch deck does not exist** (round 7); Slidev is not installed here. B12's `python3 -m http.server` can be an installer stub on a Mac without Command Line Tools, which needs the network (T, round 7): check in B0 or serve with Vite preview **[assumed, not run]**. `slidev export` needs `playwright-chromium`, a download (B0, online) **[assumed from Slidev docs]**. |
 | **What data is stored** | In the app: 94 industrial sources, 19,890 CBS squares, 1,369 sensitive sites, the 2017 episode, KNMI 344 2015–2024. `data/plume/blackout-store.json` (235 kB): lid percentiles, the 10-year wind-turn table, the 2023 series, the direction × speed climatology by month × UTC hour. `data/blackout/`: `cbs-wijken-2024.geojson` (211 wijken, CC BY 4.0 via PDOK), `site-wijk.json`, `knmi344-2017-01.csv`, `atis-whisper-cases.json`, `atis-pitch-260.txt` (0655), `stage-checklist.md`. `data/plume/story-hour.json` (about 511 kB): the cached demo hour with three envelopes (silent, held, heard). | The cache is wired: held and heard at the story hour in about 50 ms (round 4); 16 ms from click to the heard line (round 5, cache hit). Any other hour computes live (6.7 s measured under load). A `planKey` test guards against a stale cache. |
 | **When sensors or services go silent** | **Wind direction:** every direction in a cone around the last reading. Held: the 10-year light-wind p95 cone aged to the end of the hour (±110/120/126.7/143.3/170.4° at 1/2/3/6/24 h; 94.6–98.1% out of sample on 2023 for the base cone). Heard: aged to the end of the hour (about ±92–95°), order weighted toward the heard value. No reading: all 36 directions. **Speed:** the ladder 0.5/1/2/u/u+2 m/s. **Class:** the classes allowed by the sun's elevation (C–F at the story hour). **Lid:** 100/150/200/300/400 m plus the class default, floored at 100 m, and we say so. **No direction:** no phone ranking, broadcast page only. **Misheard direction:** refused with a reason. **Airport radio down too:** the page stays where it is; any wind a person reads from any source goes in the same box. | All in code and tested (91 tests; `test:slow` 3 of 3). **True weather hidden in blackout mode:** header "Weather: not known to the room", truth column folded, the replay-truth check and the residents timeline in closed `<details>`, the "Stagnant" badge hidden. Forecast mode (Open-Meteo) must fail quietly (not re-checked). |
 | **What is client-side** | Everything at run time, with no server logic. Whisper runs natively, outside the browser, and we say so. | `/smog` uses the offline style. Still remote: OpenFreeMap on `/plume`, `/plume3d`, `/windsim`; `api.open-meteo.com` (forecast mode); loaders.gl/Draco and Cesium/3DBAG CDNs (`/plume3d`). All outside the demo. |
@@ -222,60 +232,88 @@ M weathers", never a health level.
 
 **Before going on stage** (after the four human tasks at the top):
 
-1. Online, once: `npm install` and build the pitch deck to static files, or export it to PDF;
-   PDF copy on the laptop and on a USB stick (T). `npm run build` in `src/visualization`.
+1. Online, once (B0): `(cd src/slides/pitch && npm install && npm run build)` → `dist/`;
+   `(cd src/slides/pitch && npm run export)` → `slides-export.pdf`; open the PDF in Preview; copy
+   it to a USB stick. Check `python3 --version` prints a version (or use Vite preview for B12).
+   `npm run build` in `src/visualization`.
 2. `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort`; `curl -sI` on the worker
-   `.mjs` (must be `text/javascript`).
-3. Turn the Wi-Fi off, visibly (only if step B was done by a person). Open the deck (static or
-   PDF) and `/smog`; switch between them once. In `/smog`, move the clock to 05:00, "Inputs go
-   silent at this hour", then to the 08:00 hour (the cached hour, held 3 h). Browser zoom as
+   `.mjs` (must be `text/javascript`). Serve the deck's `dist/` on 127.0.0.1:4174 (B12).
+3. Turn the Wi-Fi off, visibly (only if step B was done by a person). Open the deck on slide 1 and
+   `/smog` in a second tab; switch between them once. In `/smog`, move the clock to 05:00, "Inputs
+   go silent at this hour", then to the 08:00 hour (the cached hour, held 3 h). Browser zoom as
    recorded in step B (about 150%). **Stay on this hour.**
-4. Terminal open next to the browser, the real transcript on the clipboard; both sheets
-   pre-printed from this build.
+4. Terminal open next to the browser, the real transcript on the clipboard (or, without step A,
+   the fallback in 3b below); both sheets pre-printed from this build.
 
 **Roles:** presenter ______ (speaks all beats, does the two ▶ POINT + READ cues, does not touch
-the laptop) · laptop driver ______ (the step-B person: slides and app, the typing, ⌘V, confirm,
-scroll) · sheet holder ______ (the step-D person: sheet 1 in 3a, sheet 2 in 3c, sheet 2 to a juror
-in beat 4).
+the laptop) · laptop driver ______ (the step-B person: slides, both switches, the typing, ⌘V,
+confirm, scroll) · sheet holder ______ (the step-D person: sheet 1 in 3a, sheet 2 in 3c, sheet 2
+to a juror in beat 4).
 
 **Not rehearsed.** No clip, no Wi-Fi-off run, no paper, no human stopwatch, no deck. Timing is
-Ideator A's machine read (macOS `say`, about 103 wpm): **about 4:20, plausibly 4:30** with the two
-read-aloud lines (their seconds estimated), against **4:15**. Cut 1 is now taken (about −2 s, A's
-estimate). At about 130 wpm A estimates about 3:45 **[assumed]**. The stopwatch decides.
+Ideator A's machine read (macOS `say`, about 103 wpm): **about 4:20–4:30 before the two switches**,
+against **4:15**. Cut 1 is taken (about −2 s, A's estimate **[assumed]**). The two slide ↔ app
+switches and the read-aloud lines are not estimated; T expects cut 2 to be needed. The stopwatch
+decides.
 
-**Final script** (Ideator A, round 6, with the round-6 rulings applied by the documenter: cut 1
-taken; the typed string with the comma). ▶ POINT + READ = the presenter points at the panel line
-and reads it aloud, word for word.
+**Final script** (Ideator A, round 7: cut 1 taken, one typed string, a Screen column). **[S#]** =
+slide on screen, **[APP]** = `/smog` on screen, **[D]** = laptop driver, **[H]** = sheet holder.
+▶ POINT + READ = the presenter points at the panel line and reads it aloud, word for word.
 
-| # | Spoken | Stage | Fallback |
-| --- | --- | --- | --- |
-| 1 | **Problem.** "Five to eight, a Tuesday in January. The air over Rotterdam has not moved all night. The DCMR control room runs the smog protocol, and it starts with a website and an e-mail. Tonight the Internet is gone. The room is staffed, responsible, and blind. In Charlois, a day nursery has just opened." | slide 1 | none needed |
-| 2 | **Insight.** "One number: the wind direction. In all seventy-one stagnant hours of the January 2017 episode, it is the input worth most: knowing it cuts the warning list about three times." | slide 2 | none needed |
-| 3a | **Held, refusing.** *Only if a person did step B:* "This laptop has no Wi-Fi." *Otherwise:* "This page is served from this laptop's own address." Then: "The page's last wind reading is three hours old, so it keeps every wind that could be blowing. It names what it misses most: the wind direction. And it refuses to rank phone calls it cannot justify." **▶ POINT + READ:** "No phone list: without a direction the order is no better than the list. Print the broadcast page." "It prints one thing: the broadcast page, by neighbourhood." | Driver switches to `/smog` 08:00, zoom about 150%; badges wind "held 3 h", class and lid "unknown"; sheet holder holds up sheet 1 | held screenshot; sheet 1 |
-| 3b | **Bad read, refused; then the radio.** "First, a bad read: the speech model heard 'to niner zero'. The page says: direction unclear, not used. Now the real broadcast." | Driver clicks the transcript box and **types** `Wind to niner 0 degrees, 4 knots` (never pastes), Read wind → "Direction unclear (heard 'to 90'): not used. Type it or listen again." Clears the box. The clip plays, cut to the wind line, label "read by a team member, not a real broadcast". If a slip gives "No direction in …": the presenter says "The page says: not used." and goes on | read the line aloud; transcript slide |
-| 3c | **Heard and ranked.** "The laptop turns the radio into text, offline. A person checks: two sixty, four knots, and confirms. Now the page ranks: thirty calls, stamped with the reading's age." **▶ POINT + READ:** "List unchanged (1,357) · call order now weighted toward 260°." "The list stays wide, because by nine this reading is an hour old; only the order leans toward two sixty. Prokino Charlois is on the broadcast page for Charlois, in every state." | ⌘V, Read wind, confirm 260° / 4 kt; badge "heard, 5 min"; **the top 8 appears; the phone page holds 30**; phone button on; scroll once to Print phone page; sheet holder holds up sheet 2 | heard screenshot (150%, from step B); sheet 2 |
-| 4 | **Proof.** "Over the whole episode, without a wind reading, about one call in six is right; with the three-hour-old reading, one in four; with the radio reading, an hour old, about two in five. And we found our own bug. Our first radio cone was too narrow: it missed thirteen in a hundred of the site-hours the real weather reached. Aged to the end of the hour, it misses six in five thousand seven hundred. It ranks places; it does not measure air." | slide 4; sheet holder hands sheet 2 to a juror | the sheet survives a projector failure |
-| 5 | **Next step and sentence.** "Next: one laptop in the DCMR control room and one stagnant-night drill this winter, with these two sheets. Then a fresher source for the one number: with the exact wind, right calls reach ninety-five percent. When the Internet goes down, our AI knows the one number it is missing, the wind direction, and how old it is. One sentence from the airport radio, confirmed by a person, about doubles the calls that reach the right places, and almost nobody drops off the warning." | slide 5 | none needed |
+| # | Screen | Line |
+| --- | --- | --- |
+| 1 | S1 | "Five to eight, a Tuesday in January. The air over Rotterdam has not moved all night. The DCMR control room runs the smog protocol, and it starts with a website and an e-mail. Tonight the Internet is gone. The room is staffed, responsible, and blind. In Charlois, a day nursery has just opened." |
+| 2 | S2 | "One number: the wind direction. In all seventy-one stagnant hours of the January 2017 episode, it is the input worth most: knowing it cuts the warning list about three times." |
+| — | S3 → APP | [D] advances to S3, then switches to `/smog` at the 08:00 hour, zoom as recorded in step B (about 150%). **Switch 1, timed.** |
+| 3a | APP | *Only if a person did step B:* "This laptop has no Wi-Fi." *Otherwise:* "This page is served from this laptop's own address." |
+| 3a | APP | "The page's last wind reading is three hours old, so it keeps every wind that could be blowing. It names what it misses most: the wind direction. And it refuses to rank phone calls it cannot justify." |
+| 3a | APP | ▶ POINT + READ: "No phone list: without a direction the order is no better than the list. Print the broadcast page." |
+| 3a | APP | "It prints one thing: the broadcast page, by neighbourhood." [H] holds up sheet 1. |
+| 3b | APP | [D] clicks the transcript box and **types** `Wind to niner 0 degrees, 4 knots` (never pastes), then Read wind. The panel shows "Direction unclear (heard 'to 90'): not used. Type it or listen again." [D] clears the box. |
+| 3b | APP | "First, a bad read: the speech model heard 'to niner zero'. The page says: direction unclear, not used. Now the real broadcast." The clip plays, cut to the wind line, labelled "read by a team member, not a real broadcast". *If a typing slip gives "No direction in …", the presenter says "The page says: not used." and goes on.* **Without step A (J, round 7): no clip and no word "listen"**; see the 3b fallback below. |
+| 3c | APP | [D] presses ⌘V and Read wind, confirms 260° / 4 kt, and the badge shows "heard, 5 min". The top 8 appears; the phone page holds 30. [D] scrolls once to Print phone page. |
+| 3c | APP | "The laptop turns the radio into text, offline. A person checks: two sixty, four knots, and confirms. Now the page ranks: thirty calls, stamped with the reading's age." |
+| 3c | APP | ▶ POINT + READ: "List unchanged (1,357) · call order now weighted toward 260°." |
+| 3c | APP | "The list stays wide, because by nine this reading is an hour old; only the order leans toward two sixty. Prokino Charlois is on the broadcast page for Charlois, in every state." [H] holds up sheet 2. |
+| — | APP → S4 | [D] switches back to the slides and advances to S4. **Switch 2, timed.** If the app failed earlier, [D] stays on S3 and shows the screenshots, then goes on to S4. |
+| 4 | S4 | "Over the whole episode, without a wind reading, about one call in six is right; with the three-hour-old reading, one in four; with the radio reading, an hour old, about two in five." [H] hands sheet 2 to a juror. |
+| 4 | S4 | "And we found our own bug. Our first radio cone was too narrow: it missed thirteen in a hundred of the site-hours the real weather reached. Aged to the end of the hour, it misses six in five thousand seven hundred. It ranks places; it does not measure air." |
+| 5 | S5 | "Next: one laptop in the DCMR control room and one stagnant-night drill this winter, with these two sheets." |
+| 5 | S5 | "Then a fresher source for the one number: with the exact wind, right calls reach ninety-five percent." **(cut 2, only if the stopwatch says over 4:15)** |
+| 5 | S5 | "When the Internet goes down, our AI knows the one number it is missing, the wind direction, and how old it is. One sentence from the airport radio, confirmed by a person, about doubles the calls that reach the right places, and almost nobody drops off the warning." |
 
-Cut 2, only if the stopwatch says over 4:15: "Then a fresher source … ninety-five percent." (about
-8 s; 95% stays on slide 5).
+Cut 2 is about 8 s. Since round 7 the 95% is **not on slide 5** (J): if cut 2 is taken, nothing
+on screen shows a number nobody says. The 95% stays in the backup table and Q&A 1.
 
-**Stopwatch sheet** (Ideator A, round 6; for the step-C person, printed in step D). Start on the
+**3b fallback without step A (J's ruling 3, round 7).** No clip is played and nobody says
+"listen". The driver pastes the committed text `data/blackout/atis-pitch-260.txt` (put on the
+clipboard beforehand with `pbcopy < data/blackout/atis-pitch-260.txt`). The documenter ran the
+app's parser on that file in node at 06:05: `parseAtis` gives 260°, 4 kt, time 0655, "wind 260
+degrees 4 knots", no refusal. **Wording conflict, for the final step:** J's line is "the radio
+transcript, made offline on this laptop earlier", but `atis-pitch-260.txt` is the **pitch script**
+(the words to be read), not a speech-model output (`data/blackout/README.md`). The offline
+transcripts that exist are the four synthetic-voice runs in `atis-pitch-260-synthetic-runs.json`
+(network denied, round 3), on the team laptop, which may not be the stage laptop, and all four
+heard the time as "0645". **Working line (documenter's, not a mentor's):** paste
+`atis-pitch-260.txt` and say "the broadcast's text, prepared earlier"; never say it was
+transcribed on this laptop unless step A was done on it.
+
+**Stopwatch sheet** (Ideator A, round 7, with T's switch row; printed in step D). Start on the
 presenter's first word; lap on the last words.
 
 | Beat | Lap at (last words) | Machine read | Seconds (person) |
 | --- | --- | --- | --- |
 | 1 Problem | "…a day nursery has just opened." | 32.6 s | |
 | 2 Insight | "…about three times." | 20.5 s | |
+| **Switch slides ↔ app** | 1: S3 → `/smog` on screen · 2: `/smog` → S4 on screen | **not estimated** | 1: ____ 2: ____ |
 | 3a Held | "…by neighbourhood." + sheet 1 up | 33.7 s + read-aloud line | |
-| 3b Bad read; radio | clip ends | about 30.5 s | |
+| 3b Bad read; radio | clip ends (or the pasted text is read) | about 30.5 s | |
 | 3c Heard | "…in every state." + sheet 2 up | 51.2 s + read-aloud line, minus cut 1 | |
 | 4 Proof | "…it does not measure air." | 46.4 s | |
 | 5 Sentence | "…drops off the warning." | 45.0 s | |
-| Switch slides ↔ app (T asks A to add this row) | — | not estimated | |
-| **Total** | | **about 4:20–4:30** | **must be ≤ 4:15 (255 s)** |
+| **Total** | | **about 4:20–4:30 before the switches** | **must be ≤ 4:15 (255 s)** |
 
-Timer ______ · date/time ______ · zoom used ______ %.
+Timer ______ · date/time ______ · zoom used ______ % · over 4:15? Take cut 2.
 
 **Why the heard step is not circular:** the radio gives 260°, the 06:50–07:00 UT mean. The page
 triages 08:00–09:00 local, whose stored wind is 270°, and every score is against that hour.
@@ -287,10 +325,10 @@ Ideator B's three proof answers (round 6, ≤ 15 s each by word count, not stopw
 1. **"Is 42% good?"** "It is not the ceiling. Without a reading, one call in six is right; with
    the radio, two in five; with the exact wind, ninety-five percent. The gap to ninety-five is
    what a fresher reading buys."
-2. **"Why only January 2017?"** (round-6 working line, J's cut with T's wording) "It is the
-   stagnant episode we have hour by hour. One episode, so we show an interval, not a point. The
-   wind cone comes from ten years of KNMI and was checked on 2023." Never "holds on 2023" about
-   right calls: the right-call numbers are January 2017 only.
+2. **"Why only January 2017?"** (B, round 7, two sentences as T asked) "It is the stagnant
+   episode we have hour by hour, with weather and measurements: about four days, so we show an
+   interval, not a point. The wind cone was checked on 2023." Never "holds on 2023" about right
+   calls: the right-call numbers are January 2017 only.
 3. **"What if the radio is wrong?"** "Two guards. A misheard direction is refused, you saw it. A
    heard one is never trusted exactly: it is aged, about ninety degrees each side, and only
    reorders the calls. The warning list does not shrink."
@@ -333,46 +371,56 @@ Ideator A's list (rounds 5–6) and T's additions:
   every higher level. Does the weight shape matter? Barely; weighting at all does (35% → 42%).
   The hours are correlated (71 hours, about 4 days), so the intervals are block bootstraps.
 
-### Pitch deck, slide text (for `src/slides/pitch/`; not built yet)
+### Pitch deck (for `src/slides/pitch/`; NOT built, fifth round)
 
-**Offline rules (T, round 6), from the first line:**
+**Status:** the folder does not exist. Nobody has built, exported or opened it, online or offline.
+Below is everything the final step needs to create it without asking: the setup (T and J, round
+7), the five slides from Ideator A's round-7 table with J's two rulings applied, and the three
+backup slides. Speaker notes: the "Final script" table above, split by its Screen column (S1 → slide
+1, S2 → slide 2, the S3 → APP switch row and every APP row → slide 3, the APP → S4 switch row and
+S4 → slide 4, S5 → slide 5).
 
-- Headmatter: `theme: default`, `fonts: { provider: none }` with system font stacks, no remote
-  images, scripts or embeds, `download: false`, drawings off. Images are local files only.
-- `package.json`: `@slidev/cli` and `@slidev/theme-default` **pinned to exact versions** (chosen
-  when installing online in step B0; not `latest`), scripts `build: slidev build` and
-  `export: slidev export`.
-- Present from the static build or the PDF. **Never from `slidev dev`.** PDF on the laptop and on
-  a USB stick.
-- Report honestly whether it was built and whether anyone opened it with Wi-Fi off (no, until
-  step B).
+**Setup (must-fix of both mentors, round 7):**
 
-Ledger-"yes" numbers only. Speaker notes: the final script above, beat by beat.
+- Headmatter: `theme: default`, `title: Group 5 · Blackout pitch`, `fonts: { provider: none }`
+  with system font stacks (as in the ideation deck), **`routerMode: hash`** (T: a static `dist/`
+  then survives a reload or deep link on a plain file server; with the default history mode a
+  reload of `/3` gives a 404 **[assumed from Slidev docs, not run]**), `download: false`,
+  `drawings: { enabled: false }`, `transition: none`. No remote images, fonts, scripts or iframes.
+- `package.json`: name `group5-pitch-slides`, private, scripts `dev: slidev`, `build: slidev
+  build` (output `dist/`, as the checklist's B0/B12 assume), `export: slidev export` (default
+  output `slides-export.pdf`, as B0 assumes). `@slidev/cli` and `@slidev/theme-default` **pinned
+  to exact versions, not `latest`**; if the versions are not known when the file is written, B0
+  installs them online with `npm install --save-exact` and the exact versions are committed.
+  `playwright-chromium` is needed for `export` **[assumed from Slidev docs]**: list it, or install
+  it in B0 online.
+- Present from `dist/` (served on 127.0.0.1:4174, B12) or the PDF. **Never from `slidev dev`.**
+- Images local only. Slide 3's fallback copies the round-5 screenshots into the deck folder
+  (`rounds/round-5/wind-engineer-1-held.jpg`, `-2-heard.jpg`), each **labelled "placeholder, to be
+  replaced by the 150% run"** until `data/blackout/heard-150.png` exists. The round-5 heard one
+  shows the old VOI count.
+- Ledger-"yes" numbers only on slides 1–5 (T traced every one, round 7).
 
-1. **Problem.** "07:55 · Charlois · no Internet · DCMR: staffed, responsible, blind." Notes: beat
-   1. Sources: Draaiboek Smog 2024 §2.3; DCMR peer review 2024 (24/7).
-2. **Insight.** "One missing number: the wind direction." "Worth most in **71 of 71** stagnant
-   hours · about **3×**." Footer: "NOx ≥ 1 µg/m³ plume footprint, level fixed by a rule before the
-   sweep; `voi-sweep.mjs`." Notes: beat 2.
-3. **Live demo.** Held (refuses; broadcast page) → refusal → radio → heard (confirmed, aged) →
-   phone page. Fallback images: the round-5 held and heard screenshots
-   (`rounds/round-5/wind-engineer-1-held.jpg`, `-2-heard.jpg`), **labelled "placeholder, to be
-   replaced by the 150% run"**; the round-5 heard one shows the old VOI count. Notes: beats 3a–3c,
-   with the two ▶ POINT + READ lines.
-4. **Proof.** Line (B): `Missed 13.4% → 0.1% · Right calls 18% → 42%`, "×2.3". Footer (B, round
-   6): "Right calls in the first 30: 18% without a wind reading → 42% with a radio wind an hour
-   old, about doubles (×2.3; 90%: 1.7–3.4). 71 stagnant hours, January 2017, NOx ≥ 1 µg/m³."
-   Never "more than". Notes: beat 4.
-5. **Next step + sentence.** "DCMR control room · one laptop · one drill this winter." "With the
-   exact wind: 95%." Slide form: *"No Internet. One missing number. Heard on the radio. About
-   twice the right calls; 6 in 5,700 missed."* Notes: beat 5 (with "about doubles").
-6. **Fallback: transcript** (scout, round 6). **"Airport radio, 07:55, read by a team member (not
-   a real broadcast)"** · "… Wind two six zero degrees, four knots …" · offline transcript *Wind
-   260 degrees. 4 knots.* → parser 260°, 4 kt → operator confirms. Until step A is done, label it
-   "synthetic voice, team test"; never play the synthetic audio (macOS voice licence). Replace the
-   quote with the words in `atis-pitch-260-teammate.transcript.txt` after step A.
-7. **Backup: the proof table** (B, round 6, exact text).
-   Title: "Right calls in the first 30, with intervals".
+**Main slides** (body text; small source footers not counted):
+
+| Slide | On-screen words | Words | Notes |
+| --- | --- | --- | --- |
+| 1 Problem | **07:55 · Charlois · no Internet.** DCMR smog room: staffed, responsible, blind. | 10 | Beat 1. Footer: Draaiboek Smog 2024 §2.3; DCMR peer review 2024 (24/7). |
+| 2 Insight | **One missing number: wind direction.** Worth most in 71 of 71 stagnant hours · about 3×. | 15 | Beat 2. Footer: "NOx ≥ 1 µg/m³ plume footprint, level fixed by a rule before the sweep; `voi-sweep.mjs`." |
+| 3 Demo | **The AI refuses twice before it helps.** held → refused → radio → heard. Served from this laptop. *(fallback: the two placeholder screenshots)* | about 15 | J's ruling 2: the repeatable line is the title, replacing "Live, offline:". Never "Wi-Fi is off" on the slide. Shown while the driver switches, or as the fallback if the app fails. Notes: the switch row, beats 3a–3c with both ▶ lines, the 3b fallback. |
+| 4 Proof | **Right calls in the first 30: 18% → 42% · ×2.3.** Cone misses: 13.4% → 0.1%. | 13 | Beat 4. Footer (B, round 6): "Right calls in the first 30: 18% without a wind reading → 42% with a radio wind an hour old, about doubles (×2.3; 90%: 1.7–3.4). 71 stagnant hours, January 2017, NOx ≥ 1 µg/m³." "One in four" (23%) is spoken, not on the slide. Never "more than". |
+| 5 Next step | **Next: a DCMR drill, this winter.** One radio sentence about doubles the right calls. | 14 (J: 13) | J's ruling 1: "Exact wind: 95%" removed (spoken only, cut 2 rule; in the backup table). Notes: beat 5, all three lines, cut 2 marked. |
+
+**Backup slides (shown only if needed):**
+
+6. **Fallback: transcript** (scout, round 6; J's ruling 3, round 7). Title **"Airport radio,
+   07:55: the broadcast's text"**. Quote: "… Wind two six zero degrees, four knots …" → parser
+   260°, 4 kt → operator confirms. Label until step A is done: "prepared text, not a recording";
+   after step A, the words from `atis-pitch-260-teammate.transcript.txt` and "read by a team
+   member, not a real broadcast". Never play the synthetic audio (macOS voice licence). The
+   wording conflict ("made offline on this laptop") is in the 3b fallback above.
+7. **Backup: the proof table** (B, round 6, exact text). Title: "Right calls in the first 30, with
+   intervals".
 
    | | without a wind reading | 3-h-old reading | radio wind, 1 h old | radio ÷ none |
    | --- | --- | --- | --- | --- |
@@ -381,8 +429,9 @@ Ledger-"yes" numbers only. Speaker notes: the final script above, beat by beat.
 
    Line under the table: "Paired: every resample draws the same hours for all three columns, so
    the ratio's interval keeps their link. 10,000 resamples of 6-hour blocks; 3 h and 12 h give a
-   lower bound of 1.77 and 1.65." Footer: "71 stagnant hours, January 2017 · NOx ≥ 1 µg/m³ · 3-h
-   column from hour 3 (69 h) · `voi-sweep.mjs`; 18% also `ensemble-check.js`." No ×1.82 column.
+   lower bound of 1.77 and 1.65." Add one line (documenter, so J's "it stays in the backup table" holds; ledger row "95%"): "With the exact wind: 95% (92–97%)." Footer: "71
+   stagnant hours, January 2017 · NOx ≥ 1 µg/m³ · 3-h column from hour 3 (69 h) ·
+   `voi-sweep.mjs`; 18% also `ensemble-check.js`." No ×1.82 column.
 8. **Credits.** "Wijkgrenzen: CBS Wijk- en Buurtkaart 2024 (CBS; gemeentegrens Kadaster BRK), via
    PDOK, CC BY 4.0. Vereenvoudigd door Group 5." Also KNMI, ERA5, Luchtmeetnet, the register
    sites.
@@ -391,8 +440,8 @@ Ledger-"yes" numbers only. Speaker notes: the final script above, beat by beat.
 
 What we can show today:
 
-- **91 tests pass** in `src/visualization` (engineer; both mentors re-ran `npm test`, round 6,
-  1.6 s). svelte-check: 0 errors, 9 warnings. **`npm run test:slow`: 3 of 3, 184 s** (engineer,
+- **91 tests pass** in `src/visualization` (engineer, rounds 6–7; Mentor T re-ran `npm test` at
+  06:03 in round 7, 1.6 s). svelte-check: 0 errors, 9 warnings. **`npm run test:slow`: 3 of 3, 184 s** (engineer,
   round 6; taken as reported by both mentors). Build exit 0 (engineer, round 5; not re-run).
 - **The panel text is held to the script by tests** (`panel-text.test.js`): "No phone list …"
   with no names before a direction; "List unchanged (1,357) · call order now weighted toward
@@ -441,7 +490,7 @@ retired. "Two scripts" = reproduced by a second script written apart. "08:00" is
 | **18%**, "about one in six" | right calls, silent (349 / 1,926) | NOx ≥ 1, 71 h | `voi-sweep.mjs` **and** `ensemble-check.js ONLY='^silent'` (equal hour by hour) | **yes**, two scripts |
 | **23%**, "one in four" | right calls, held 3 h, from hour 3 (434 / 1,891) | NOx ≥ 1, 69 h | `voi-sweep.mjs` (05:18 run, after the held fix) | **yes** (beat 4) |
 | **42%**, "about two in five" | right calls, heard tri30 (818 / 1,926) | NOx ≥ 1, 71 h | `voi-sweep.mjs`; `ensemble-check.js` gives 43.4% under another denominator | **yes** |
-| **×2.3, "about doubles"** (×2.34; 90% 1.68–3.38) | heard ÷ silent, paired 6-h block bootstrap | NOx ≥ 1, 71 h | B's reader of the `voi-sweep` JSON | **yes** ("×2.3" on slide 4, "about doubles" spoken and on slide 5) |
+| **×2.3, "about doubles"** (×2.34; 90% 1.68–3.38) | heard ÷ silent, paired 6-h block bootstrap | NOx ≥ 1, 71 h | B's reader of the `voi-sweep` JSON | **yes** ("×2.3" on slide 4, "about doubles" spoken and on slide 5: "One radio sentence about doubles the right calls.") |
 | 90% intervals 12–25 / 15–31 / 33–52%; 1.7–3.4 | the backup table | NOx ≥ 1, 71 h (69 h held) | same | backup slide |
 | ×1.82 (1.46–2.33), "nearly double" | heard ÷ held 3 h | NOx ≥ 1, 69 h | same | **Q&A only** |
 | **13.4% → 0.1%** (762 → 6 of 5,703) | true site-hours missed: round-3 cone → age-correct cone | NOx ≥ 1, 71 h | `voi-sweep.mjs` (`--heard-hour=0` and default) **and** `ensemble-check.js` (round-4 cross-check) | **yes**, two scripts |
@@ -449,7 +498,7 @@ retired. "Two scripts" = reproduced by a second script written apart. "08:00" is
 | 6 of 10,751; 792 (7.4%) | the same on all 143 hours | NOx ≥ 1 | `ensemble-check.js` | backup |
 | held 1 h misses 20 → 0 | the held-cone fix at 1 h | NOx ≥ 1, 143 h | `ensemble-check.js` (engineer, round 5) | backup |
 | "at most about 5% by design" | the cone is a p95 | — | `cone-check.js` | **Q&A only** |
-| **95%** | right calls with the true direction and speed | NOx ≥ 1, 71 h | `voi-sweep.mjs` | **yes** (next-step slide, "exact wind") |
+| **95%** | right calls with the true direction and speed | NOx ≥ 1, 71 h | `voi-sweep.mjs` | **yes**, spoken only (beat 5, cut 2) and Q&A 1; backup slide 7. Not on slide 5 since round 7 (J) |
 | 35% | heard without weights | NOx ≥ 1, 71 h | `voi-sweep.mjs` | backup |
 | 1,357 in every state; 0 of 208 missed | story-hour list and misses | NOx ≥ 1, 08:00 | `story-hour.json`; `test:slow` (round 6) | backup; "List unchanged (1,357)" is on screen and read aloud |
 | R1 5 of 30 (tri30), 0 (uniform); chance ≈ 4.6 | right calls at the story hour | NOx ≥ 1, 08:00 | `story-hour.json` (re-read by A, round 6) | **Q&A only** |
@@ -486,6 +535,12 @@ retired. "Two scripts" = reproduced by a second script written apart. "08:00" is
 | "The top 30 appears" as a stage direction | The panel shows 8; the phone page holds 30. |
 | The round-5 heard screenshot as the demo fallback, once the 150% one exists | It shows the old VOI count (J, round 6). |
 | Presenting from `slidev dev`; `@slidev/cli` at `latest` in the pitch deck | Needs a server and lazy module loads; an npm fetch (T, round 6). |
+| "Exact wind: 95%" on slide 5 | If cut 2 is taken, the slide would show a number nobody says (J, round 7). Spoken only; backup slide. |
+| "Live, offline:" as slide 3's heading | Replaced by the repeatable line "The AI refuses twice before it helps." (J, round 7). |
+| Slide form "About twice the right calls; 6 in 5,700 missed" | "Twice" breaks the "about doubles" rule (T, round 7). |
+| "Never reload a slide URL" as an operator rule | Not needed once the deck uses `routerMode: hash` (T, round 7). Stays until the deck is built that way. |
+| Playing or mentioning an audio clip without step A; "listen" without a clip | J, round 7. The 3b fallback pastes the prepared text. |
+| "The radio transcript, made offline on this laptop" for `atis-pitch-260.txt` | That file is the pitch script, not a speech-model output (documenter, round 7; open for the final step). |
 | B's "13.4% single-source" row; B's alternative beat 4 ("it doubles … one in a thousand") | 13.4% is two scripts (T); A's three-baseline beat stays (J). |
 | Pasting the misheard line in beat 3b | It would overwrite the real transcript on the clipboard (T). |
 | The engineer's round-4 partial silent figure (8.2% on 17 hours) | Partial run, other denominator. |
@@ -497,7 +552,7 @@ retired. "Two scripts" = reproduced by a second script written apart. "08:00" is
 | Every Prokino rank | Unstable in a flat part of the order; she is on the broadcast page. |
 | R1 = 5 of 30 as a stage number; "at most about 5% by design" spoken | Chance level; invites a statistics debate. Q&A only. |
 | Screenshot 5 (round 4, broadcast page) as app output | Hand-drawn highlight. |
-| Python `http.server`; the 5:00 / 4:45 limit; 9.0 s / 5.6 s waits | Use `npm run preview`; limit 4:15; cache wired. |
+| Python `http.server` for the app; the 5:00 / 4:45 limit; 9.0 s / 5.6 s waits | Use `npm run preview`; limit 4:15; cache wired. (B12 still uses `python3 -m http.server` for the deck's `dist/`; T: check it in B0 or use Vite preview.) |
 | 1,239, 1,279, 1,300, 1,301; heard270 rows; PM10 stage rows; 188 → 55; 14% / 32%; round-1 numbers | Older grids, artefacts and scripts. |
 | The mean-concentration order; B's in-hour re-listen twist; the sub-hour truth sensitivity | Exploratory; story frozen. |
 
@@ -610,7 +665,7 @@ Still missing (both mentors keep next step at 6 for this; J: no path above about
    to be frozen after the VOI change and one `test:slow`.
 9. Pitch deck: not built in that documentation step.
 
-**Round 6** (this version)
+**Round 6** (`910bf18`)
 
 1. **Heard VOI count hidden, with a test:** "a fresher wind direction (last heard 5 min ago)".
    Closes the round-5 disagreement.
@@ -636,58 +691,86 @@ Still missing (both mentors keep next step at 6 for this; J: no path above about
 12. **Dropped:** any code change without a rehearsal defect; any new number, run, interval, beat,
     persona, channel or Q&A item; B's critique and alternatives (story frozen).
 
+**Round 7** (this version)
+
+1. **Cut 1 taken** in the script (A); "one caller, ninety minutes" is Q&A only.
+2. **One typed string** in 3b: `Wind to niner 0 degrees, 4 knots` (A, as the checklist's B8).
+3. **Slide table adopted** (A): five slides, about 15 words each, every number a ledger "yes"
+   (T traced each), every script line mapped to S1–S5 or APP; two timed switches.
+4. **Slide 5 without the 95%** (J): "Next: a DCMR drill, this winter. One radio sentence about
+   doubles the right calls." The 95% is spoken only (cut 2) and on the backup slide.
+5. **Slide 3's title is the repeatable line** (J): "The AI refuses twice before it helps."
+6. **Slide 4 as A wrote it** (J); "about one in six" for 18% stays spoken (T: generous but inside
+   "about"; never "exactly").
+7. **No clip without step A** (J): 3b pastes the prepared text; never "listen". The spoken
+   wording is open (see the 3b fallback; documenter's working line).
+8. **Deck setup** (T and J): `fonts.provider: none`, `routerMode: hash`, exact pinned versions,
+   `build` → `dist/`, `export` → `slides-export.pdf`, no remote assets, placeholders labelled.
+9. **Checklist B0, B11, B12 adopted** (scout); T adds the `python3` stub risk (check in B0 or use
+   Vite preview) and asks that the PDF is opened in Preview online.
+10. **Q2 in two sentences** (B), 2023 only about the wind cone.
+11. **Pitch deck: not built in this documentation step** (fifth slip; the step was limited to
+    the log, this file and the ideation deck, without installing packages). It goes to the final
+    step with the full spec above.
+12. **Dropped:** any change to `src/visualization`, the script, Q&A or the numbers; "Exact wind:
+    95%" on slide 5; "Live, offline:"; the "twice" slide form; a clip without step A; "Wi-Fi is
+    off" before step B; "printed from this build" before step D; ×1.82 on stage; presenting from
+    `slidev dev`; participant rounds that only restate the frozen story.
+
 ## Open issues
 
-**Human-only tasks:** the four at the top of this file (A, B, D, C) and the three stage-role
-names. None is done; no name is written. If not done tonight, they are the first task tomorrow.
+**Human-only tasks:** the four at the top of this file (A, B with B0/B11/B12, D, C) and the three
+stage-role names. None is done; no name is written (round 7, 06:03). They are the first task
+tomorrow, before any run-through.
 
-**Agent tasks:**
+**Agent tasks (final step):**
 
 | Issue | Owner |
 | --- | --- |
-| **Build `src/slides/pitch/`** offline-safe from "Pitch deck, slide text"; speaker notes = the final script; `slidev build` or a parse, reported honestly | documenter / final step |
-| Checklist **B0**: online install, build or PDF-export of the deck; with Wi-Fi off open it and switch to `/smog` and back once, record seconds; one results row; PDF location (laptop, USB) | data scout |
-| Checklist: one step-B row for the heard screenshot at stage zoom (`data/blackout/heard-150.png` or similar) | data scout |
-| Slide-text table: slide → on-screen words (≤ about 15) → spoken beat | Ideator A |
-| Stopwatch sheet: row "switch slides ↔ app, seconds" | Ideator A |
-| Number-by-number check of the deck against this ledger, once the deck exists | Ideator B |
-| Exact panel strings at 3a, 3c and the heard VOI line as rendered, if the deck needs them | wind engineer |
+| **Build `src/slides/pitch/`** from "Pitch deck" above: five slides, three backup slides, notes by the Screen column, hash routing, `fonts.provider: none`, pinned versions, `build`/`export`; try the build or say plainly why not | final step (documenter's role) |
+| Decide the 3b fallback wording: J's "made offline on this laptop" is not true of `atis-pitch-260.txt` | final step, with the mentors |
+| If the deck's scripts or output folder differ from B0/B12, align those two checklist lines | data scout |
+| If the deck uses hash routing, remove "never reload a slide URL" from B12; add the `python3 --version` check (or the Vite command) and "PDF opens in Preview" to B0 | data scout |
+| Number check of the built deck against the ledger, slide by slide (B); slide text against A's table (A) | Ideators B and A, if a round runs |
 | DCMR or GGD contact; phones and pager in an outage; NCV | team (open; not for tonight) |
 | Should the m4a in `data/blackout/` stay in the repo if it goes public? | team |
 
-**Stage risks named by the mentors (round 6):**
+**Stage risks named by the mentors (round 7):**
 
-- **No deck.** The proof, the strongest part, is spoken but never shown (J). J will not raise his
-  score without a deck he can click through.
-- **The deck as a blackout dependency** (T): Slidev not installed, `latest` pinned in the
-  ideation package, no checklist step opens slides offline.
-- **Timing:** about 4:20–4:30 at machine pace against 4:15, before cut 1; no human time.
-- The visible change at the radio is about 11-px text in a side panel; the map does not change.
-  Answer: zoom, the two pointing cues, reading the lines aloud.
-- The heard VOI line has not been seen rendered in a browser.
-- Beat 3b's live operator steps are not rehearsed by a person.
+- **No deck** (fifth round): the script has five slide cues and two switches, and none of it
+  exists. J will not move the score without a deck he can click through; T calls it the largest
+  technical risk.
+- **No review round left** to catch errors in the deck (J).
+- **Timing:** 4:20–4:30 at machine pace before two untimed switches, against 4:15; cut 2 likely.
+- **B12's server** may need the network on a Mac without Command Line Tools (T).
+- **PDF export** needs a browser download; until it is done online, the zero-server fallback does
+  not exist (T).
+- The visible change at the radio is small text in a side panel; the map does not change. Answer:
+  zoom, the two pointing cues, reading the lines aloud.
+- The heard VOI line has not been seen rendered in a browser; beat 3b is not rehearsed.
 
 ## Mentors' steering for the next round
 
-Confidence: **Mentor J 0.37, Mentor T 0.34** (from 0.36 / 0.33). Every rubric score flat: J 7, 8,
-7, 8, 6, 7, 6; T 7, 8, 7, 8, 6, 7, 5.
+Confidence: **Mentor J 0.36, Mentor T 0.33** (from 0.37 / 0.34). Every rubric score flat: J 7, 8,
+7, 8, 6, 7, 6; T 7, 8, 7, 8, 6, 7, 5. Both lowered confidence by 0.01 because the clock moved and
+nothing a juror will see has changed.
 
 - **Mentor J:**
-  - The cleanest round so far; the story, the screen and the numbers agree. The gap is the deck
-    (agent) and four human steps (people).
-  - Must fix: build the pitch deck (five slides, transcript fallback, B's backup table, credits,
-    A's script in the notes; built or parsed, or say plainly it is not); a person writes the
-    names; A → B → D → C before any run-through; the 150% heard screenshot in step B; cut 1 now;
-    one typed string; this file's top at the round-6 state.
-  - Ceiling: about 0.5–0.55 with the deck and steps A–D; not above about 0.6 without a real
-    adopter voice.
+  - A disciplined closing round: the story, the slide text, the screen strings and the checklist
+    agree. Missing: the deck (agent) and everything people must do.
+  - Must fix: build the deck (rulings 1–2 applied, notes by Screen column, placeholders labelled,
+    transcript fallback, backup table, credits with PDOK, offline setup, pinned Slidev, build and
+    export scripts as B0/B12 assume; say whether it built); a person writes seven names; A → B →
+    D → C first thing; "Wi-Fi is off" only after B, "printed from this build" only after D, a time
+    only after C; over 4:15 → cut 2.
+  - If another round runs, it is only for checking the deck or copying a person's results.
+  - Ceiling: about 0.5–0.55 with the deck and steps A–D; not above about 0.6 without a real DCMR
+    or GGD voice.
 - **Mentor T:**
-  - Everything from round 5 closed and verified; the software and the numbers are ready to
-    defend, the stage is not.
-  - Must fix: slides offline (`fonts.provider: none`, no remote assets, pinned Slidev, static
-    build or PDF, PDF on laptop and USB, opened with Wi-Fi off in step B, never `slidev dev`);
-    owners first, then A → B → D → C; cut 1 as the default; Q2 in two sentences with 2023 only
-    about the cone; the demo stays on the story hour.
-  - Without step B the line is "served from this laptop's own address".
+  - Every slide number traced to the ledger; `npm test` 91/0 at 06:03.
+  - Must fix: the deck with `routerMode: hash` and exact pins; B12 without a network-dependent
+    server; the PDF exported and opened online; replace the old slide-5 text (done in this file);
+    owners, then A → B → D → C. Until B, "served from this laptop's own address".
+  - Drop: "never reload a slide URL" once hash routing is in; ×1.82 on stage.
 
-Per role: `rounds/round-6/log.md`, "Steering for round 7".
+Per role: `rounds/round-7/log.md`, "Steering for the next step".

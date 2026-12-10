@@ -646,3 +646,74 @@ gap between 0.34 and 0.6 is about two hours of human work".
 
 **People:** write seven names (four step owners, three stage roles), then A → B → D → C. Until
 step B, the line is "served from this laptop's own address", never "Wi-Fi is off".
+
+---
+layout: section
+---
+
+# Round 7
+
+A disciplined closing round: the story, the slide text, the screen strings and the checklist
+agree. The pitch deck still does not exist, and no human step is done. Scores flat; confidence
+−0.01 each, the first fall.
+
+---
+
+# Round 7 · what the participants brought
+
+| Who | Contribution |
+| --- | --- |
+| Ideator A | **Cut 1 taken**; one typed string (`Wind to niner 0 degrees, 4 knots`). **Slide table**: five slides of about 15 words, every number a ledger "yes", every script line mapped to S1–S5 or APP. **Switch row** (slides ↔ app, two boxes) on the stopwatch sheet. Names blank; not timed by a human. |
+| Ideator B | Deck absent, so no number check; one line. **Q2 in two sentences**, 2023 only about the wind cone. |
+| Data scout | Checklist **B0** (online: build the deck to `dist/`, export `slides-export.pdf`, PDF to USB), **B11** (`heard-150.png`), **B12** (Wi-Fi off: deck on 127.0.0.1:4174 ↔ `/smog`, timed); one results row. Nothing filled in. |
+| Wind engineer | **No change**, code frozen; 91 pass. Quoted the three panel strings from source. |
+
+**Human steps: 0 of 4 done, no owner named** (fifth round). **`src/slides/pitch/` does not exist.**
+
+---
+
+# Round 7 · mentors' scores
+
+| Round | Mentor | Prob | Ins | Sol | Proof | Next | Blackout | Demo | Conf |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1a | J / T | 6 / 6 | 5 / 4 | 4 / 4 | 4 / 4 | 2 / 3 | 4 / 4 | 3 / 3 | 0.12 / 0.12 |
+| 1b | J / T | 7 / 6 | 6 / 5 | 5 / 5 | 6 / 6 | 6 / 5 | 5 / 5 | 4 / 3 | 0.20 / 0.20 |
+| 2 | J / T | 7 / 7 | 7 / 6 | 5 / 6 | 7 / 7 | 6 / 5 | 6 / 6 | 4 / 4 | 0.25 / 0.27 |
+| 3 | J / T | 7 / 7 | 8 / 7 | 5 / 5 | 7 / 7 | 6 / 6 | 7 / 7 | 5 / 4 | 0.27 / 0.27 |
+| 4 | J / T | 7 / 7 | 8 / 8 | 6 / 6 | 8 / 7 | 6 / 6 | 7 / 7 | 6 / 5 | 0.33 / 0.30 |
+| 5 | J / T | 7 / 7 | 8 / 8 | 7 / 7 | 8 / 8 | 6 / 6 | 7 / 7 | 6 / 5 | 0.36 / 0.33 |
+| 6 | J / T | 7 / 7 | 8 / 8 | 7 / 7 | 8 / 8 | 6 / 6 | 7 / 7 | 6 / 5 | 0.37 / 0.34 |
+| **7** | **J / T** | **7 / 7** | **8 / 8** | **7 / 7** | **8 / 8** | **6 / 6** | **7 / 7** | **6 / 5** | **0.36 / 0.33** |
+
+Scores flat; confidence down 0.01 each because the clock moved and nothing a juror sees changed.
+T traced every slide number to the ledger and re-ran `npm test` (91/0). J's ceilings: about
+0.5–0.55 with the deck and steps A–D; not above about 0.6 without a real DCMR or GGD voice.
+
+---
+
+# Round 7 · decisions
+
+- **Slide 5:** "Next: a DCMR drill, this winter. One radio sentence about doubles the right calls."
+  The 95% is spoken only (cut 2) and on the backup slide (J).
+- **Slide 3's title:** "The AI refuses twice before it helps." (J). Slide 4 as A wrote it.
+- **Old slide form retired:** "About twice the right calls…" ("twice" ≠ "about doubles", T).
+- **No clip without step A:** 3b pastes `atis-pitch-260.txt`, never "listen" (J). The spoken
+  wording is open: that file is the script, not an offline transcript (documenter).
+- **Deck setup:** `fonts.provider: none`, **`routerMode: hash`**, exact pins, `build` → `dist/`,
+  `export` → `slides-export.pdf`, no remote assets, placeholders labelled (T, J).
+- **B0, B11, B12 adopted**; check `python3` online or use Vite preview; open the PDF online (T).
+- **Pitch deck not built in this step** (fifth slip); full spec in `concept.md`.
+
+---
+
+# Round 7 · steering for the final step
+
+| Who | Next |
+| --- | --- |
+| Final step | **Build `src/slides/pitch/`** from the spec: 5 + 3 slides, notes by Screen column, hash routing, pinned; try the build or say why not; settle the 3b fallback wording |
+| Ideators A, B | Only if a round runs: check the built deck against the table and the ledger |
+| Data scout | Align B0/B12 with the real `package.json`; `python3` check or Vite; drop "never reload" with hash routing |
+| Wind engineer | Frozen; only a step-B defect, with a test |
+
+**People:** write seven names, then A → B → D → C first thing tomorrow. "Wi-Fi is off" only after
+B; "printed from this build" only after D; a time only after C; over 4:15 → cut 2.
