@@ -573,3 +573,76 @@ steps, not by software. J: below about 0.4 until a person runs it offline and th
 
 **Four human tasks, owners still blank:** A clip · B Wi-Fi off with `npm run preview` · D print
 both sheets · C stopwatch ≤ 4:15. Not done tonight → first task tomorrow, with names.
+
+---
+layout: section
+---
+
+# Round 6
+
+The cleanest round: the story, the screen and the numbers agree, and the code is frozen. What is
+left is a pitch deck and four human steps. Scores flat; confidence +0.01.
+
+---
+
+# Round 6 · what the participants brought
+
+| Who | Contribution |
+| --- | --- |
+| Wind engineer | **Heard VOI count hidden**, with a test: "Most valuable missing input: **a fresher wind direction** (last heard 5 min ago)." No more 426 → 562 at the payoff. **91 tests**, svelte-check 0 errors, **`test:slow` 3 of 3**. One sentence on 426 → 562 (different weather sets; which dominates not measured). **`src/visualization` frozen.** |
+| Ideator A | **Script final** (not timed by a human): "about doubles", typed 3b, "top 8", two **▶ POINT + READ** cues, 3a conditional on step B. **Role table** (presenter, laptop driver, sheet holder; blank). **Stopwatch sheet.** Ledger all "yes". **Q&A 12.** Machine read about 4:20–4:30. |
+| Ideator B | No runs. **Backup slide** (6-h row, "paired" line, footer). **Three proof answers** ≤ 15 s: "Is 42% good?", "Why only January 2017?", "What if the radio is wrong?". Five-line handover. |
+| Data scout | **Checklist on one page**: exact typed string and refusal, full `NO_PHONE`, "top 8 shows", clipboard order, zoom and 5 m check. Results: 7 rows "not done, owner ______". Transcript fallback slide and PDOK credit for the deck. |
+
+**Human steps: 0 of 4 done, no owner named** (fourth round). **`src/slides/pitch/` does not exist.**
+
+---
+
+# Round 6 · mentors' scores
+
+| Round | Mentor | Prob | Ins | Sol | Proof | Next | Blackout | Demo | Conf |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1a | J / T | 6 / 6 | 5 / 4 | 4 / 4 | 4 / 4 | 2 / 3 | 4 / 4 | 3 / 3 | 0.12 / 0.12 |
+| 1b | J / T | 7 / 6 | 6 / 5 | 5 / 5 | 6 / 6 | 6 / 5 | 5 / 5 | 4 / 3 | 0.20 / 0.20 |
+| 2 | J / T | 7 / 7 | 7 / 6 | 5 / 6 | 7 / 7 | 6 / 5 | 6 / 6 | 4 / 4 | 0.25 / 0.27 |
+| 3 | J / T | 7 / 7 | 8 / 7 | 5 / 5 | 7 / 7 | 6 / 6 | 7 / 7 | 5 / 4 | 0.27 / 0.27 |
+| 4 | J / T | 7 / 7 | 8 / 8 | 6 / 6 | 8 / 7 | 6 / 6 | 7 / 7 | 6 / 5 | 0.33 / 0.30 |
+| 5 | J / T | 7 / 7 | 8 / 8 | 7 / 7 | 8 / 8 | 6 / 6 | 7 / 7 | 6 / 5 | 0.36 / 0.33 |
+| **6** | **J / T** | **7 / 7** | **8 / 8** | **7 / 7** | **8 / 8** | **6 / 6** | **7 / 7** | **6 / 5** | **0.37 / 0.34** |
+
+Every score flat. Agent work done and verified (both re-ran `npm test`: 91 pass). J: about
+0.5–0.55 with the deck and steps A–D; not above about 0.6 without a real adopter voice. T: "the
+gap between 0.34 and 0.6 is about two hours of human work".
+
+---
+
+# Round 6 · decisions
+
+- **Heard VOI count hidden** (with a test); **code frozen** at `d7e4776`; **the demo stays on the
+  story hour**.
+- **Cut 1 taken now:** "one caller, ninety minutes" out of 3c. Cut 2 (95%) stays the stopwatch's call.
+- **One typed string everywhere:** `Wind to niner 0 degrees, 4 knots`.
+- **Q&A 2, mentors differ in detail.** Working line: "…The wind cone comes from ten years of KNMI
+  and was checked on 2023." Never "holds on 2023" about the results.
+- Q&A 12 stands; B's backup slide and three answers adopted; roles and two pointing cues
+  adopted, **names blank**.
+- **A → B → D → C, owners first**; heard screenshot at 150% in step B; round-5 screenshots are
+  placeholders.
+- **Pitch deck offline-safe** (T): no remote fonts or assets, **pinned** Slidev, static build or
+  PDF (laptop and USB), opened with Wi-Fi off in step B, **never `slidev dev`**.
+- **Pitch deck not built in this step** (fourth slip); its full text and rules are in `concept.md`.
+
+---
+
+# Round 6 · steering for round 7
+
+| Who | Next |
+| --- | --- |
+| Ideator A | Slide-text table (slide → ≤ 15 words → beat); "switch slides ↔ app" row on the stopwatch sheet; nothing else |
+| Ideator B | Check every number on the deck against the ledger; if no deck, one line and stop |
+| Data scout | Checklist B0: install, build or PDF-export the deck; open it with Wi-Fi off and switch to `/smog`; PDF location; heard-150 screenshot row |
+| Wind engineer | Frozen; exact panel strings for the demo slide if needed; act only on a step-B defect |
+| Documenter / final step | **Build `src/slides/pitch/`** offline-safe; script in the notes; build or parse, reported honestly |
+
+**People:** write seven names (four step owners, three stage roles), then A → B → D → C. Until
+step B, the line is "served from this laptop's own address", never "Wi-Fi is off".
