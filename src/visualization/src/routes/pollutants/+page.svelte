@@ -1,5 +1,6 @@
 <script>
 	import { onMount } from 'svelte';
+	import { resolve } from '$app/paths';
 	import * as maplibregl from 'maplibre-gl';
 	import '#lib/maplibre-worker.js'; // so the map also works in the production build
 	import 'maplibre-gl/dist/maplibre-gl.css';
@@ -100,6 +101,14 @@
 		small.style.cssText = 'font-size:0.75rem;color:#444;margin-top:2px';
 		small.textContent = SITE_KINDS[s.type]?.label + '. Yearly mean NOx here from the factories over the threshold: ' + Number(s.c).toFixed(2) + ' µg/m³.';
 		el.append(b, small);
+		// Only Sint Bernardus has a street page (streets within 5 km, shortest vs cleanest route).
+		if (s.name === 'Sint Bernardus') {
+			const a = document.createElement('a');
+			a.href = resolve('/streets');
+			a.textContent = 'Streets and cleanest route to this school →';
+			a.style.cssText = 'display:block;margin-top:6px;font-size:0.8rem;font-weight:600;color:#1565c0';
+			el.append(a);
+		}
 		sitePopup = new maplibregl.Popup({ offset: 10 }).setLngLat([s.lon, s.lat]).setDOMContent(el).addTo(m);
 	}
 
