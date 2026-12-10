@@ -8,8 +8,12 @@
 	// sites with the highest modelled contribution.
 	let { ps, dataset, ondata = (data) => {} } = $props();
 
-	const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-	let compass = $derived(COMPASS[Math.round(ps.direction / 45) % 8]);
+	const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+	const WIND_PRESETS = [
+		{ label: 'WSW', direction: 240 },
+		{ label: 'West', direction: 270 }
+	];
+	let compass = $derived(COMPASS[Math.round(ps.direction / 22.5) % COMPASS.length]);
 	const fmt = (/** @type {number} */ n) => Math.round(n).toLocaleString('en-GB');
 	const conc = (/** @type {number} */ c) => (c >= 10 ? c.toFixed(0) : c >= 1 ? c.toFixed(1) : c.toFixed(2));
 
@@ -42,6 +46,13 @@
 		<span>Wind from <b>{ps.direction}° {compass}</b></span>
 		<input type="range" min="0" max="355" step="5" bind:value={ps.direction} />
 	</label>
+	<div class="wind-presets" role="group" aria-label="Wind direction presets">
+		{#each WIND_PRESETS as { label, direction } (direction)}
+			<button type="button" aria-pressed={ps.direction === direction} onclick={() => (ps.direction = direction)}>
+				{label} {direction}°
+			</button>
+		{/each}
+	</div>
 	<label class="row">
 		<span>Speed at 10 m <b>{ps.speed.toFixed(1)} m/s</b></span>
 		<input type="range" min="1" max="15" step="0.5" bind:value={ps.speed} />
@@ -125,6 +136,8 @@
     .row { display: block; margin-top: 16px; }
     .row span { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 7px; }
     .row input[type='range'], .row select { width: 100%; }
+    .wind-presets { display: flex; gap: 8px; margin-top: 6px; }
+    .wind-presets button[aria-pressed='true'] { background: #245e83; border-color: #245e83; color: white; }
     .row.two { display: flex; align-items: center; gap: 12px; margin: 20px 0; }
     .sectors { display: grid; gap: 4px; padding: 16px 0; margin-top: 14px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
     .sectors label { display: flex; align-items: center; gap: 7px; min-height: 30px; cursor: pointer; }
