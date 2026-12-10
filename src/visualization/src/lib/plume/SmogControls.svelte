@@ -79,7 +79,7 @@
 
 		<div class="clock">
 			<b>{localTime(hour.t)}</b>
-			{#if stagnant}<span class="badge">Stagnant</span>{/if}
+			{#if stagnant && !blackoutOn}<span class="badge">Stagnant</span>{/if}
 		</div>
 		{#if blackoutOn}
 			<!-- Blackout round 4 (Mentors T and J): the replay's real wind, class and lid would give the
@@ -100,7 +100,7 @@
 			<input type="range" min="0" max={n - 1} step="1" bind:value={ps.hour} aria-label="Hour of the episode" />
 		</div>
 
-		{#if before && after}
+		{#snippet timeline()}
 			<svg class="timeline" viewBox="0 0 {W} {H}" role="img" aria-label="Residents above the level per hour" onclick={pick}>
 				{#each episode.hours as h (h.k)}
 					{#if isStagnant(h)}<rect x={h.k * bw} y="0" width={bw + 0.2} height={H - 14} fill="#f6e7d2" />{/if}
@@ -125,6 +125,18 @@
 				<span><i style:background="#4e3496"></i>with action</span>
 				<span><i style:background="#f6e7d2"></i>stagnant</span>
 			</div>
+		{/snippet}
+		{#if before && after}
+			{#if blackoutOn}
+				<!-- Blackout round 5 (both mentors): the timeline is drawn from the replay's real weather, so
+				     its peak and the stagnant shading would give the answer away. Folded while the blackout lasts. -->
+				<details class="truth">
+					<summary>Residents timeline: replay truth, not known to the room</summary>
+					{@render timeline()}
+				</details>
+			{:else}
+				{@render timeline()}
+			{/if}
 		{:else}
 			<div class="progress" role="progressbar" aria-valuenow={Math.round(ps.progress * 100)} aria-valuemin="0" aria-valuemax="100">
 				<i style:width={`${ps.progress * 100}%`}></i>
@@ -295,6 +307,12 @@
 		background: #17324a;
 		color: #fff;
 		cursor: pointer;
+	}
+	.truth summary {
+		cursor: pointer;
+		font-size: 0.8em;
+		color: #b3261e;
+		margin: 0.3rem 0;
 	}
 	.timeline {
 		display: block;

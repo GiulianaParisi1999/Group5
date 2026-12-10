@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { gridConcentration, kgPerYearToGPerS } from './gaussian.js';
 import { sample } from './exposure.js';
 import { TRAVEL_HOURS, unpackEpisode } from './episode.js';
-import { DEFAULT_SHAPE, HEARD_HALF, HEARD_HOUR, fromBase64, heardDirections, heardHalfWidth, planKey, toBase64, LIDS, PERSISTENCE, WEIGHT_SHAPES, callOrder, memberWeights, coneDirections, coneHalfWidth, directionPersistence, envelope, heardSpeeds, persistenceFromStore, plausibleWeather, possibleClasses, classesForElevation, solarElevation } from './ensemble.js';
+import { DEFAULT_SHAPE, HEARD_HALF, HEARD_HOUR, HELD_HOUR, heldHalfWidth, fromBase64, heardDirections, heardHalfWidth, planKey, toBase64, LIDS, PERSISTENCE, WEIGHT_SHAPES, callOrder, memberWeights, coneDirections, coneHalfWidth, directionPersistence, envelope, heardSpeeds, persistenceFromStore, plausibleWeather, possibleClasses, classesForElevation, solarElevation } from './ensemble.js';
 import { LOW_SUN } from './climate.js';
 import { KT, parseAtis } from './atis.js';
 import { resolveWind } from '../windsim/station.js';
@@ -345,4 +345,34 @@ test('the cached demo hour is keyed to exactly the plans /smog builds for held a
 	assert.ok(c.heard.half > 90 && c.heard.half < c.held.half, `${c.heard.half}`);
 	assert.ok(c.heard_r3.half >= HEARD_HALF && c.heard_r3.half <= 22.5, `${c.heard_r3.half}`);
 	assert.equal(c.heard.voi.best, 'direction');
+});
+
+test('held wind (round 5): the list cone is aged to the END of the hour, like the heard one', () => {
+	const possible = /** @type {any[]} */ (['D', 'E', 'F']);
+	assert.equal(HELD_HOUR, 60);
+	// The p95 at the age to the end of the hour: 1 h old → the 2-h p95, 3 h old → between 3 and 6 h.
+	assert.equal(heldHalfWidth(60), coneHalfWidth(120));
+	assert.equal(heldHalfWidth(60), 110);
+	assert.equal(heldHalfWidth(120), 120);
+	assert.ok(Math.abs(heldHalfWidth(180) - 380 / 3) < 1e-9);
+	assert.equal(heldHalfWidth(0), 0); // a reading of this hour is the hour's own
+	assert.equal(heldHalfWidth(60, PERSISTENCE, 0), coneHalfWidth(60)); // the round-4 cone, for checks
+	const at = (/** @type {number} */ ageMin, heldHour = HELD_HOUR) => plausibleWeather({ wind: { direction: 80, u10: 3, ageMin }, stability: 'E', mix: 200, possible }, { heldHour });
+	// Never narrower than the round-4 cone, and still growing with age.
+	for (const age of [1, 60, 120, 180, 360, 1440]) assert.ok(subset(at(age, 0).members, at(age).members), `round-4 cone inside at ${age} min`);
+	const ages = [1, 30, 60, 120, 180, 360, 720, 1440];
+	for (let i = 1; i < ages.length; i++) assert.ok(subset(at(ages[i - 1]).members, at(ages[i]).members), `${ages[i - 1]} → ${ages[i]} min`);
+	// On the 10° grid the fix adds directions at 1 h (19 → 23) and 2 h (23 → 25) and none from 3 h
+	// on (126.7° vs 120° holds the same 25 directions): the story hour's held plan is unchanged.
+	assert.equal(at(60).directions.length, 23);
+	assert.equal(at(60, 0).directions.length, 19);
+	assert.equal(at(120).directions.length, 25);
+	assert.deepEqual(at(180).directions, at(180, 0).directions);
+	// A turn of 110° within the hour after a 1-h-old reading (80° → 190°): the round-4 cone (±90°)
+	// missed the site downwind of it, the end-of-hour cone (±110°) warns it.
+	const truth = { u10: 3, direction: 190, stability: /** @type {any} */ ('E'), mix: 200 };
+	const north = 1; // the ring site at 10°, 2 km downwind of a 190° wind
+	assert.ok(envelope({ sources: stack, grid, members: [truth], points: ring, level: 5 }).votes[north] > 0);
+	assert.equal(envelope({ sources: stack, grid, members: at(60, 0).members, points: ring, level: 5 }).votes[north], 0);
+	assert.ok(envelope({ sources: stack, grid, members: at(60).members, points: ring, level: 5 }).votes[north] > 0);
 });

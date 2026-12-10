@@ -40,7 +40,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { gridConcentration, kgPerYearToGPerS } from '../src/lib/plume/gaussian.js';
 import { sample } from '../src/lib/plume/exposure.js';
 import { TRAVEL_HOURS, unpackEpisode } from '../src/lib/plume/episode.js';
-import { DEFAULT_SHAPE, WEIGHT_SHAPES, angleBetween, describe, envelope, memberWeights, planKey, plausibleWeather, possibleClasses, toBase64 } from '../src/lib/plume/ensemble.js';
+import { DEFAULT_SHAPE, WEIGHT_SHAPES, angleBetween, callOrder, describe, envelope, memberWeights, planKey, plausibleWeather, possibleClasses, toBase64 } from '../src/lib/plume/ensemble.js';
 import { valueOfInformation } from '../src/lib/plume/voi.js';
 import { KT, parseAtis } from '../src/lib/plume/atis.js';
 
@@ -106,10 +106,8 @@ for (const c of cases) {
 		plan.members.forEach((_, m) => {
 			if (w[m]) for (let i = 0; i < sites.length; i++) if (on(m, i)) score[i] += w[m];
 		});
-		const order = sites
-			.map((/** @type {any} */ x) => x.i)
-			.filter((/** @type {number} */ i) => votes[i] > 0)
-			.sort((/** @type {number} */ a, /** @type {number} */ b) => score[b] - score[a] || peak[b] - peak[a] || a - b);
+		// Round 5 (Mentor T): the app's own call order (ensemble.js callOrder), not a sort of its own.
+		const order = callOrder({ votes, peak, score }, true).filter((i) => votes[i] > 0);
 		const top = order.slice(0, N);
 		orders[shape] = {
 			rightOf30: top.filter((i) => truthSet.has(i)).length,

@@ -12,7 +12,9 @@
 # <name>.run.txt (tools, times, exit codes). Needs: ffmpeg, whisper-cli and the model
 # ~/.cache/whisper/ggml-large-v3-turbo.bin, all on disk before the blackout. No step uses the
 # network; `run` proves it with sandbox-exec (macOS), which denies all outbound IP traffic.
-# Label on stage: "read by a team member, not a real broadcast". Data scout, blackout round 3.
+# run also puts the transcript on the macOS clipboard (pbcopy, local, no network), so the operator
+# pastes it into the panel with one ⌘V. Set ATIS_NOCOPY=1 to skip that.
+# Label on stage: "read by a team member, not a real broadcast". Data scout, blackout round 3 (pbcopy: round 5).
 set -eu
 MODEL="${WHISPER_MODEL:-$HOME/.cache/whisper/ggml-large-v3-turbo.bin}"
 DEFAULT=data/blackout/atis-pitch-260-teammate.m4a
@@ -50,9 +52,13 @@ run)
 	cat "$log"
 	echo "--- transcript"; cat "$base.transcript.txt"; echo
 	echo "--- wind"; cat "$base.wind.json"
+	if [ -z "${ATIS_NOCOPY:-}" ] && command -v pbcopy >/dev/null 2>&1; then
+		tr -s ' \n' ' ' < "$base.transcript.txt" | sed 's/^ //; s/ $//' | pbcopy
+		echo "--- transcript copied to the clipboard: click the transcript box in /smog and press ⌘V"
+	fi
 	;;
 *)
-	sed -n '2,15p' "$0"
+	sed -n '2,17p' "$0"
 	exit 1
 	;;
 esac

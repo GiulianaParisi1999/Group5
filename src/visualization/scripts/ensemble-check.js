@@ -33,7 +33,7 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { gridConcentration, kgPerYearToGPerS } from '../src/lib/plume/gaussian.js';
 import { sample } from '../src/lib/plume/exposure.js';
 import { TRAVEL_HOURS, isStagnant, unpackEpisode } from '../src/lib/plume/episode.js';
-import { PERSISTENCE, callOrder, envelope, directionPersistence, memberWeights, plausibleWeather, possibleClasses } from '../src/lib/plume/ensemble.js';
+import { PERSISTENCE, callOrder, heldHalfWidth, envelope, directionPersistence, memberWeights, plausibleWeather, possibleClasses } from '../src/lib/plume/ensemble.js';
 import { KT } from '../src/lib/plume/atis.js';
 
 const d = JSON.parse(readFileSync(new URL('../static/plume/rotterdam.json', import.meta.url), 'utf8'));
@@ -58,7 +58,7 @@ for (const [pollutant, level] of runs) {
 	/**
 	 * @param {string} name
 	 * @param {(h: any, k: number) => import('../src/lib/plume/ensemble.js').Knowledge | null} know
-	 * @param {{ persistence?: [number, number][], step?: number, heardHour?: number }} [opts]
+	 * @param {{ persistence?: [number, number][], step?: number, heardHour?: number, heldHour?: number }} [opts]
 	 */
 	const run = (name, know, opts) => {
 		if (process.env.ONLY && !new RegExp(process.env.ONLY).test(name)) return;
@@ -138,15 +138,15 @@ for (const [pollutant, level] of runs) {
 	if (process.env.OLD) variants.push(['episode p95 (in-sample)', directionPersistence(ep.hours, 0.95)]);
 	for (const [label, persistence] of variants) {
 		for (const n of [1, 3, 6]) {
-			run(
-				`wind, silent ${n} h, cone ${label} ±${persistence.find((r) => r[0] === n * 60)?.[1]}°`,
-				(h, k) => {
-					if (k < n) return null;
-					const last = ep.hours[k - n];
-					return { wind: { direction: last.direction, u10: last.u10, calm: last.calm, ageMin: n * 60 }, stability: h.stability, mix: h.mix, possible: possible(h) };
-				},
-				{ persistence }
-			);
+			/** @type {(h: any, k: number) => any} */
+			const held = (h, k) => {
+				if (k < n) return null;
+				const last = ep.hours[k - n];
+				return { wind: { direction: last.direction, u10: last.u10, calm: last.calm, ageMin: n * 60 }, stability: h.stability, mix: h.mix, possible: possible(h) };
+			};
+			// Round 5: the held cone is aged to the END of the hour (heldHalfWidth), as the heard one.
+			run(`wind, silent ${n} h, cone ${label} ±${heldHalfWidth(n * 60, persistence).toFixed(1)}° (end of hour)`, held, { persistence });
+			run(`wind, silent ${n} h, round-4 cone ${label} ±${heldHalfWidth(n * 60, persistence, 0).toFixed(1)}° (start of hour)`, held, { persistence, heldHour: 0 });
 		}
 	}
 	// The heard wind (ensemble.js HEARD_HALF): the hour's own wind as the ATIS would say it (the

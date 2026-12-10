@@ -245,6 +245,22 @@ export const HEARD_HOUR = 60;
 export const heardHalfWidth = (ageMin, table = PERSISTENCE, hourMin = HEARD_HOUR) => Math.max(HEARD_HALF, coneHalfWidth(Math.max(0, ageMin) + hourMin, table));
 
 /**
+ * The HELD reading's list cone (blackout round 5, Mentor T, the same fix as the heard cone in round
+ * 4): a station reading `ageMin` old at the START of the triaged hour is used for the whole hour,
+ * and the hour's truth can be as late as its end. So the cone is the p95 at ageMin + HELD_HOUR.
+ * Before round 5 it was coneHalfWidth(ageMin), and with the class and lid known the held wind alone
+ * missed 20 / 40 / 17 of about 10,700 true NOx site-hours at 1 / 3 / 6 h (rounds/round-4,
+ * wind-engineer.md, "What I would do next"). A reading of this hour (ageMin 0) is the hour's own:
+ * no cone.
+ */
+export const HELD_HOUR = 60;
+/**
+ * @param {number} ageMin age of the last station reading at the start of the triaged hour
+ * @param {[number, number][]} [table] @param {number} [hourMin] default HELD_HOUR; 0 gives the round-4 held cone
+ */
+export const heldHalfWidth = (ageMin, table = PERSISTENCE, hourMin = HELD_HOUR) => (ageMin > 0 ? coneHalfWidth(ageMin + hourMin, table) : 0);
+
+/**
  * Directions of a heard cone: every HEARD_STEP within ±HEARD_FINE of `center`, every
  * DIRECTION_STEP beyond, out to ±half. Always contains `center` and the coarse grid through it.
  * @param {number} center @param {number} half
@@ -285,13 +301,14 @@ export function heardSpeeds(u, ageMin) {
  * The plausible weather for what is known: the sets per input and every combination. A held
  * reading (age > 0) spans the cone for its age and heldSpeeds; a calm reading or none spans every direction.
  * @param {Knowledge} k
- * @param {{ persistence?: [number, number][], step?: number, heardHour?: number }} [o] for checks: another
- *   cone table or grid; heardHour 0 gives the round-3 heard cone (broadcast age only), for reconciliation
+ * @param {{ persistence?: [number, number][], step?: number, heardHour?: number, heldHour?: number }} [o] for checks: another
+ *   cone table or grid; heardHour 0 gives the round-3 heard cone (broadcast age only), heldHour 0 the
+ *   round-4 held cone (reading's age only), for reconciliation
  */
-export function plausibleWeather(k, { persistence = PERSISTENCE, step = DIRECTION_STEP, heardHour = HEARD_HOUR } = {}) {
+export function plausibleWeather(k, { persistence = PERSISTENCE, step = DIRECTION_STEP, heardHour = HEARD_HOUR, heldHour = HELD_HOUR } = {}) {
 	const w = k.wind;
 	const heard = !!w?.heard && !w.calm;
-	const half = !w || w.calm ? 180 : heard ? heardHalfWidth(w.ageMin, persistence, heardHour) : coneHalfWidth(w.ageMin, persistence);
+	const half = !w || w.calm ? 180 : heard ? heardHalfWidth(w.ageMin, persistence, heardHour) : heldHalfWidth(w.ageMin, persistence, heldHour);
 	const directions = heard ? heardDirections(/** @type {number} */ (w?.direction), half) : coneDirections(!w || w.calm ? 0 : w.direction, half, step);
 	const speeds = !w ? [...UNKNOWN_SPEEDS] : heard ? heardSpeeds(w.u10, w.ageMin) : w.ageMin > 0 ? heldSpeeds(w.u10) : [w.u10];
 	const classes = k.stability ? [k.stability] : [...k.possible];

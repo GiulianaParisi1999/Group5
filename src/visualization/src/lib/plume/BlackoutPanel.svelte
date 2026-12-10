@@ -2,7 +2,8 @@
 	import { localTime } from './episode.js';
 	import { SITE_TYPES } from './regional.js';
 	import { formatAge } from '../windsim/station.js';
-	import { parseAtis } from './atis.js';
+	import { parseAtis, refusal } from './atis.js';
+	import { NO_PHONE, heardLine } from './panel-text.js';
 	import { valueOfInformation } from './voi.js';
 
 	// Blackout block of the smog panel: "inputs go silent now", then for the hour shown what the
@@ -179,9 +180,7 @@
 					<label><input type="number" min="0" max="60" step="1" bind:value={ktIn} /> kt</label>
 				</div>
 				{#if parsed && parsed.dirDeg === null}
-					<p class="small warn">
-						{parsed.calm ? 'Calm heard: no direction, the cone stays open.' : parsed.variable ? 'Variable wind heard: no direction, the cone stays open.' : 'No wind found in the text. Type it, or the page keeps the held reading.'}
-					</p>
+					<p class="small warn">{refusal(parsed)}</p>
 				{:else if parsed}
 					<p class="small">Read: “{parsed.heard}”. Check it against what you heard, then confirm.</p>
 				{/if}
@@ -216,15 +215,22 @@
 						.map(([t, k]) => `${k} ${(SITE_TYPES[t]?.plural ?? t).toLowerCase()}`)
 						.join(', ')}.
 				</p>
-				{#if ps.heard && silentCount !== null}
-					<p class="shrink">Heard wind: <b>{fmt(silentCount)} → {fmt(result.sites.length)}</b> sites.</p>
+				{#if ps.heard && silentCount !== null && blackout.heard}
+					<p class="shrink">{heardLine(silentCount, result.sites.length, blackout.heard.direction)}</p>
 				{/if}
 				{#if result.missed !== null && !episode.forecast}
-					<p class="check" class:bad={result.missed > 0}>
+					<!-- Blackout round 5: the room does not know the replay's truth, so the check is folded. -->
+					<details class="check" class:bad={result.missed > 0}>
+						<summary>Replay truth: not known to the room</summary>
 						Check against the replay's real inputs (not known in a real blackout): they warn {fmt(truthWarned.length)} sites;
 						{result.missed === 0 ? 'all are in the blackout list.' : `${result.missed} are missing from the blackout list.`}
-					</p>
+					</details>
 				{/if}
+				{#if !canPhone}
+					<!-- Blackout round 5: without a direction the page refuses to rank: no top 8 when held or silent. -->
+					<p class="nophone">{NO_PHONE}</p>
+					<p class="small">The map shows the highest value of all the plausible weathers.</p>
+				{:else}
 				<ol class="list">
 					{#each result.sites.slice(0, 8) as s (s.k)}
 						<li>
@@ -236,6 +242,7 @@
 				</ol>
 				<p class="small">Call order: by the share of plausible weathers that reach the site, then by the highest value.
 					{#if result.weighted}With a heard wind the weathers are weighted by how far their direction is from the heard one (a triangle falling to 0 at 30°: <b>assumed</b>, not measured); the list itself still holds every site any of them reaches.{/if} The map shows the highest value of all of them.</p>
+				{/if}
 				<div class="print">
 					<button onclick={() => printSheet('broadcast')}>Print broadcast page (by wijk)</button>
 					<button onclick={() => printSheet('phone')} disabled={!canPhone} title={canPhone ? '' : 'Needs a heard or measured wind: without a direction the order is no better than the list'}>Print phone page ({PHONE})</button>
@@ -500,6 +507,21 @@
 	.check.bad {
 		background: #fdecea;
 		color: #b3261e;
+	}
+	.check summary {
+		cursor: pointer;
+		font-size: 0.85em;
+	}
+	.check:not([open]) {
+		background: #f1f1f1;
+		color: #555;
+	}
+	.nophone {
+		margin: 0.3rem 0;
+		padding: 0.25rem 0.4rem;
+		border-radius: 4px;
+		background: #fff4e5;
+		color: #6b3d00;
 	}
 	.list {
 		margin: 0.2rem 0;

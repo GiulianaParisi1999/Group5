@@ -48,7 +48,9 @@ export function parseAtis(text, opts = {}) {
 		gustKt: /** @type {number | null} */ (null),
 		speedMs: /** @type {number | null} */ (null),
 		gustMs: /** @type {number | null} */ (null),
-		heard: /** @type {string | null} */ (null)
+		heard: /** @type {string | null} */ (null),
+		/** Blackout round 5: the words heard where a direction should be, when they are not one ("to 90"). */
+		dirUnclear: /** @type {string | null} */ (null)
 	};
 	const info = s.match(/information ([a-z]+)/);
 	if (info) out.info = info[1];
@@ -75,6 +77,10 @@ export function parseAtis(text, opts = {}) {
 	const spd = p.match(/\b(\d{1,3}) knots\b/);
 	const gust = p.match(/(?:gusting|gusts?|maximum)(?: to)? (\d{1,3})(?: knots)?/);
 	if (dir && validDirection(dir[1]) && !(between && dir.index !== undefined && between.index !== undefined && dir.index > between.index)) out.dirDeg = toTrue(Number(dir[1]));
+	if (out.dirDeg === null && !vrb) {
+		const bad = p.match(/((?:[a-z]+ )?\d+) degrees\b/);
+		if (bad) out.dirUnclear = bad[1];
+	}
 	if (vrb) out.variable = true;
 	if (between && validDirection(between[1]) && validDirection(between[2])) {
 		out.dirFromDeg = toTrue(Number(between[1]));
@@ -90,4 +96,18 @@ export function parseAtis(text, opts = {}) {
 		out.gustMs = +(out.gustKt * KT).toFixed(1);
 	}
 	return out;
+}
+
+/**
+ * Blackout round 5: why the panel uses no direction from a parsed transcript, in one line for the
+ * operator. Null when a direction was read.
+ * @param {ReturnType<typeof parseAtis>} parsed
+ */
+export function refusal(parsed) {
+	if (parsed.dirDeg !== null) return null;
+	if (parsed.calm) return 'Calm heard: no direction, the cone stays open.';
+	if (parsed.variable) return 'Variable wind heard: no direction, the cone stays open.';
+	if (parsed.dirUnclear) return `Direction unclear (heard '${parsed.dirUnclear}'): not used. Type it or listen again.`;
+	if (parsed.heard) return `No direction in '${parsed.heard}': not used. Type it or listen again.`;
+	return 'No wind found in the text. Type it, or the page keeps the held reading.';
 }

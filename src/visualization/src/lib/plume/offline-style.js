@@ -8,6 +8,12 @@
 // Without the wijk file the style is a plain background, so the map still draws the model layers.
 
 /** Land, water and outline colours, close to the OpenFreeMap positron look the app had. */
+/**
+ * The CC BY 4.0 credit for the wijk outlines (blackout round 5; licence checked by the data scout on
+ * PDOK's OGC API page, round 4). MapLibre's default attribution control shows it on the map.
+ */
+export const WIJKEN_ATTRIBUTION = 'Wijkgrenzen: CBS Wijk- en Buurtkaart 2024 (CBS; gemeentegrens Kadaster BRK), via PDOK, CC BY 4.0. Vereenvoudigd door Group 5.';
+
 export const OFFLINE_COLOURS = { background: '#e9edf1', land: '#f7f6f3', water: '#cfdfec', outline: '#8a96a3' };
 
 /**
@@ -24,7 +30,7 @@ export function offlineStyle(wijken) {
 		layers: [{ id: 'bg', type: 'background', paint: { 'background-color': OFFLINE_COLOURS.background } }]
 	};
 	if (!wijken) return style;
-	style.sources.wijken = { type: 'geojson', data: wijken };
+	style.sources.wijken = { type: 'geojson', data: wijken, attribution: WIJKEN_ATTRIBUTION };
 	style.layers.push(
 		{
 			id: 'wijk-fill',

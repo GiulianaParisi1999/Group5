@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { networkUrls, offlineStyle } from './offline-style.js';
+import { WIJKEN_ATTRIBUTION, networkUrls, offlineStyle } from './offline-style.js';
 
 const wijken = JSON.parse(readFileSync(new URL('../../../../../data/blackout/cbs-wijken-2024.geojson', import.meta.url), 'utf8'));
 
@@ -28,4 +28,10 @@ test('offline style: the wijk outlines are inline GeoJSON polygons inside the mo
 		style.layers.map((l) => l.id),
 		['bg', 'wijk-fill', 'wijk-line']
 	);
+});
+
+test('offline style (round 5): the wijk source carries the PDOK CC BY 4.0 credit', () => {
+	const src = /** @type {any} */ (offlineStyle(wijken).sources.wijken);
+	assert.equal(src.attribution, WIJKEN_ATTRIBUTION);
+	assert.match(src.attribution, /CBS Wijk- en Buurtkaart 2024.*PDOK, CC BY 4\.0\. Vereenvoudigd door Group 5\./);
 });

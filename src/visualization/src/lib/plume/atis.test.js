@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { KT, parseAtis, validDirection } from './atis.js';
+import { KT, parseAtis, refusal, validDirection } from './atis.js';
 
 // The examples of scripts/atis-parse.js, which now imports this module.
 test('ATIS: the demo clip as whisper wrote it, clean and with radio noise', () => {
@@ -66,4 +66,14 @@ test('ATIS: a direction is three digits ending in 0, 010–360; a gust only abov
 	assert.equal(parseAtis('wind 260 degrees 12 knots gusting 22 knots').gustKt, 22);
 	assert.equal(parseAtis('wind 260 degrees 12 knots gusting 12 knots').gustKt, null);
 	assert.equal(parseAtis('wind 260 degrees 12 knots gusting to 2 knots').gustKt, null);
+});
+
+test('ATIS refusal (round 5): "to niner 0" gives the stage message, a good wind gives none', () => {
+	const r = refusal(parseAtis('Wind to niner 0 degrees, 4 knots'));
+	assert.equal(r, "Direction unclear (heard 'to 90'): not used. Type it or listen again.");
+	assert.equal(refusal(parseAtis(CASES[3].whisper))?.startsWith('Direction unclear'), true);
+	assert.equal(refusal(parseAtis('Wind 260 degrees. 4 knots')), null);
+	assert.equal(refusal(parseAtis('wind calm')), 'Calm heard: no direction, the cone stays open.');
+	assert.equal(refusal(parseAtis('wind variable 3 knots')), 'Variable wind heard: no direction, the cone stays open.');
+	assert.equal(refusal(parseAtis('visibility 3000 meters')), 'No wind found in the text. Type it, or the page keeps the held reading.');
 });
