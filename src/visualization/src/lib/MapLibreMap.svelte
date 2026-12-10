@@ -11,6 +11,11 @@
 	/** @type {[[number, number], [number, number]]} */
 	const ROTTERDAM_BOUNDS = [[4.08, 51.85], [4.61, 52.01]];
 
+	// The 3D Tiles (buildings, trees) only load and draw from neighbourhood scale on, where a
+	// screen shows 1–2 km. Zoomed further out they would fetch and draw the whole city.
+	const MIN_3D_ZOOM = 15;
+	let near = $state(false); // zoomed in to MIN_3D_ZOOM or closer
+
 	/** @type {HTMLDivElement} */
 	let container; // the <div> the map draws into
 	let map = /** @type {maplibregl.Map | null} */ ($state(null)); // set once the map and its style have loaded
@@ -71,6 +76,10 @@
 		m.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
 		m.addControl(new maplibregl.ScaleControl(), 'bottom-left');
 
+		const onZoom = () => (near = m.getZoom() >= MIN_3D_ZOOM);
+		m.on('zoom', onZoom);
+		onZoom();
+
 		m.on('load', () => {
 			// Everything we add goes under the basemap's labels, so street names stay on top.
 			const underLabels = m.getStyle().layers.find((l) => l.type === 'symbol')?.id;
@@ -117,12 +126,18 @@
 		show('building', !layers.buildings3d.visible); // the basemap's flat footprints
 	});
 
-	// The 3D Tiles layers. A tileset is only fetched once its layer is first switched on;
-	// after that `visible` hides it without throwing the loaded tiles away.
+	// The 3D Tiles layers. A tileset is only fetched once its layer is first switched on and the
+	// map is zoomed in to MIN_3D_ZOOM; after that `visible` hides it without throwing the loaded
+	// tiles away. Zooming out below MIN_3D_ZOOM removes the layers, so nothing loads or draws.
 	/** @type {Set<string>} */
 	const started = new Set();
 	$effect(() => {
 		if (!overlay) return;
+		if (!near) {
+			started.clear();
+			overlay.setProps({ layers: [] });
+			return;
+		}
 		const deckLayers = Object.entries(TILESETS)
 			.filter(([id]) => layers[/** @type {keyof typeof layers} */ (id)].visible || started.has(id))
 			.map(([id, t]) => {
@@ -145,10 +160,28 @@
 </script>
 
 <div class="map" bind:this={container}></div>
+{#if map && !near && Object.keys(TILESETS).some((id) => layers[/** @type {keyof typeof layers} */ (id)]?.visible)}
+	<div class="hint">Zoom in to neighbourhood level to see the 3D buildings and trees</div>
+{/if}
 
 <style>
 	.map {
 		width: 100%;
 		height: 100%;
+	}
+	.hint {
+		position: absolute;
+		bottom: 36px;
+		left: 50%;
+		transform: translateX(-50%);
+		z-index: 3;
+		padding: 0.35rem 0.8rem;
+		background: rgba(255, 255, 255, 0.92);
+		border: 1px solid var(--line, #ccc);
+		border-radius: 4px;
+		box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+		font-size: 0.8rem;
+		font-weight: 600;
+		pointer-events: none;
 	}
 </style>
