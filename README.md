@@ -1,90 +1,106 @@
-# Citywide Air and Tree Triage
+# Rotterdam Wind & Air Workspace
 
-Start at the [project context](docs/index.md) for the Rotterdam and Amsterdam specification, implementation plan, and diagrams. The citywide workflow is planned. The launch and rebuild instructions below are for the existing offline Afrikaanderplein demo.
+**4TU Hackathon · Group 05**
 
-**Open [the offline 3D city viewer](data/pilot/viewer.html)** in a current browser. The viewer uses [CityJSON Ninja’s rendering library](https://github.com/cityjson/cityjson-threejs-loader) and real 3DBAG geometry for the 500 × 500 m Afrikaanderwijk pilot. Drag to orbit, scroll to zoom, and use **Objects** to search, expand buildings into parts, or inspect the detailed **LoD2.2** roofs. Switch to **Planting sites** or **Evidence** to show the ground map with the scenarios or evidence layers.
+An interactive map of Rotterdam and its port that shows where industrial pollution goes with the wind, who lives and spends time in its path, and which factories report emissions above EU thresholds. It is a screening tool for municipal planners, zoning officers and residents: it helps decide where to look closer, not what the air quality is.
 
-The [offline 2D briefing](data/pilot/briefing.html) has the same budgets, ranked sites and ground evidence. Backup: [baseline snapshot](data/pilot/baseline.png) and [20-tree snapshot](data/pilot/proposal.png).
+Everything is on **one map**. Each topic is a layer you can show together with the others, or on its own to see one thing at a time.
 
-### Five-minute walkthrough
+## What you can see
 
-1. **0:00–1:15:** Orbit the 3D model, then open **Planting sites** on **Baseline** to point out Afrikaanderplein on the ground map. Open **Evidence** and switch from low green cover to annual NO₂. The KNMI air temperature is a single station observation; the NO₂ layer is modelled annual background on 1 km cells.
-2. **1:15–2:45:** Open **Planting sites**, switch from 10 to 20 trees, and select one site from the list or map. Show how exclusions and spacing narrow the field. The area metric is illustrated crown coverage, with existing canopy unassessed.
-3. **2:45–3:45:** Show the [SimStadt reference case](data/pilot/scenario.md). It found lower cooling and higher heating demand for its own planting scenario, separately from this recommendation map.
-4. **3:45–4:30:** Explain what the planner would check next: utilities, soil, permission and roadside ventilation. Hold the final 30 seconds for questions.
+| Layer | What it shows | Measured or modelled |
+| --- | --- | --- |
+| **Industrial plumes** | Where reported stack emissions (NOx, PM10 and others) spread in a chosen wind, with the residents, schools, day nurseries, hospitals and care homes in the plume. Public places such as Het Park, Weena and Kunsthal are labelled with their modelled value. | **Modelled**: a Gaussian plume screening model on the reported 2024 emissions |
+| **Wind & temperature** | Animated wind trails and the temperature difference across the area | HARMONIE forecast (live) or an illustrative saved field |
+| **CO₂ / NO₂ emissions** | Yearly CO₂ and NOx per facility, 1990 to 2024, as circles sized by the tonnes reported | **Reported** to the Emissieregistratie (Dutch PRTR) |
+| **Industrial areas** | Industrial land in red, and the outline of Rotterdam with the 2 km band around it | OpenStreetMap, CBS districts |
+| **Factories** | Factories and plants as pins by sector, with search | Emissieregistratie and OpenStreetMap |
+| **Evaluation of pollutants** | Factories whose CO₂ or NOx release is over, or near, the EU reporting threshold, marked with a danger icon | Reported values against E-PRTR Annex II thresholds |
+| **3D city** | Buildings and trees in 3D | 3D Rotterdam, 3DBAG |
 
-See the [pilot sources](data/pilot/sources.md), [original pilot specification](Specs.md) and [first-build plan](.scratch/air-heat-triage/plan.md).
+With **Live APIs** switched on, the map also shows hourly NO₂, PM₂.₅ and PM₁₀ from Luchtmeetnet stations and starts the plume from the current forecast wind. **Saved datasets** keep every scenario repeatable without any live request.
 
-The automated ranking is a transparent search: it favours each tree's additional crown area and locations with low surrounding green cover, subject to known exclusions and minimum spacing. You can trace every recommendation to a score and the remaining field checks.
+### How to use it
 
-### Regenerate the demo
+- Turn layers on and off with their switches. **Only** shows that layer alone.
+- Open a layer's arrow for its own settings: wind direction and speed, pollutant, sectors, gas and year, building sets.
+- **Zoom to** jumps to Rijnmond, Waalhaven & Pernis, Spaanse Polder, IJsselmonde & Rivium, or the city centre in 3D.
+- The address bar keeps your selection (for example `/?layers=emissions,factories`), so a view can be shared as a link.
+- **Open the 3D plume viewer**, linked from the CO₂ / NO₂ layer, shows one facility's modelled plume as a 3D cloud over the city.
 
-From the project directory with Python 3.12 and `uv` available in PowerShell:
+## Run it
+
+You need [Node.js](https://nodejs.org) 20.19 or later, and internet access for the basemap tiles.
 
 ```powershell
-uv run --python 3.12 --no-project --with-requirements src/requirements.txt python src/rank_trees.py --input data/pilot/pilot.gpkg --output data/pilot/proposed_trees.csv
-uv run --python 3.12 --no-project --with-requirements src/requirements.txt python src/render_demo.py --input data/pilot/pilot.gpkg --sites data/pilot/proposed_trees.csv --evidence data/pilot/evidence.json --output data/pilot/briefing.html --link-viewer
+cd src/visualization
+npm ci
+npm run dev
 ```
 
-To regenerate the 3D viewer from the checked-in model, also install Node.js 18 or later and npm. The three commands below are for rebuilding; presenting only requires opening `data/pilot/viewer.html` in a WebGL 2 browser.
+Then open <http://localhost:5173>. With **Saved datasets**, this is all you need.
+
+### Live data (optional)
+
+**Live APIs** needs the Python backend. From the repository root, with Python 3.12 and [uv](https://docs.astral.sh/uv/):
 
 ```powershell
-npm.cmd --prefix src/viewer ci
-npm.cmd --prefix src/viewer run build
-uv run --python 3.12 --no-project --with-requirements src/requirements.txt python -m src.render_viewer --input data/pilot/pilot.gpkg --sites data/pilot/proposed_trees.csv --evidence data/pilot/evidence.json --model data/pilot/buildings.city.json.gz --output data/pilot/viewer.html
+uv run --no-project --with fastapi --with httpx --with numpy --with scipy --with shapely --with uvicorn python -m uvicorn src.api.app:app --host 127.0.0.1 --port 8000
 ```
 
-In QGIS, add the GeoPackage layers from `data/pilot/pilot.gpkg`. Import `proposed_trees.csv` as delimited text, with X `x_rd`, Y `y_rd` and geometry CRS `EPSG:28992`. Use the numeric `rank` field to filter the first ten rows. `data/pilot/no2.tif` retains the 1 km source grid. A native QGIS project and a new SimStadt run are not part of this preview.
+The website's development server forwards `/api` requests to port 8000. To use another address, set `WINDSIM_API_URL` before `npm run dev`. The backend also offers checks for compliance alerts (`/api/compliance/alerts`), factory siting (`/api/siting/check`) and exposure advice (`/api/exposure/advisory`). See [src/visualization/README.md](src/visualization/README.md) for details.
 
----
+### Build and test
 
-## Hackathon template
+```powershell
+cd src/visualization
+npm test          # unit tests
+npm run build     # static site in build/
+```
 
-A starting point for a team hackathon project with people and coding agents, with the [agent-harness](https://github.com/luca-bettermann/agent-harness) skills installed and set up. hello
+Python tests: `uv run --no-project --with-requirements src/requirements.txt pytest src/tests`.
 
-## How it works
+## Data sources
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/environment-dark.svg">
-  <img alt="Instructions sit above Knowledge, Tasks and Code and instruct each of them; retro loops on Instructions. Knowledge and Tasks connect by scope and promote, Tasks and Code by implement and close; verify loops on Code." src=".github/environment-light.svg">
-</picture>
+| Data | Source | Licence or terms |
+| --- | --- | --- |
+| Industrial emissions per facility | [Emissieregistratie](https://www.emissieregistratie.nl) (Dutch PRTR) | Open data |
+| EU reporting thresholds | [E-PRTR Regulation (EC) 166/2006](https://eur-lex.europa.eu/eli/reg/2006/166/oj), Annex II | EU law |
+| Population (100 m squares) | CBS | Open data |
+| Schools, day nurseries, hospitals, care homes, industrial land | OpenStreetMap | ODbL |
+| Wind and temperature forecast | KNMI HARMONIE via [Open-Meteo](https://open-meteo.com) | CC BY 4.0 |
+| Air-quality observations | [Luchtmeetnet](https://www.luchtmeetnet.nl) | Open data |
+| 3D buildings and trees | [3D Rotterdam](https://www.rotterdam.nl/werken-leren/3d/), Gemeente Rotterdam | Public domain |
+| 3D buildings (LoD2.2) | [3DBAG](https://3dbag.nl), TU Delft | CC BY 4.0 |
+| Basemap | [OpenFreeMap](https://openfreemap.org), OpenStreetMap | ODbL |
 
-Each arrow is a skill you call in your agent:
+## Limits
 
-| Call | What it does |
+- The plume is a **screening model** of reported industrial stacks only: one steady wind, flat terrain, no chemistry, and stack heights assumed per sector. Traffic, shipping and background pollution are not included. It is not the air anyone breathes, and not a health assessment.
+- EU thresholds here are **reporting thresholds** in tonnes per year, not permit limits. A factory above one is a significant emitter, not necessarily in breach of its permit.
+- Station readings are hourly measurements. They stay separate from the modelled plume, and neither establishes legal compliance with annual limits.
+- CBS hides small population counts and OpenStreetMap lists only some care homes, so exposure counts are low estimates.
+
+## Repository
+
+| Folder | Contents |
 | --- | --- |
-| `/scope` | grills you on an idea, then cuts it into issues with acceptance criteria |
-| `/implement` | works one issue on its own branch |
-| `/verify` | checks the work against every criterion |
-| `/close` | ticks the criteria, writes the outcome, merges |
-| `/promote` | moves what lasts into `docs/` |
-| `/retro` | proposes changes to `AGENTS.md` and the skills |
+| [src/visualization/](src/visualization/) | The website: SvelteKit, MapLibre GL, deck.gl. Each map layer is in `src/lib/workspace/`. |
+| [src/api/](src/api/), [src/windsim/](src/windsim/) | Python FastAPI backend: live data, wind solver, compliance, siting and exposure checks |
+| [src/co2-viewer/](src/co2-viewer/) | The standalone 3D CO₂ / NO₂ plume viewer (CesiumJS) |
+| [data/](data/) | Saved datasets: emissions, factories, plume inputs, the Afrikaanderplein pilot |
+| [docs/](docs/) | Project knowledge base (an Obsidian vault). Start at [docs/index.md](docs/index.md). |
 
-`AGENTS.md` says where code, data, knowledge and tasks go. The [agent-harness README](https://github.com/luca-bettermann/agent-harness#readme) explains the concept.
+The [specification](docs/Hackathon4TU/Rotterdam%20Wind%20and%20Pollution%20Triage%20Specification.md), [implementation plan](docs/Hackathon4TU/Rotterdam%20Wind%20and%20Pollution%20Triage%20Implementation%20Plan.md) and [data sources](docs/Hackathon4TU/Rotterdam%20Wind%20and%20Pollution%20Triage%20APIs%20and%20Datasets.md) are in `docs/`.
 
-## Start
+### Earlier prototype
 
-1. Click **Use this template**, clone your new repository and run `git config pull.rebase true` in it once.
-2. Write your mission at the top of `docs/index.md`. The `docs/` folder opens as an [Obsidian](https://obsidian.md) vault.
-3. Pick your task manager. By default, tasks are local Markdown files in `.scratch/`. For Linear, connect its MCP server (Claude Code: `claude mcp add --transport http linear-server https://mcp.linear.app/mcp`, then sign in through `/mcp`) and tell your agent: "We use Linear, team ABC."
-4. Run `/scope`.
+The project started from an offline tree-planting pilot for the 500 × 500 m Afrikaanderwijk area: an [offline 3D viewer](data/pilot/viewer.html) and a [2D briefing](data/pilot/briefing.html) that rank planting sites by added crown area and low surrounding green cover. Its sources and scenario are in [data/pilot/](data/pilot/), and the original brief is in [Specs.md](Specs.md).
 
-<details>
-<summary><strong>Windows: Claude Code doesn't list the skills</strong></summary>
+## Working on this repository
 
-Git on Windows checks out the links in `.claude/skills/` as plain text files unless symbolic links are enabled. Turn on Developer Mode and clone with `git clone -c core.symlinks=true …`, or replace the folder with a junction from the repository root:
-
-```bat
-rmdir /s /q .claude\skills
-mklink /J .claude\skills .agents\skills
-```
-
-</details>
-
-## Beyond the hackathon
-
-The skills are [agent-harness](https://github.com/luca-bettermann/agent-harness) v1.0.0, built from [Matt Pocock's skills](https://github.com/mattpocock/skills). For your own projects, install them with `npx skills add luca-bettermann/agent-harness -g` and run `/setup-agent-harness` in each project.
+People and coding agents work here together. [AGENTS.md](AGENTS.md) says where code, data, knowledge and tasks go. Tasks are Markdown files in `.scratch/`, and the agent skills are in `.agents/skills/`, from [agent-harness](https://github.com/luca-bettermann/agent-harness).
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The skills carry Matt Pocock's MIT license in each folder they are built from.
+MIT, see [LICENSE](LICENSE). The 3D CO₂ / NO₂ viewer adapts code from [istanbul-methane](https://github.com/asturksever/istanbul-methane) (MIT, see [its notice](src/co2-viewer/NOTICE.md)). Wind rendering uses [WeatherLayers GL](https://github.com/weatherlayers/weatherlayers-gl) (MPL-2.0).
