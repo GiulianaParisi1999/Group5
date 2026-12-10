@@ -14,6 +14,8 @@ import { NEAR_SHARE, SOURCE, THRESHOLDS, assess } from './thresholds.js';
 /** @typedef {{ id: string, name: string, activity: string, place: string, sector: string, source: 'prtr' | 'osm', lon: number, lat: number, co2: number | null, nox: number | null, level: import('./thresholds.js').Level | null, readings: import('./thresholds.js').Reading[] }} Factory */
 
 export const YEAR = co2.latest_year;
+/** The full reported-emissions dataset (all facilities, every year). */
+export const CO2_DATA = co2;
 export const ZONE = zone;
 export const BUFFER_KM = zone.buffer_m / 1000;
 
@@ -144,6 +146,12 @@ function dangerImage(color, mark) {
 	return { image: g.getImageData(0, 0, w, h), pixelRatio: s };
 }
 
+/** The pin icon: the sector's pin, or a danger icon for factories over or near an EU threshold. @param {boolean} danger */
+const iconImage = (danger) =>
+	danger
+		? ['match', ['get', 'level'], 'above', 'danger-above', 'near', 'danger-near', ['concat', 'pin-', ['get', 'sector']]]
+		: ['concat', 'pin-', ['get', 'sector']];
+
 /** Whether the map shows the danger icons and threshold details (the pollutant evaluation page). */
 let dangerOn = false;
 
@@ -179,9 +187,7 @@ export function addFactoryPins(m, { danger = false } = {}) {
 		source: 'factories',
 		layout: {
 			// Factories over or near an EU threshold get a danger icon instead of their sector's pin.
-			'icon-image': danger
-				? ['match', ['get', 'level'], 'above', 'danger-above', 'near', 'danger-near', ['concat', 'pin-', ['get', 'sector']]]
-				: ['concat', 'pin-', ['get', 'sector']],
+			'icon-image': /** @type {any} */ (iconImage(danger)),
 			'symbol-sort-key': ['get', 'rank'],
 			'icon-anchor': 'bottom',
 			'icon-size': ['interpolate', ['linear'], ['zoom'], 9, 0.7, 14, 1.1],
@@ -290,4 +296,16 @@ export function zoneBounds() {
 	const rings = zone.zone.type === 'Polygon' ? [zone.zone.coordinates[0]] : zone.zone.coordinates.map((/** @type {any} */ p) => p[0]);
 	for (const ring of rings) for (const [x, y] of ring) (w = Math.min(w, x)), (e = Math.max(e, x)), (s = Math.min(s, y)), (n = Math.max(n, y));
 	return [[w, s], [e, n]];
+}
+
+/** Switch the danger icons (and the threshold details in popups) on or off. @param {maplibregl.Map} m @param {boolean} on */
+export function setDangerIcons(m, on) {
+	dangerOn = on;
+	if (m.getLayer('factory-pins')) m.setLayoutProperty('factory-pins', 'icon-image', /** @type {any} */ (iconImage(on)));
+}
+
+/** Fly to a factory and open its popup. @param {maplibregl.Map} m @param {Factory} f */
+export function locateFactory(m, f) {
+	m.flyTo({ center: [f.lon, f.lat], zoom: 15.5, duration: 2000 });
+	openFactory(m, f);
 }

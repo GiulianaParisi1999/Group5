@@ -1,8 +1,5 @@
 <script>
-	import { onMount } from 'svelte';
 	import * as maplibregl from 'maplibre-gl';
-	import '#lib/maplibre-worker.js'; // so the map also works in the production build
-	import 'maplibre-gl/dist/maplibre-gl.css';
 	import { gridConcentration, kgPerYearToGPerS } from './gaussian.js';
 	import { exposure, sample } from './exposure.js';
 	import { PlumeParticleLayer } from './PlumeParticles.js';
@@ -11,10 +8,9 @@
 	// The regional view: stacks, their plumes as particles and a ground-level concentration
 	// overlay, CBS squares and sensitive sites. `ps` holds the controls and receives the results
 	// (see PlumePanel.svelte); `dataset` is the regional dataset (see regional.js).
-	let { ps, dataset, observations = null } = $props();
-
-	/** @type {HTMLDivElement} */
-	let container;
+	// Draws on the workspace's shared map (no map of its own); `visible` shows or hides it all.
+	let { map, ps = $bindable(), dataset, observations = null, visible = true } = $props();
+	const LAYERS = ['pl-conc', 'pl-domain', 'pl-sites', 'pl-stacks', 'pl-observed', 'pl-particles', 'pl-public-areas', 'pl-public-area-labels'];
 	const publicAreas = [
 		{ name: 'Het Park', coordinates: [4.4790, 51.9085] },
 		{ name: 'Zuiderpark', coordinates: [4.4864, 51.8797] },
@@ -29,29 +25,21 @@
 	for (const { coordinates } of publicAreas) {
 		publicAreaBounds.extend([coordinates[0], coordinates[1]]);
 	}
-	/** @type {maplibregl.Map | null} */
-	let map = $state(null);
+	let ready = $state(false);
 	/** @type {PlumeParticleLayer | null} */
 	let particles = null;
 	const canvas = document.createElement('canvas');
 
-	onMount(() => {
-		const m = new maplibregl.Map({
-			container,
-			style: 'https://tiles.openfreemap.org/styles/positron',
-			center: [4.3, 51.9],
-			zoom: 10.3,
-			pitch: 45,
-			bearing: 0,
-			maxPitch: 70
-		});
-		m.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
-		m.addControl(new maplibregl.ScaleControl(), 'bottom-left');
-		m.on('load', () => {
-			setUp(m);
-			map = m;
-		});
-		return () => m.remove();
+	$effect(() => {
+		if (!map || ready) return;
+		setUp(map);
+		ready = true;
+	});
+
+	$effect(() => {
+		if (!map || !ready) return;
+		for (const id of LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
+		if (visible) map.setLayoutProperty('pl-sites', 'visibility', ps.sites ? 'visible' : 'none');
 	});
 
 	/** @param {maplibregl.Map} m */
@@ -196,7 +184,8 @@
 	}
 
     $effect(() => {
-        const source = map?.getSource('pl-observed');
+        if (!ready) return;
+        const source = /** @type {maplibregl.GeoJSONSource | undefined} */ (map?.getSource('pl-observed'));
         if (source) source.setData({ type: 'FeatureCollection', features: (observations?.air_stations?.stations ?? []).map(s => ({
             type: 'Feature', properties: { name: s.name, no2: s.no2_ug_m3, pm25: s.pm25_ug_m3, pm10: s.pm10_ug_m3 },
             geometry: { type: 'Point', coordinates: [s.lon, s.lat] }
@@ -208,8 +197,12 @@
 	$effect(() => {
 		const { pollutant, direction, speed, stability, sectors, level, sites, count, playing } = ps;
 		const m = map;
-		if (!m || !particles) return;
+		if (!m || !ready || !particles) return;
 		const p = particles;
+		if (!visible) {
+			p.set({ playing: false });
+			return;
+		}
 		const t0 = performance.now();
 		const { grid, origin } = dataset;
 		const on = (/** @type {any} */ s) => sectors[s.sector] !== false;
@@ -284,58 +277,28 @@
 	});
 </script>
 
-<div class="map" bind:this={container}></div>
-{#if map}
+<!-- Shown in the plume layer's settings (this component sits in the workspace panel, not on the map). -->
+{#if ready}
 	<div class="public-areas">
-		<button onclick={() => map?.fitBounds(publicAreaBounds, { padding: 55, pitch: 0, maxZoom: 13 })}>
+		<p aria-live="polite">Highest at selected locations<br /><strong>{publicAreaPeak}</strong></p>
+		<button type="button" onclick={() => map?.fitBounds(publicAreaBounds, { padding: 55, pitch: 0, maxZoom: 13 })}>
 			Zoom to public areas
 		</button>
-		<p aria-live="polite">Highest at selected locations<br /><strong>{publicAreaPeak}</strong></p>
 	</div>
 {/if}
-<div class="banner" title="Gaussian plume screening of reported industrial point sources only: flat terrain, one wind, no chemistry, assumed stack heights. Not air quality, not a health assessment.">
-	SCREENING MODEL: industrial point sources only, not air quality
-</div>
 
 <style>
-	.map {
-		position: absolute;
-		inset: 0;
-	}
 	.public-areas {
-		position: absolute;
-		top: 12px;
-		left: 12px;
-		max-width: calc(100% - 65px);
+		margin-bottom: var(--space-3);
 		padding: 0.55rem 0.7rem;
 		background: var(--warning-bg);
 		color: var(--warning-ink);
 		border: 1px solid var(--line);
-		border-radius: 4px;
-		font-size: 0.8rem;
+		border-radius: 5px;
+		font-size: 0.75rem;
+		line-height: 1.5;
 	}
 	.public-areas p {
-		margin: 0.4rem 0 0;
-	}
-	.banner {
-		position: absolute;
-		bottom: 36px;
-		left: 50%;
-		transform: translateX(-50%);
-		z-index: 3;
-		padding: 0.35rem 0.8rem;
-		background: var(--warning-bg);
-        color: var(--warning-ink);
-        border: 1px solid var(--line);
-		color: var(--warning-ink);
-		font-weight: 600;
-		font-size: 0.75rem;
-		white-space: normal;
-        width: max-content;
-        max-width: calc(100% - 32px);
-        text-align: center;
-        line-height: 1.5;
-		border-radius: 4px;
-		box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+		margin: 0 0 0.45rem;
 	}
 </style>

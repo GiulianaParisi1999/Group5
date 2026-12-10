@@ -31,7 +31,7 @@
 	});
 </script>
 
-<MapPanel title="Local wind &amp; exposure" eyebrow="DISTRICT WORKSPACE">
+<MapPanel title="Local wind &amp; exposure" subtitle="District workspace">
 	<DataSourcePanel district={ws.district} {ondata} />
 	<div class="section-label">Computation</div>
 	<div class="modes" role="group" aria-label="Computation">

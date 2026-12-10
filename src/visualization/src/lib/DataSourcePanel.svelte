@@ -76,7 +76,8 @@
 </section>
 
 <style>
-    .data-source { padding: 18px 0; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
+    .data-source { padding: var(--space-3) 0 var(--space-5); border-bottom: 1px solid var(--line); }
+    .data-source > .section-label { margin-top: 0; }
     .section-label { font-size: .6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 9px; color: var(--muted); }
     .source-switch { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); padding: 3px; margin: 0; border-radius: 7px; background: var(--surface-subtle); }
     .source-switch label { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 9px 5px; cursor: pointer; border-radius: 4px; font-size: .8125rem; font-weight: 600; }

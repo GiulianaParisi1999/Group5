@@ -1,12 +1,10 @@
 <script>
-	import MapPanel from '../MapPanel.svelte';
-	import DataSourcePanel from '../DataSourcePanel.svelte';
 	import { STABILITY } from './gaussian.js';
 	import { SITE_TYPES, concColor } from './regional.js';
 
-	// Floats over the map: weather, pollutant and sector controls, the exposure summary and the
-	// sites with the highest modelled contribution.
-	let { ps, dataset, ondata = (data) => {} } = $props();
+	// The plume layer's settings in the workspace panel: weather, pollutant and sector controls, the
+	// exposure summary and the sites with the highest modelled contribution.
+	let { ps = $bindable(), dataset } = $props();
 
 	const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
 	const WIND_PRESETS = [
@@ -33,9 +31,7 @@
 	let r = $derived(ps.result);
 </script>
 
-<MapPanel title="Industrial plume screening" eyebrow="ROTTERDAM &amp; RIJNMOND">
-	<DataSourcePanel inventoryYear={dataset.emission_year} {ondata} />
-	<div class="section-label">Model scenario</div>
+<div class="section-label first">Model scenario</div>
 	<label class="row">
 		<span>Inventory pollutant</span>
 		<select bind:value={ps.pollutant}>
@@ -130,14 +126,14 @@
 			{/each}
 		</ul>
 	</details>
-</MapPanel>
 
 <style>
+    .section-label.first { margin-top: var(--space-1) !important; }
     .row { display: block; margin-top: 16px; }
     .row span { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 7px; }
     .row input[type='range'], .row select { width: 100%; }
     .wind-presets { display: flex; gap: 8px; margin-top: 6px; }
-    .wind-presets button[aria-pressed='true'] { background: #245e83; border-color: #245e83; color: white; }
+    .wind-presets button[aria-pressed='true'] { background: #245e83 !important; border-color: #245e83 !important; color: white !important; }
     .row.two { display: flex; align-items: center; gap: 12px; margin: 20px 0; }
     .sectors { display: grid; gap: 4px; padding: 16px 0; margin-top: 14px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
     .sectors label { display: flex; align-items: center; gap: 7px; min-height: 30px; cursor: pointer; }

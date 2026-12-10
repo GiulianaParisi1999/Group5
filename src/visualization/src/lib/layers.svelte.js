@@ -1,6 +1,6 @@
-// The information layers you can switch on and off, shared by every map page.
+// The 3D city layers you can switch on and off (workspace/CityTheme.svelte draws them).
 //
-// To add a layer: add an entry here, then teach MapLibreMap.svelte to draw it
+// To add one: add an entry here, then teach workspace/CityTheme.svelte to draw it
 // (and to hide it when `visible` is false). Layers with `tiles` are 3D Tiles (see tiles3d.js).
 
 export const layers = $state({
