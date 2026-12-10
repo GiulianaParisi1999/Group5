@@ -47,10 +47,12 @@ view from `regional-plume-01`, using the saved `data/plume/rotterdam.json` datas
 It is not restricted to the backend's district presets and does not require FastAPI.
 The 3D city map is at `/city`. The former `/windsim` route redirects to `/plume`,
 where moving particles show wind direction alongside industrial dispersion and exposure.
-Enable **Warm and cool airflow** on `/plume` to see moving particles colored by air temperature. Use **Pause particles** to pause both particle layers.
-Live APIs uses HARMONIE 2 m temperatures and 10 m wind from the same forecast hour
-across the study area. Saved datasets uses an illustrative temperature gradient.
-Colors show differences from the median temperature of all available samples.
+The **Weather** tab (`/weather`) opens on animated wind over Rotterdam and the
+port. Toggle relative temperature to shade the map by the difference from the
+forecast grid's median temperature. Select a forecast point in the side panel to
+see its absolute 2 m temperature and 10 m wind. Both weather layers use
+[WeatherLayers GL](https://github.com/weatherlayers/weatherlayers-gl) under
+MPL-2.0, with the existing HARMONIE forecast or saved illustrative scenario.
 The building-scale solver and district API are retained as development tools.
 
 ```bash
