@@ -16,6 +16,7 @@
             <a href={resolve('/plume')} aria-current={page.url.pathname.startsWith(resolve('/plume')) ? 'page' : undefined}>Regional plumes</a>
             <a href={resolve('/weather')} aria-current={page.url.pathname.startsWith(resolve('/weather')) ? 'page' : undefined}>Weather</a>
             <a href={resolve('/city')} aria-current={page.url.pathname.startsWith(resolve('/city')) ? 'page' : undefined}>3D city</a>
+            <a href={resolve('/co2')} aria-current={page.url.pathname.startsWith(resolve('/co2')) ? 'page' : undefined}>CO₂ / NO₂</a>
         </nav>
         <span class="project-label">4TU · GROUP 05</span>
     </header>

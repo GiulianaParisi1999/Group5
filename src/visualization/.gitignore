@@ -13,6 +13,9 @@ node_modules
 /static/plume/
 /.cache/
 
+# Copied from src/co2-viewer by scripts/co2-copy.js
+/static/co2-assets/
+
 # OS
 .DS_Store
 Thumbs.db
