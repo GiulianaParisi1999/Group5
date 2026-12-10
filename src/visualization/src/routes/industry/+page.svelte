@@ -4,16 +4,16 @@
 	import '#lib/maplibre-worker.js'; // so the map also works in the production build
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import { addIndustryLayers, showIndustry } from '#lib/industry.js';
-	import { FACTORIES, SECTORS, YEAR, addFactoryPins, filterFactoryPins, openFactory, showFactoryPins } from '#lib/factories.js';
+	import { BUFFER_KM, FACTORIES, SECTORS, YEAR, addFactoryPins, addZoneOutline, filterFactoryPins, openFactory, showFactoryPins, showZoneOutline, zoneBounds } from '#lib/factories.js';
 
-	// Industrial areas (red) and the factories inside them (pin drops), Rotterdam and its port.
+	// Industrial areas (red) and the factories inside them (pin drops), in Rotterdam city and 2 km around it.
 
 	/** @type {Record<string, { label: string, bounds: [[number, number], [number, number]] }>} */
 	const VIEWS = {
-		all: { label: 'Whole region', bounds: [[4.0, 51.85], [4.61, 52.01]] },
-		port: { label: 'Maasvlakte & Europoort', bounds: [[4.0, 51.92], [4.2, 51.99]] },
-		botlek: { label: 'Botlek & Pernis', bounds: [[4.24, 51.86], [4.42, 51.9]] },
-		city: { label: 'City', bounds: [[4.42, 51.87], [4.56, 51.95]] }
+		all: { label: `Rotterdam + ${BUFFER_KM} km`, bounds: zoneBounds() },
+		west: { label: 'Waalhaven & Pernis', bounds: [[4.33, 51.86], [4.46, 51.91]] },
+		north: { label: 'Spaanse Polder', bounds: [[4.4, 51.92], [4.47, 51.945]] },
+		east: { label: 'IJsselmonde & Rivium', bounds: [[4.52, 51.87], [4.62, 51.91]] }
 	};
 
 	/** @type {HTMLDivElement} */
@@ -21,6 +21,7 @@
 	let map = /** @type {maplibregl.Map | null} */ ($state(null));
 	let areas = $state(true);
 	let pins = $state(true);
+	let outline = $state(true);
 	let view = $state('all');
 	let query = $state('');
 	let hidden = $state(/** @type {Set<string>} */ (new Set()));
@@ -46,6 +47,7 @@
 		m.on('load', () => {
 			const underLabels = m.getStyle().layers.find((l) => l.type === 'symbol')?.id;
 			addIndustryLayers(m, underLabels);
+			addZoneOutline(m, underLabels);
 			addFactoryPins(m);
 			map = m;
 		});
@@ -60,6 +62,9 @@
 	});
 	$effect(() => {
 		if (map) filterFactoryPins(map, hidden);
+	});
+	$effect(() => {
+		if (map) showZoneOutline(map, outline);
 	});
 
 	/** @param {string} key */
@@ -95,7 +100,7 @@
 
 	<section class="panel">
 		<h2>Industrial areas</h2>
-		<p>Industrial land in red; each pin is a factory or plant at its registered location.</p>
+		<p>Industrial land in red. Each pin is a factory or plant inside it, in Rotterdam city and {BUFFER_KM} km around it (dashed line).</p>
 
 		<label class="check">
 			<input type="checkbox" bind:checked={areas} />
@@ -104,6 +109,10 @@
 		<label class="check">
 			<input type="checkbox" bind:checked={pins} />
 			<i class="pin"></i> Factories ({FACTORIES.length})
+		</label>
+		<label class="check">
+			<input type="checkbox" bind:checked={outline} />
+			<i class="zone"></i> City + {BUFFER_KM} km boundary
 		</label>
 
 		<div class="views">
@@ -137,8 +146,9 @@
 		</ul>
 
 		<p class="note">
-			Areas: OpenStreetMap <code>landuse=industrial</code>. Factories: Emissieregistratie (Dutch PRTR), facilities
-			reporting emissions, latest year {YEAR}. Click a pin or a name for details.
+			Areas: OpenStreetMap <code>landuse=industrial</code>. Factories: Emissieregistratie (Dutch PRTR) facilities
+			reporting emissions (latest year {YEAR}) and named production sites from OpenStreetMap. City: CBS districts,
+			port and outlying towns left out. Click a pin or a name for details.
 		</p>
 	</section>
 </div>
@@ -158,6 +168,7 @@
 	.check small { margin-left: auto; color: var(--muted); }
 	.swatch { width: 12px; height: 12px; border-radius: 2px; background: rgba(211, 47, 47, .45); border: 1px solid #d32f2f; flex-shrink: 0; }
 	.pin { width: 10px; height: 10px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #17324a; flex-shrink: 0; }
+	.zone { width: 14px; height: 0; border-top: 2px dashed #17324a; flex-shrink: 0; }
 	.dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
 	.views { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px; }
 	.views button {
