@@ -7,6 +7,7 @@
 	import { BUFFER_KM, DANGER, FACTORIES, FLAGGED, SECTORS, YEAR, addFactoryPins, addZoneOutline, filterFactoryPins, openFactory, showFactoryPins, showZoneOutline, zoneBounds } from '#lib/factories.js';
 
 	import { RECENT_FROM, SOURCE, THRESHOLDS } from '#lib/thresholds.js';
+	import { LEGEND, NOX_AREAS, addNoxAreas, showNoxAreas } from '#lib/nox-areas.js';
 
 	// Evaluation of pollutants from industrial areas: the factories in Rotterdam city and 2 km around it,
 	// with a danger icon on those whose CO2 or NOx is over (or near) the EU threshold.
@@ -25,6 +26,7 @@
 	let areas = $state(true);
 	let pins = $state(true);
 	let outline = $state(true);
+	let noxAreas = $state(false); // yellow squares: most NOx from the factories over the threshold
 	let view = $state('all');
 	let query = $state('');
 	let flaggedOnly = $state(false);
@@ -51,6 +53,7 @@
 		m.on('load', () => {
 			const underLabels = m.getStyle().layers.find((l) => l.type === 'symbol')?.id;
 			addIndustryLayers(m, underLabels);
+			addNoxAreas(m, underLabels);
 			addZoneOutline(m, underLabels);
 			addFactoryPins(m, { danger: true });
 			map = m;
@@ -69,6 +72,9 @@
 	});
 	$effect(() => {
 		if (map) showZoneOutline(map, outline);
+	});
+	$effect(() => {
+		if (map) showNoxAreas(map, noxAreas);
 	});
 
 	/** @param {string} key */
@@ -150,6 +156,22 @@
 			<label class="check small">
 				<input type="checkbox" bind:checked={flaggedOnly} /> Show only these factories
 			</label>
+			<label class="check small">
+				<input type="checkbox" bind:checked={noxAreas} />
+				<i class="nox"></i> Areas most affected by their NOx
+			</label>
+			{#if noxAreas}
+				<div class="nox-legend">
+					<div class="bar" style:background={LEGEND}></div>
+					<div class="ticks"><span>{NOX_AREAS.cutoff.toFixed(2)}</span><span>{NOX_AREAS.max.toFixed(2)} µg/m³ a year</span></div>
+				</div>
+				<p class="note">
+					The {Math.round(NOX_AREAS.top_share * 100)} % of {NOX_AREAS.cell_m} m squares with the highest yearly mean NOx from
+					{NOX_AREAS.industries.map((i) => i.name).join(', ')}, from the Regional plumes model run on every hour of {NOX_AREAS.year}'s weather
+					(<a href={NOX_AREAS.weather.url} target="_blank" rel="noreferrer">Open-Meteo</a>). For scale, the EU annual limit for NO₂ is 40 µg/m³
+					(20 from 2030); traffic, shipping and background are not included.
+				</p>
+			{/if}
 		</div>
 
 		<div class="views">
@@ -192,6 +214,10 @@
 
 <style>
 	.page { position: relative; height: 100%; }
+	.nox { display: inline-block; width: 12px; height: 10px; background: rgba(253, 216, 53, 0.7); border: 1px solid #c9a400; }
+	.nox-legend { margin: 6px 0; }
+	.nox-legend .bar { height: 7px; border-radius: 2px; border: 1px solid #e0c200; }
+	.nox-legend .ticks { display: flex; justify-content: space-between; font-size: .6875rem; margin-top: 4px; color: var(--muted); }
 	.map { width: 100%; height: 100%; }
 	.panel {
 		position: absolute; top: 16px; left: 16px; bottom: 16px; z-index: 10; width: min(300px, calc(100% - 32px));
