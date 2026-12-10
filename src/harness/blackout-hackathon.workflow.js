@@ -12,7 +12,11 @@ export const meta = {
 }
 
 // Blackout round harness. Roles, rubric and stopping rule: src/harness/README.md.
-// args: { root, branch, minRounds, maxRounds, threshold }
+// args: { root, branch, minRounds, maxRounds, threshold, hardMax, stopOnConfidence, gate }
+// gate (optional): { until: 'HH:MM', weeklyMaxUsed, fiveHourMax }. Before every round after the
+// first, an agent reads the clock and the plan's usage; no new round starts after `until`, or when
+// the weekly limit is more than weeklyMaxUsed % used, or the 5-hour window fiveHourMax % used.
+// With a gate the rounds may go past maxRounds, up to hardMax.
 
 const ROOT = args.root
 const BR = args.branch
@@ -20,6 +24,11 @@ const MIN = args.minRounds ?? 5
 const MAX = args.maxRounds ?? 7
 const BAR = args.threshold ?? 0.9
 const S = '.scratch/blackout-pitch'
+const GATE = args.gate ?? null
+const HARD = GATE ? (args.hardMax ?? 30) : MAX
+const STOP_ON_CONFIDENCE = args.stopOnConfidence ?? true
+// Round 1 keeps the wording it ran with; later rounds under a gate run on time and budget.
+const span = (r) => (r === 1 || !GATE ? `at least ${MIN}, at most ${MAX}` : `at least ${MIN}; more rounds follow while time allows, until about ${GATE.until}, then the final pitch`)
 
 const HEADER = `You are an agent in a simulated hackathon team: Group 5 of the 4TU winter school hackathon, element AIR, theme AI, city Rotterdam. The final 5-minute pitch is tomorrow.
 
@@ -97,6 +106,17 @@ const MENTOR_OUT = {
   required: ['confidence', 'scores', 'verdict', 'must_fix', 'drop', 'guidance'],
 }
 
+const GATE_OUT = {
+  type: 'object',
+  properties: {
+    time: { type: 'string', description: 'Local time HH:MM' },
+    weekly_used: { type: ['number', 'null'], description: 'Percent used of the weekly all-models limit' },
+    five_hour_used: { type: ['number', 'null'], description: 'Percent used of the 5-hour limit' },
+    note: { type: 'string' },
+  },
+  required: ['time', 'weekly_used', 'five_hour_used', 'note'],
+}
+
 const COMMIT_OUT = {
   type: 'object',
   properties: { committed: { type: 'boolean' }, hash: { type: 'string' }, note: { type: 'string' } },
@@ -144,10 +164,32 @@ const commits = []
 let reviews = {}
 let round = 0
 
-while (round < MAX) {
+while (round < HARD) {
+  if (GATE && round >= 1) {
+    const g = await agent(
+      `Read two things and return them; change nothing. 1) The local time: run the shell command date +%H:%M. 2) The plan's usage limits: load the tool with ToolSearch (query "select:mcp__ccd_session_mgmt__get_usage") and call it; report percentUsed of the window labelled "Weekly · all models" as weekly_used and of "5-hour limit" as five_hour_used. If the tool cannot be loaded or reports no limits, return null for both and say why in note.`,
+      { label: `gate before round ${round + 1}`, phase: 'Commit', schema: GATE_OUT, effort: 'low' },
+    )
+    const why = !g
+      ? 'the gate agent failed'
+      : g.time >= GATE.until
+        ? `it is ${g.time}, past ${GATE.until}`
+        : g.weekly_used === null
+          ? `usage could not be read (${g.note})`
+          : g.weekly_used > GATE.weeklyMaxUsed
+            ? `weekly limit ${g.weekly_used}% used, over ${GATE.weeklyMaxUsed}%`
+            : g.five_hour_used !== null && g.five_hour_used >= GATE.fiveHourMax
+              ? `5-hour window ${g.five_hour_used}% used`
+              : null
+    if (why) {
+      log(`No round ${round + 1}: ${why}. Going to the pitch.`)
+      break
+    }
+    log(`Gate before round ${round + 1}: ${g.time}, weekly ${g.weekly_used}% used, 5-hour ${g.five_hour_used ?? '?'}% used`)
+  }
   round += 1
   const dir = `${S}/rounds/round-${round}`
-  const roundNote = `This is round ${round} of at least ${MIN} (at most ${MAX}). Write your round file to ${dir}/ (create the folder if needed).`
+  const roundNote = round === 1 || !GATE ? `This is round ${round} of at least ${MIN} (at most ${MAX}).` : `This is round ${round} (${span(round)}). Write your round file to ${dir}/ (create the folder if needed).`
   log(`Round ${round}: participants at work`)
 
   // 1. Participants, in parallel.
@@ -171,13 +213,13 @@ while (round < MAX) {
   const mentorOut = await parallel(
     Object.entries(MENTORS).map(([key, m]) => () =>
       agent(
-        `${HEADER}\n\n${m.persona}\n\nThis is the review of round ${round} (at least ${MIN} rounds, at most ${MAX}). Read the participants' round files in ${dir}/ and the files they changed, and ${S}/concept.md if it exists. Their own summaries:\n${summaries}${previous}\n\nBe critical and specific; do not inflate. Score each rubric item 0–10 (src/harness/README.md). Give your honest confidence (0–1) that this entry wins among eleven teams: 0.9 or more only when the demo works offline, the insight carries a real number, the blackout story is shown and not only told, and the pitch fits in five minutes. Give each participant (ideator_a, ideator_b, data_scout, wind_engineer, documenter) concrete guidance for the next round: what to do, what to stop, what you expect to see. List what must be fixed and what to drop. Work independently of the other mentor. Also write your review as ${dir}/${m.file} (scores, confidence, verdict, must fix, drop, guidance per participant).`,
+        `${HEADER}\n\n${m.persona}\n\nThis is the review of round ${round} (${round === 1 || !GATE ? `at least ${MIN} rounds, at most ${MAX}` : span(round)}). Read the participants' round files in ${dir}/ and the files they changed, and ${S}/concept.md if it exists. Their own summaries:\n${summaries}${previous}\n\nBe critical and specific; do not inflate. Score each rubric item 0–10 (src/harness/README.md). Give your honest confidence (0–1) that this entry wins among eleven teams: 0.9 or more only when the demo works offline, the insight carries a real number, the blackout story is shown and not only told, and the pitch fits in five minutes. Give each participant (ideator_a, ideator_b, data_scout, wind_engineer, documenter) concrete guidance for the next round: what to do, what to stop, what you expect to see. List what must be fixed and what to drop. Work independently of the other mentor. Also write your review as ${dir}/${m.file} (scores, confidence, verdict, must fix, drop, guidance per participant).`,
         { label: `r${round} ${m.name}`, phase: 'Mentors', schema: MENTOR_OUT },
       ).then((out) => ({ key, out })),
     ),
   )
   reviews = {}
-  for (const r of mentorOut.filter(Boolean)) reviews[r.key] = r.out
+  for (const r of mentorOut.filter(Boolean)) if (r.out) reviews[r.key] = r.out
   history.push({ round, jury: reviews.jury ?? null, tech: reviews.tech ?? null })
   log(`Round ${round}: jury ${reviews.jury ? reviews.jury.confidence.toFixed(2) : '–'}, tech ${reviews.tech ? reviews.tech.confidence.toFixed(2) : '–'}`)
   commits.push(await commit(`chore(blackout): round ${round}, mentors' review`, `r${round} mentors`))
@@ -196,11 +238,11 @@ while (round < MAX) {
   commits.push(await commit(`docs(blackout): round ${round}, log, concept and ideation slides`, `r${round} documenter`))
 
   const confident = reviews.jury && reviews.tech && reviews.jury.confidence >= BAR && reviews.tech.confidence >= BAR
-  if (round >= MIN && confident) {
+  if (round >= MIN && confident && STOP_ON_CONFIDENCE) {
     log(`Both mentors at or above ${BAR} after round ${round}: stopping the rounds`)
     break
   }
-  if (round === MAX) log(`Round ${MAX} reached without both mentors at ${BAR}: going to the pitch with the doubts on record`)
+  if (round === HARD) log(`Round ${HARD} reached without both mentors at ${BAR}: going to the pitch with the doubts on record`)
 }
 
 // Final pitch: a separate deck, reviewed by both mentors, then one fix pass.
@@ -225,7 +267,7 @@ const finalReviews = await parallel(
   ),
 )
 const fin = {}
-for (const r of finalReviews.filter(Boolean)) fin[r.key] = r.out
+for (const r of finalReviews.filter(Boolean)) if (r.out) fin[r.key] = r.out
 commits.push(await commit("chore(blackout): mentors' review of the pitch", 'final mentors'))
 
 const fixes = Object.entries(fin).map(([k, r]) => `${MENTORS[k].name}:\n- ${[...r.must_fix, r.guidance.documenter].join('\n- ')}`).join('\n\n')

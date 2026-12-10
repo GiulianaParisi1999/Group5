@@ -76,6 +76,13 @@ teams.
 At least five rounds. After round five, stop as soon as both mentors give a confidence of at
 least 0.9; otherwise stop after round seven and report the remaining doubts as they are.
 
+**Overnight run (the run in use).** With a `gate` in the arguments, an agent reads the clock and
+the plan's usage limits before every round after the first. Rounds go on, past seven and past a
+confidence of 0.9, while it is before 06:10, the weekly limit is at most 60% used (at least 40%
+left) and the 5-hour window is under 90% used; then the final pitch is written, by about 07:00.
+Arguments: `{ minRounds: 5, maxRounds: 7, hardMax: 30, stopOnConfidence: false, gate: { until:
+'06:10', weeklyMaxUsed: 60, fiveHourMax: 90 } }`.
+
 ## Rules for every agent
 
 - Work in this repository, on branch `blackout-pitch-01`. Never push, pull, rebase, switch
