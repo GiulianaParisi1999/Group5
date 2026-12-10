@@ -68,7 +68,6 @@
 		<button class="play" onclick={() => (ps.playing = !ps.playing)}>{ps.playing ? 'Pause particles' : 'Play particles'}</button>
 		<label class="check"><input type="checkbox" bind:checked={ps.sites} /> Show sensitive sites</label>
 	</div>
-	<label class="check"><input type="checkbox" bind:checked={ps.industry} /> <i class="swatch"></i>Show industrial areas</label>
 
 	<label class="row">
 		<span>Screening level <b>{LEVELS[levelIndex]} µg/m³</b></span>
@@ -132,7 +131,6 @@
     .sectors i, .dot { display: inline-block; height: 8px; width: 8px; flex-shrink: 0; border-radius: 50%; margin-right: 3px; }
     .sectors small { margin-left: auto; font-size: .6875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
     .check { display: flex; align-items: center; gap: 5px; font-size: .75rem; cursor: pointer; }
-    .swatch { width: 10px; height: 10px; border-radius: 2px; background: rgba(211, 47, 47, .45); border: 1px solid #d32f2f; }
     .legend { margin: 12px 0 22px; }
     .bar { height: 7px; border-radius: 2px; }
     .ticks { display: flex; justify-content: space-between; font-size: .6875rem; margin-top: 5px; color: var(--muted); }

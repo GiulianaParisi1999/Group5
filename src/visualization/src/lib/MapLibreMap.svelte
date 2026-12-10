@@ -4,7 +4,6 @@
 	import '#lib/maplibre-worker.js'; // so the map also works in the production build
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import { TILESETS } from '#lib/tiles3d.js';
-	import { addIndustryLayers, showIndustry } from '#lib/industry.js';
 
 	let { layers } = $props();
 
@@ -101,9 +100,6 @@
 				underLabels
 			);
 
-			// Industrial areas (factories, port) in red; see industry.js.
-			addIndustryLayers(m, underLabels);
-
 			map = m;
 			addDeck(m);
 		});
@@ -119,7 +115,6 @@
 		const show = (id, on) => m.getLayer(id) && m.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
 		show('buildings-3d', layers.buildings3d.visible);
 		show('building', !layers.buildings3d.visible); // the basemap's flat footprints
-		showIndustry(m, layers.industry.visible);
 	});
 
 	// The 3D Tiles layers. A tileset is only fetched once its layer is first switched on;

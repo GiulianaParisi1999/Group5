@@ -17,6 +17,7 @@
             <a href={resolve('/weather')} aria-current={page.url.pathname.startsWith(resolve('/weather')) ? 'page' : undefined}>Weather</a>
             <a href={resolve('/city')} aria-current={page.url.pathname.startsWith(resolve('/city')) ? 'page' : undefined}>3D city</a>
             <a href={resolve('/co2')} aria-current={page.url.pathname.startsWith(resolve('/co2')) ? 'page' : undefined}>CO₂ / NO₂</a>
+            <a href={resolve('/industry')} aria-current={page.url.pathname.startsWith(resolve('/industry')) ? 'page' : undefined}>Industrial areas</a>
         </nav>
         <span class="project-label">4TU · GROUP 05</span>
     </header>

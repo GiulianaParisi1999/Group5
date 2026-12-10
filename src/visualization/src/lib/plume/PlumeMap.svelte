@@ -7,7 +7,6 @@
 	import { exposure } from './exposure.js';
 	import { PlumeParticleLayer } from './PlumeParticles.js';
 	import { concColor, SITE_TYPES, toLngLat } from './regional.js';
-	import { addIndustryLayers, showIndustry } from '#lib/industry.js';
 
 	// The regional view: stacks, their plumes as particles and a ground-level concentration
 	// overlay, CBS squares and sensitive sites. `ps` holds the controls and receives the results
@@ -49,9 +48,6 @@
 		const corner = (/** @type {number} */ x, /** @type {number} */ y) => toLngLat(origin, grid.x0 + x, grid.y0 + y);
 		const coordinates = /** @type {[[number, number], [number, number], [number, number], [number, number]]} */ ([corner(0, H), corner(W, H), corner(W, 0), corner(0, 0)]);
 		const underLabels = m.getStyle().layers.find((/** @type {any} */ l) => l.type === 'symbol')?.id;
-
-		// Industrial areas (factories, port) in red, under the concentration overlay.
-		addIndustryLayers(m, underLabels);
 
 		canvas.width = canvas.height = 1;
 		m.addSource('pl-conc', { type: 'image', url: canvas.toDataURL(), coordinates });
@@ -150,10 +146,6 @@
 		particles = new PlumeParticleLayer({ id: 'pl-particles', origin });
 		m.addLayer(particles);
 	}
-
-	$effect(() => {
-		if (map) showIndustry(map, ps.industry !== false);
-	});
 
     $effect(() => {
         const source = map?.getSource('pl-observed');
