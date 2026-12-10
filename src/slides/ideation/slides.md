@@ -206,3 +206,94 @@ the page.
 | Documenter | Numbers ledger: no number without its script and status |
 
 Mentors expect: a demo shown with Wi-Fi off, and a concept a juror gets in 60 seconds.
+
+---
+layout: section
+---
+
+# Round 2
+
+Physics fixed, the radio enters the page, and the climax breaks at our own hour.
+
+---
+
+# Round 2 · what the participants brought
+
+| Who | Contribution |
+| --- | --- |
+| Wind engineer | **Class fix** at low sun: story hour C → E. **One cone**, 10-year p95 (±90/110/120/140/160/170°), 94.6–98.1% on 2023 out of sample. **Heard wind** on `/smog`: paste the ATIS text, a person confirms, badge "heard", ±20°. Heard wind misses **0 of 10,778** NOx site-hours. **64 tests** pass. Build runs with `fetch` blocked. |
+| Data scout | DCMR in its own words (Draaiboek §2.3: LML website and RIVM e-mail in; pager, phone, e-mail out). ATIS chain **1.4–2.3 s** with the network denied. **A confident wrong wind:** "two niner zero" became **90°**. Apple voice not allowed in public. Independent sun check: −1.4° at the story hour. |
+| Ideator A | Charlois checked on a map (PDOK). Clock moved to **07:45**. Timed script 4:26. Two-page call-sheet print spec, N = 30 per caller (assumed). |
+| Ideator B | `voi.mjs` in the repo, 72 stagnant hours, climate-weighted: **direction first in 72 of 72 hours, about 3× (1,357 → 424)**. But at our westerly hour, heard ±20°: **1,357 → 1,279**. Twist: count **right calls**, not sites. |
+
+<small>All dispersion numbers: model, industrial sources only, NOx ≥ 1 µg/m³ unless said.</small>
+
+---
+
+# Round 2 · the turn of the round
+
+At 08:00 on 24 Jan (westerly) the list barely moves when the radio speaks.
+
+Right calls in the first 30 (sites the hour's real weather flags), story hour, `voi.mjs`:
+
+| Order | Right calls of 30 |
+| --- | --- |
+| silent | 0 |
+| heard ±20°, uniform (as the app does now) | 6 |
+| heard ±20°, weighted toward the heard value (assumed 1 − Δ/30°) | 26 |
+| exact wind | 30 |
+
+**But it scores itself:** the heard wind was the true wind.
+
+**The clock fix (Mentor J):** the app's 08:00 hour is 08:00–09:00 local (270°). At 07:45 the
+operator hears the hour before: **260°, 4 kt**. Score 270° against heard 260°.
+
+<small>Pending: re-run with 260°, weighting in the app, sensitivity to the shape.</small>
+
+---
+
+# Round 2 · mentors' scores
+
+| Round | Mentor | Prob | Ins | Sol | Proof | Next | Blackout | Demo | Conf |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1a | J | 6 | 5 | 4 | 4 | 2 | 4 | 3 | 0.12 |
+| 1a | T | 6 | 4 | 4 | 4 | 3 | 4 | 3 | 0.12 |
+| 1b | J | 7 | 6 | 5 | 6 | 6 | 5 | 4 | 0.20 |
+| 1b | T | 6 | 5 | 5 | 6 | 5 | 5 | 3 | 0.20 |
+| **2** | **J** | **7** | **7** | **5** | **7** | **6** | **6** | **4** | **0.25** |
+| **2** | **T** | **7** | **6** | **6** | **7** | **5** | **6** | **4** | **0.27** |
+
+Confidence: 0.12 → 0.20 → **0.25 / 0.27**. Gains: insight, proof, blackout.
+**Demo readiness stuck at 4:** no served page with the network off, map still OpenFreeMap.
+
+---
+
+# Round 2 · decisions
+
+- **Sentence (Mentor J):** "When the Internet goes down, our AI knows which number it is
+  missing: the wind direction. Without it, a smog control room's thirty phone calls are a
+  lottery; one sentence from the airport radio, confirmed by a person, makes them the right
+  thirty."
+- **Clock:** 07:45, heard 260° / 4 kt, triage the 08:00 hour (270°). Not circular.
+- **Climax under review:** right calls of 30, not list size. Pending a non-self-scored re-run.
+- **NOx** decided; 386/203 retired; threshold open (sweep, stated rule).
+- **Classes at low sun narrowed:** no A or B at a January sunrise.
+- **Clip:** the Apple voice is out; a teammate reads 260°. **Parser** hardened; show the refusal.
+- **Silent wind prints the broadcast page only.** N = 30 per caller, assumed.
+- **Dropped:** "the list collapses", every list-size claim for 08:00, the lid step 188 → 55,
+  moving the story hour, ATIS cloud → class (Q&A), Prokino's rank as a promise.
+
+---
+
+# Round 2 · steering for round 3
+
+| Who | Next |
+| --- | --- |
+| Wind engineer | **Tile-free map + served offline run, timed, screenshot**; parser fix + 6 tests; class bands; `story-hour.js` (260°) → cached hour; weighted votes; VOI line; print |
+| Ideator B | Story hour and episode with heard 260° vs truth; threshold sweep; weight-shape sensitivity; `voi.js` with a test |
+| Data scout | Climatology by month × hour in the store; CBS wijk outlines; teammate clip at 260°; KNMI DD convention |
+| Ideator A | Beats around right calls; stopwatch run under 4:30; traffic-NOx Q&A line |
+| Documenter | One ledger with an "on stage" column; five pitch slides with placeholders |
+
+Mentors expect: a screenshot of `/smog` with the network off, a map with outlines, and stage
+numbers from one script.
