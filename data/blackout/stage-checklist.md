@@ -19,6 +19,9 @@ Order: **A → B → D → C.** Between A3 and B5, copy nothing (the clipboard h
 
 ## B. One run with Wi-Fi physically off (12 min)
 
+0. **B0, online, deck:** repo root, `(cd src/slides/pitch && npm install && npm run build)` (static, `dist/`), then
+   `(cd src/slides/pitch && npm run export)` (PDF; default name `slides-export.pdf`). Copy the PDF to a USB stick. PDF fallback:
+   laptop `src/slides/pitch/slides-export.pdf` · USB ______. Never present from `slidev dev`.
 1. Online: `cd src/visualization && npm run build`.
 2. Wi-Fi off, cable out. `networksetup -getairportpower en0` → `Off`; `curl -m 5 -sI https://example.com` → fails.
 3. `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort`
@@ -45,6 +48,9 @@ Order: **A → B → D → C.** Between A3 and B5, copy nothing (the clipboard h
     input" does **not** say "Knowing it would leave about 562" (wind engineer's fix; write what it
     says); **Print phone page is reachable by scrolling**. From about 5 m: can you read the
     "List unchanged … 260°" line? Write yes/no.
+11. **Heard screenshot at the stage zoom** (⌘⇧4, the panel): save as `data/blackout/heard-150.png` for the documenter.
+12. **Deck, Wi-Fi still off:** `python3 -m http.server 4174 --bind 127.0.0.1 --directory src/slides/pitch/dist`,
+    (repo root) open `http://127.0.0.1:4174/`, never reload a slide URL; switch to `/smog` and back once (⌘-Tab or tabs); time it. Deck blank? Open the PDF.
 
 ## D. Print both sheets (10 min, same build)
 
@@ -57,7 +63,7 @@ write what failed. Print both; bring them to the stage.
 
 Read the final script aloud once with the slides, clip and demo (3b typed, 3c ⌘V). **Limit 4:15.**
 
-## Results (a person fills this in; agent status at round 6: nothing done, no owner named)
+## Results (a person fills this in, or copy their words verbatim; agent status at round 7, 06:02: nothing done, no owner named)
 
 | Step | Result |
 | --- | --- |
@@ -66,6 +72,7 @@ Read the final script aloud once with the slides, clip and demo (3b typed, 3c �
 | B zoom used (%) / "No phone list" readable at 5 m / "List unchanged … 260°" readable at 5 m | not done, owner ______ |
 | B held wait (s) / 3b time (s) / refusal text as expected / ⌘V-to-heard (s) | not done, owner ______ |
 | B top 8 shows / VOI line text in heard state / Print phone page reachable by scroll | not done, owner ______ |
+| B0 deck built / PDF exported / on USB · B12 deck opens offline / deck ↔ `/smog` and back (s) / heard-150.png saved | not done, owner ______ |
 | D preview one sheet per page + stamp (sheet 1 / sheet 2) / printed | not done, owner ______ |
 | C full script time (m:s), limit 4:15 | not done, owner ______ |
 
