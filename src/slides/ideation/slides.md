@@ -394,3 +394,93 @@ the cache in the page; **the true wind shows in the panel header during blackout
 
 **Human-only, raised tonight:** record the clip · one run with Wi-Fi physically off on the stage
 laptop · one stopwatch read. No agent can do these.
+
+---
+layout: section
+---
+
+# Round 4
+
+The honest cone is in the app and two scripts agree. The price: the radio no longer shortens the
+list, so the screen and the claims must say what it does change.
+
+---
+
+# Round 4 · what the participants brought
+
+| Who | Contribution |
+| --- | --- |
+| Wind engineer | **Age-correct heard cone in the app** (±92–95°); 07:00-local hour **258 → 0** missed. Full run from the app's code path: **6 of 5,703** stagnant site-hours missed (old cone 762). **Cache wired: ~50 ms** (was 9.0 s / 5.6 s). True weather hidden; **VOI line on screen**; two sheets with print CSS. **85 tests, 1.6 s.** Reported the price himself: heard list **1,357 = silent**. |
+| Ideator B | One home for the shared code. `voi-sweep.mjs` on the app path, before/after from one script: **missed 13.4% → 0.1%, right calls 18% → 42%**, uniform 35% (not 31%), oracle 95%. **Table 2** with block bootstraps. Reconciled 16.9% and the Prokino ranks. The "we found our own bug" beat. |
+| Data scout | Clip re-timed to **0655**. **`stage-checklist.md`**. Server from source: **`npm run preview`** (Python 404s on `/smog`). **PDOK wijken: CC BY 4.0**, credit line. **Clip still not recorded.** |
+| Ideator A | **One script**, five parts, 386 words, **4:09 at machine pace**. No human has read it. Every spoken number tied to the ledger. |
+
+<small>All dispersion numbers: model, industrial sources only, NOx ≥ 1 µg/m³, 71 stagnant hours unless said.</small>
+
+---
+
+# Round 4 · the turn of the round
+
+| Episode, 71 stagnant hours | Right calls | Missed site-hours |
+| --- | --- | --- |
+| silent (no wind reading) | 18% | — |
+| held 3 h | 23% | — |
+| heard 1 h old, round-3 cone | 43% | 762 of 5,703 (13.4%) |
+| **heard 1 h old, cone aged to the end of the hour (app)** | **42%** | **6 of 5,703 (0.1%)** |
+| oracle (exact wind) | 95% | — |
+
+**Story hour, 08:00:** list **1,357 → 1,357** after the radio. The radio changes **the order,
+not the list.**
+
+Mentors: the stage shows **held**, so 42 / 23 = 1.8, not "more than double". Name the baseline.
+
+<small>`voi-sweep.mjs` (B), misses confirmed by `ensemble-check.js` (engineer); `story-hour.json`.</small>
+
+---
+
+# Round 4 · mentors' scores
+
+| Round | Mentor | Prob | Ins | Sol | Proof | Next | Blackout | Demo | Conf |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1a | J / T | 6 / 6 | 5 / 4 | 4 / 4 | 4 / 4 | 2 / 3 | 4 / 4 | 3 / 3 | 0.12 / 0.12 |
+| 1b | J / T | 7 / 6 | 6 / 5 | 5 / 5 | 6 / 6 | 6 / 5 | 5 / 5 | 4 / 3 | 0.20 / 0.20 |
+| 2 | J / T | 7 / 7 | 7 / 6 | 5 / 6 | 7 / 7 | 6 / 5 | 6 / 6 | 4 / 4 | 0.25 / 0.27 |
+| 3 | J / T | 7 / 7 | 8 / 7 | 5 / 5 | 7 / 7 | 6 / 6 | 7 / 7 | 5 / 4 | 0.27 / 0.27 |
+| **4** | **J / T** | **7 / 7** | **8 / 8** | **6 / 6** | **8 / 7** | **6 / 6** | **7 / 7** | **6 / 5** | **0.33 / 0.30** |
+
+Confidence up for both for the first time since round 2. Up: solution, proof (J), insight (T),
+demo readiness. **Ceilings:** J's demo stays at 6 and his confidence below about 0.4 without the
+four human steps; T: above 0.5 needs paper in a juror's hand, a clip with Wi-Fi off, a stopwatch.
+
+---
+
+# Round 4 · decisions
+
+- **Cone fix accepted**, two scripts: 762 → 6 of 5,703; 258 → 0 at 07:00 local.
+- **The visible change at the radio:** no call order before a direction ("No phone list …"); after
+  it the top 30, the phone button, and "List unchanged (1,357) · call order now weighted toward
+  260°". "1,357 → 1,357" goes.
+- **Baseline named:** "without a wind reading, one in six; with a radio reading an hour old, two in
+  five". The verb waits for Mentor T's paired ratio test (point 2.34).
+- **Sentence:** "… and **almost** nobody drops off the warning."
+- Held cone gets the same fix; fold the residents timeline and the truth-check line; refusal from a
+  stored case before the clip; `pbcopy`; `npm run preview`; limit **4:15**; PDOK credit.
+- **Mentors differ:** finishing the silent `ensemble-check` run (J yes, T not for the stage);
+  refusal in the panel (T) or the terminal (J).
+- **Retired:** 1,357 → 1,298, 31%, 16.9%, "nobody", "the cone closes", every Prokino rank, R1 on
+  stage, "5% by design" spoken, screenshot 5 as app output (hand-drawn highlight).
+
+---
+
+# Round 4 · steering for round 5
+
+| Who | Next |
+| --- | --- |
+| Wind engineer | No ranking before a direction; replace the shrink line; fold the truth leaks; held-cone fix + test; refusal message; PDOK attribution; new held and heard screenshots |
+| Ideator B | One `voi-sweep` run after the held fix; paired block bootstrap of heard ÷ silent and ÷ held; one verdict on the verb |
+| Data scout | `pbcopy`; limit 4:15; a print slot and print-preview check; get names on the checklist |
+| Ideator A | Three word edits; then a human stopwatch |
+| Documenter | The pitch deck in `src/slides/pitch/`, slide text ready in `concept.md` |
+
+**Four human tasks, owners still blank:** record the clip · Wi-Fi physically off with `npm run
+preview` · print both sheets · one stopwatch read under 4:15.
