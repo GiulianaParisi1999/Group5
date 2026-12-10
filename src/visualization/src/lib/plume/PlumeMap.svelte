@@ -4,9 +4,9 @@
 	import '#lib/maplibre-worker.js'; // so the map also works in the production build
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import { gridConcentration, kgPerYearToGPerS } from './gaussian.js';
-	import { exposure } from './exposure.js';
+	import { exposure, sample } from './exposure.js';
 	import { PlumeParticleLayer } from './PlumeParticles.js';
-	import { concColor, SITE_TYPES, toLngLat } from './regional.js';
+	import { concColor, SITE_TYPES, toLngLat, toLocal } from './regional.js';
 
 	// The regional view: stacks, their plumes as particles and a ground-level concentration
 	// overlay, CBS squares and sensitive sites. `ps` holds the controls and receives the results
@@ -15,6 +15,20 @@
 
 	/** @type {HTMLDivElement} */
 	let container;
+	const publicAreas = [
+		{ name: 'Het Park', coordinates: [4.4790, 51.9085] },
+		{ name: 'Zuiderpark', coordinates: [4.4864, 51.8797] },
+		{ name: 'Weena', coordinates: [4.4717, 51.9245] },
+		{ name: 'Lijnbaan', coordinates: [4.4764, 51.9210] },
+		{ name: 'Binnenrotte', coordinates: [4.4868, 51.9224] },
+		{ name: 'Depot Boijmans', coordinates: [4.4729, 51.9153] },
+		{ name: 'Kunsthal', coordinates: [4.4738, 51.9108] }
+	];
+	let publicAreaPeak = $state('');
+	const publicAreaBounds = new maplibregl.LngLatBounds();
+	for (const { coordinates } of publicAreas) {
+		publicAreaBounds.extend([coordinates[0], coordinates[1]]);
+	}
 	/** @type {maplibregl.Map | null} */
 	let map = $state(null);
 	/** @type {PlumeParticleLayer | null} */
@@ -145,6 +159,40 @@
 
 		particles = new PlumeParticleLayer({ id: 'pl-particles', origin });
 		m.addLayer(particles);
+
+		m.addSource('pl-public-areas', {
+			type: 'geojson',
+			data: { type: 'FeatureCollection', features: [] }
+		});
+		m.addLayer({
+			id: 'pl-public-areas',
+			type: 'circle',
+			source: 'pl-public-areas',
+			paint: {
+				'circle-radius': ['case', ['get', 'highest'], 10, 5],
+				'circle-color': ['case', ['get', 'highest'], '#b83217', '#245e83'],
+				'circle-stroke-width': 2,
+				'circle-stroke-color': '#fff'
+			}
+		});
+		m.addLayer({
+			id: 'pl-public-area-labels',
+			type: 'symbol',
+			source: 'pl-public-areas',
+			layout: {
+				'text-field': ['get', 'label'],
+				'text-font': ['Noto Sans Regular'],
+				'text-size': 12,
+				'text-offset': [0, 0.9],
+				'text-anchor': 'top',
+				'symbol-sort-key': ['case', ['get', 'highest'], 0, 1]
+			},
+			paint: {
+				'text-color': ['case', ['get', 'highest'], '#92280f', '#153b54'],
+				'text-halo-color': '#fff',
+				'text-halo-width': 2
+			}
+		});
 	}
 
     $effect(() => {
@@ -176,6 +224,30 @@
 		}));
 		const met = { u10: speed, direction, stability };
 		const [field] = gridConcentration({ sources: stacks.filter((/** @type {any} */ s) => s.visible), grid, met });
+
+		const sampled = publicAreas.map(({ name, coordinates }) => {
+			const [lon, lat] = coordinates;
+			const [x, y] = toLocal(origin, lon, lat);
+			return { name, coordinates, value: sample(field, grid, x, y) };
+		});
+		const peak = Math.max(...sampled.map(({ value }) => value));
+		const format = (/** @type {number} */ value) =>
+			value > 0 && value < 0.01 ? '<0.01' : value.toFixed(2);
+		const highestNames = sampled.filter(({ value }) => value === peak).map(({ name }) => name);
+		publicAreaPeak = peak > 0
+			? `${highestNames.join(', ')} · ${format(peak)} µg/m³ ${pollutant}`
+			: 'No modeled contribution at the selected locations';
+		/** @type {maplibregl.GeoJSONSource} */ (m.getSource('pl-public-areas')).setData({
+			type: 'FeatureCollection',
+			features: sampled.map(({ name, coordinates, value }) => ({
+				type: 'Feature',
+				properties: {
+					label: `${name} · ${format(value)}`,
+					highest: peak > 0 && value === peak
+				},
+				geometry: { type: 'Point', coordinates }
+			}))
+		});
 
 		// Overlay: log colour scale between 1/1000 of the level and 10× the level.
 		const { nx, ny } = grid;
@@ -213,6 +285,14 @@
 </script>
 
 <div class="map" bind:this={container}></div>
+{#if map}
+	<div class="public-areas">
+		<button onclick={() => map?.fitBounds(publicAreaBounds, { padding: 55, pitch: 0, maxZoom: 13 })}>
+			Zoom to public areas
+		</button>
+		<p aria-live="polite">Highest at selected locations<br /><strong>{publicAreaPeak}</strong></p>
+	</div>
+{/if}
 <div class="banner" title="Gaussian plume screening of reported industrial point sources only: flat terrain, one wind, no chemistry, assumed stack heights. Not air quality, not a health assessment.">
 	SCREENING MODEL: industrial point sources only, not air quality
 </div>
@@ -221,6 +301,21 @@
 	.map {
 		position: absolute;
 		inset: 0;
+	}
+	.public-areas {
+		position: absolute;
+		top: 12px;
+		left: 12px;
+		max-width: calc(100% - 65px);
+		padding: 0.55rem 0.7rem;
+		background: var(--warning-bg);
+		color: var(--warning-ink);
+		border: 1px solid var(--line);
+		border-radius: 4px;
+		font-size: 0.8rem;
+	}
+	.public-areas p {
+		margin: 0.4rem 0 0;
 	}
 	.banner {
 		position: absolute;
