@@ -3,12 +3,13 @@
 	import * as maplibregl from 'maplibre-gl';
 	import '#lib/maplibre-worker.js'; // so the map also works in the production build
 	import 'maplibre-gl/dist/maplibre-gl.css';
-	import { PLACES, ROTTERDAM_BOUNDS, PILOT_AREA } from '#lib/places.js';
 	import { TILESETS } from '#lib/tiles3d.js';
 
-	// A 2D/3D web map of Rotterdam. `layers` says which information layers are on;
-	// `place` is a key of PLACES: change it and the camera flies there.
-	let { layers, place = 'rotterdam' } = $props();
+	let { layers } = $props();
+
+	// Frame Rotterdam and its port, from Hoek van Holland to the eastern city.
+	/** @type {[[number, number], [number, number]]} */
+	const ROTTERDAM_BOUNDS = [[4.08, 51.85], [4.61, 52.01]];
 
 	/** @type {HTMLDivElement} */
 	let container; // the <div> the map draws into
@@ -99,38 +100,11 @@
 				underLabels
 			);
 
-			// The pilot area: the saved 500 × 500 m Afrikaanderplein demo.
-			m.addSource('pilot', { type: 'geojson', data: PILOT_AREA });
-			m.addLayer({ id: 'pilot-fill', type: 'fill', source: 'pilot', paint: { 'fill-color': '#2e7d32', 'fill-opacity': 0.12 } }, underLabels);
-			m.addLayer({
-				id: 'pilot-line',
-				type: 'line',
-				source: 'pilot',
-				paint: { 'line-color': '#2e7d32', 'line-width': 2.5, 'line-dasharray': [2, 1] }
-			});
-
-			m.on('click', 'pilot-fill', (e) => {
-				new maplibregl.Popup()
-					.setLngLat(e.lngLat)
-					.setHTML(`<strong>${e.features?.[0].properties.name}</strong><br><small>RD New 93700,434900 – 94200,435400</small>`)
-					.addTo(m);
-			});
-			m.on('mouseenter', 'pilot-fill', () => (m.getCanvas().style.cursor = 'pointer'));
-			m.on('mouseleave', 'pilot-fill', () => (m.getCanvas().style.cursor = ''));
-
 			map = m;
 			addDeck(m);
 		});
 
 		return () => m.remove(); // clean up when the component goes away
-	});
-
-	// Fly the camera when `place` changes.
-	$effect(() => {
-		const p = PLACES[place];
-		if (!map || !p) return;
-		if (p.bounds) map.fitBounds(p.bounds, { padding: 20, pitch: p.pitch, bearing: p.bearing, duration: 2500 });
-		else if (p.center) map.flyTo({ center: p.center, zoom: p.zoom, pitch: p.pitch, bearing: p.bearing, duration: 3000, essential: true });
 	});
 
 	// Show or hide layers when the checkboxes in the layer panel change.
@@ -141,8 +115,6 @@
 		const show = (id, on) => m.getLayer(id) && m.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
 		show('buildings-3d', layers.buildings3d.visible);
 		show('building', !layers.buildings3d.visible); // the basemap's flat footprints
-		show('pilot-fill', layers.pilot.visible);
-		show('pilot-line', layers.pilot.visible);
 	});
 
 	// The 3D Tiles layers. A tileset is only fetched once its layer is first switched on;

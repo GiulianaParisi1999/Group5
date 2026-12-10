@@ -1,76 +1,76 @@
 # Rotterdam wind, industrial pollution, and urban triage: implementation plan
 
-Updated 9 December 2026 to reflect all `/grill-me` architecture decisions.
+Updated 9 December 2026 to align the `/grill-me` implementation plan with `2nd idea brainstorming__.docx.pdf` (*Street air in Rotterdam: where industrial pollutants go*).
 
-**System boundary:** A teammate already operates the interactive **3DBAG Rotterdam map**. This repository builds the **local Python FastAPI REST API** (`src/`) that takes GeoJSON selections and timestamps from that map, runs live-weather-driven 3D wind and pollution simulations, couples them with heatmaps, and returns overlays and decisions. The earlier offline Afrikaanderplein tree-ranking demo (`rank_trees.py`, `viewer.html`, `data/pilot/`) is retired and replaced by this backend.
+System boundary: A teammate operates the interactive **3DBAG Rotterdam map**. This repository builds the **local Python FastAPI REST API** (`src/`) and shared 3-block analytical engine powering both the Municipality view (existing-industry compliance and new factory siting) and the Citizen view (lowest-exposure street routing, geometry-based summer cold spots, and vulnerable-group advisories). The older Afrikaanderplein tree-ranking demo (`rank_trees.py`, `viewer.html`, `data/pilot/`) stays retired, while the new industrial-wind platform provides a dedicated **Blackout mode** fallback bundle when Internet access is lost.
 
-**Related pages:** [[Rotterdam Wind and Pollution Triage Specification]] · [[Rotterdam Wind and Pollution Triage APIs and Datasets]] · [[Rotterdam Wind and Pollution Triage Overview]] · [[Rotterdam Wind and Pollution Triage Weather Layers]] · [[Rotterdam Wind and Pollution Triage Pollution Sources]]
+Related pages: [[Rotterdam Wind and Pollution Triage Specification]] · [[Rotterdam Wind and Pollution Triage APIs and Datasets]] · [[Rotterdam Wind and Pollution Triage Overview]] · [[Rotterdam Wind and Pollution Triage Weather Layers]] · [[Rotterdam Wind and Pollution Triage Pollution Sources]] · [[4TU Hackathon]]
 
 ## Locked-in design decisions
 
 | Component | Agreed design |
 | --- | --- |
-| Integration pattern | Local Python **FastAPI** service (`127.0.0.1`) serving GeoJSON and JSON responses to the teammate's 3DBAG Rotterdam map. |
-| 3D wind engine | Fast **3D Python diagnostic mass-consistent solver** (`NumPy` and `SciPy`) on a 3D voxel grid built from 3DBAG heights and AHN4 terrain, driven directly by live **KNMI EDR** (`06344`, `06343`) and **Open-Meteo HARMONIE** (+24 h) wind inputs, optionally calibrated against precomputed `QES-Winds` (`UtahEFD/QES-Public`) or `City4CFD` + OpenFOAM sectors. |
-| Compliance checker | Trigger alerts when live **Luchtmeetnet** / **Samen Meten** readings or simulated downwind plumes breach Dutch (`40 / 40 / 25 µg/m³`) or EU 2030 (`20 / 20 / 10 µg/m³`) limits, then rank upwind **EEA IEPR / Emissieregistratie** facilities by directional plume alignment and emission share as `Investigation Recommended`. |
-| Factory siting checker | Multi-rule check returning `Can Build`, `Restricted`, or `Cannot Build` by testing downwind plumes over prevailing winds against **PDOK BAG v2** sensitive/residential buildings, cumulative pollution limits, BGT land-use compatibility, and 3D wind-corridor blockages. |
-| Public exposure advisory | Three-tier live and +24 h exposure zones (`Low`, `Caution for Sensitive Groups`, `Avoid Outdoor Work`) combining simulated downwind $\text{NO}_2$/$\text{PM}_{2.5}$/$\text{PM}_{10}$ plumes, station readings, and **2 m Climate Impact Atlas PET** heat stress, with explicit workplace guidance for pregnant workers, children, and respiratory/cardiovascular risk groups. |
+| Integration pattern | Local Python **FastAPI** service (`127.0.0.1`) serving GeoJSON and JSON responses to the teammate's 3DBAG Rotterdam map and the embedded simulation UI. |
+| Pilot boundary and tracers | MVP focuses on a Rotterdam industrial-residential pilot corridor with 1 to 3 industries using an **inert tracer** (`NO2` or `PM2.5`, no photochemistry). Whole-city real-time streaming, full LES/CFD, and NO2/O3 chemistry belong to the roadmap. |
+| 3D wind and canyon engine | Fast **3D Python diagnostic mass-consistent solver** (`NumPy` and `SciPy`) on a 3D voxel grid built from 3DBAG heights (`H/W` ratio, orientation) and AHN4 terrain, driven by **KNMI EDR** (`06344`, `06343`), **Open-Meteo HARMONIE** (+24 h), or historical wind-rose snapshots. |
+| Uncertainty and increment split | Every concentration and cold-spot estimate reports separate **industrial increment above background**, total concentration, and an explicit `±` uncertainty interval adjusted by station calibration (13 RIVM-DCMR stations) and data age. |
+| Summer cold spots | Geometry and wind-only cooling estimator (`Block 2`) using building openness, street orientation, density, and airflow with no industrial inputs (`± °C` interval in MVP; ML + satellite LST on roadmap). |
+| Declared priority weights | Non-AI `Block 3` scoring using visible, adjustable weights across children, elderly people, schools, hospitals, care homes, and pregnant outdoor workers (`PDOK BAG v2` + `OSM`). |
+| Municipality compliance and siting | Flags exceedances against Dutch (`40 / 40 / 25 µg/m³`) and EU 2030 (`20 / 20 / 10 µg/m³`) limits as `Investigation Recommended`, ranks multi-site candidate factories (`Can Build`, `Restricted`, `Cannot Build`), and highlights avoid zones around sensitive receptors. |
+| Citizen routing and exposure | Optimizes lowest-exposure walk/cycle routes on `OSM` streets compared side by side against the shortest route (with street-level explanations), alongside three-tier advisories (`Low`, `Caution for Sensitive Groups`, `Avoid Outdoor Work`). |
+| Blackout mode | Pre-saved local pilot bundle (3DBAG, OSM streets, 1 to 3 emitters, wind rose, and station history). Offline requests set `blackout_mode: true`, show `data X hours old`, and widen uncertainty bounds automatically. |
 
 ## FastAPI endpoint contract
 
 | Endpoint | Input | Response payload |
 | --- | --- | --- |
-| `POST /api/wind-plume` | `bbox` or `polygon` (GeoJSON), `timestamp` (live or `+1..24h`), optional `height_m` | 3D wind vectors `(u, v, w)`, low-ventilation canyon zones, simulated $\text{NO}_2$/$\text{PM}$ plumes, coupled 2 m PET heat overlay, and weather metadata |
-| `GET /api/compliance/alerts` | `bbox` or district code, `limit_standard` (`dutch` or `eu_2030`), `timestamp` | Exceedance polygons, live `Luchtmeetnet` / `Samen Meten` station readings, and ranked upwind `EEA IEPR` facilities marked `Investigation Recommended` |
-| `POST /api/siting/check` | Proposed factory `polygon` (GeoJSON), `building_height_m`, `emission_profile` | `Can Build` / `Restricted` / `Cannot Build` verdict, rule-by-rule breakdown, impacted BAG v2 sensitive buildings, and wind-corridor impact |
-| `GET /api/exposure/advisory` | `bbox` or `point`, `timestamp`, `group` (`general`, `pregnant`, `respiratory`) | Three-tier zone GeoJSON (`Low`, `Caution`, `Avoid Outdoor Work`) plus plain-language exposure guidance and data timestamps |
+| `POST /api/wind-plume` | `bbox` or `polygon` (GeoJSON), `timestamp` (live or `+1..24h`), optional `tracer` (`NO2` / `PM2.5`), `height_m` | 3D wind vectors `(u, v, w)`, `H/W` canyon stagnation zones, separated `background` + `industrial_increment` + `total` plumes with `±` intervals, weather age, and `blackout_mode` flag |
+| `GET /api/compliance/alerts` | `bbox` or pilot corridor, `limit_standard` (`dutch` or `eu_2030`), `priority_weights`, `timestamp` | Population-weighted exceedance polygons with `±` bounds, 13 RIVM-DCMR `Luchtmeetnet` / `Samen Meten` station comparisons, and upwind `EEA IEPR` facilities marked `Investigation Recommended` |
+| `POST /api/siting/check` | One or more candidate factory `polygons` (GeoJSON), `building_height_m`, `emission_profile` | Multi-site ranking plus `Can Build` / `Restricted` / `Cannot Build` verdict, rule breakdown, impacted `BAG v2` / `OSM` avoid zones (schools, care homes, hospitals), and wind-corridor impact |
+| `GET /api/exposure/advisory` | `bbox` or `point`, `timestamp`, `profile` (`general`, `child`, `elderly`, `pregnant`, `respiratory`) | Three-tier zone GeoJSON (`Low`, `Caution`, `Avoid Outdoor Work`) with `±` bounds, plain-language guidance, and `data X hours old` provenance |
+| `POST /api/route/optimize` | `origin`, `destination`, `timestamp`, `profile` (`general`, `child`, `elderly`, `pregnant`) | Lowest-exposure route vs. shortest baseline GeoJSON, cumulative dose comparison (`±` interval), and street-level plume/geometry explanations |
+| `GET /api/cold-spots` | `bbox` or `point`, `timestamp` (wind speed/direction, no industry inputs) | Urban-form and wind cooling zones showing estimated `°C cooler ± interval` and street openness/orientation metrics |
 
-## Planned module layout in `src/`
+## Module layout in `src/`
 
-| Module | Responsibility |
-| --- | --- |
-| `src/ingestion/industrial.py` | Load and normalize EEA IEPR / Emissieregistratie facilities in `EPSG:28992` |
-| `src/ingestion/receptors.py` | Fetch PDOK BGT surfaces, 3DBAG heights, AHN4 terrain, and PDOK BAG v2 sensitive uses (`gebruiksdoel`) |
-| `src/ingestion/weather.py` | Fetch live KNMI EDR (`06344`, `06343`) and Open-Meteo HARMONIE +24 h wind forecasts with timeout/stale caching |
-| `src/ingestion/air_quality.py` | Fetch live Luchtmeetnet (Rotterdam), RIVM Samen Meten sensors, and RIVM GCN 1 km background grids |
-| `src/wind/voxel_solver.py` | Build 3D building/terrain voxel grid (`EPSG:28992`/`7415`), enforce mass conservation (`NumPy`/`SciPy`), and output `(u, v, w)` vectors and stagnation zones |
-| `src/wind/plume.py` | Advect industrial emissions along the 3D wind field and couple wind stagnation with 2 m Climate Impact Atlas PET heat stress |
-| `src/checkers/compliance.py` | Check threshold breaches (`Dutch` vs `EU 2030`) and score upwind industrial emitters for Gemeente inspection |
-| `src/checkers/siting.py` | Evaluate proposed factory footprints against downwind BAG v2 receptors, cumulative loads, BGT zones, and wind corridors |
-| `src/checkers/exposure.py` | Compute three-tier public and vulnerable-group exposure advisories (`Low`, `Caution`, `Avoid Outdoor Work`) |
-| `src/api/app.py` | FastAPI server exposing the four endpoints with CORS enabled for the teammate's 3DBAG Rotterdam map |
-| `src/tests/` | Unit, physics-conservation, API contract, and spatial validation (`MAPE %`, `NRMSE %`, `Spearman ρ`) pytest suite |
+| Module | Responsibility | Status |
+| --- | --- | --- |
+| `src/windsim/live_data.py` | Fetch live 3DBAG/BGT/BAG v2 buildings and receptors, Open-Meteo HARMONIE wind, KNMI EDR/observations, Luchtmeetnet (13 RIVM-DCMR stations), RIVM GCN background, and pilot EEA IEPR/Emissieregistratie emitters, with offline snapshot fallback | Active (extend with OSM & Blackout age tracking) |
+| `src/windsim/solver.py` | Build 3D building/terrain voxel grids (`EPSG:28992`), enforce divergence-free wind (`∇·u = 0`), compute canyon `H/W` trapping, and advect inert-tracer (`NO2` / `PM2.5`) plumes above background | Active (add `±` uncertainty & geometry cold spots) |
+| `src/windsim/checkers.py` | Evaluate compliance thresholds (`Dutch` vs `EU 2030`) with upwind `Investigation Recommended` ranking, multi-rule factory siting checks, and 3-tier vulnerable exposure advisories | Active (add priority weights, multi-site rank, & routing) |
+| `src/api/app.py` | FastAPI service exposing the REST/GeoJSON endpoints with CORS enabled for the 3DBAG Rotterdam map and local UI | Active (`wind-plume`, `compliance/alerts`, `siting/check`, `exposure/advisory`; add `route/optimize` & `cold-spots`) |
+| `src/visualization/` | Interactive SvelteKit/MapLibre WebGL2 wind and plume interface backed by `src/lib/windsim/api.js`, `WindMap.svelte`, and `WindPanel.svelte` | Active (add Municipality/Citizen toggle, `±` UI & Blackout banner) |
+| `src/tests/test_windsim_api.py` | Physics-conservation, API contract, threshold boundary, siting rejection, and Blackout fallback pytest suite | Active |
 
 ## Implementation tasks
 
-### Task 1: Replace legacy pipeline and scaffold FastAPI + data fetchers
+### Task 1: Pilot data fetchers, priority weights, and Blackout snapshot store
 
-- [ ] Retire obsolete pilot/tree-ranking scripts and update `src/requirements.txt` (`fastapi`, `uvicorn`, `numpy`, `scipy`, `geopandas`, `shapely`, `rasterio`, `httpx`, `pytest`).
-- [ ] Implement `src/ingestion/industrial.py` (EEA IEPR / Emissieregistratie Rotterdam emitters) and `src/ingestion/receptors.py` (3DBAG heights, BGT surfaces, AHN4 DTM/DSM, BAG v2 `gebruiksdoel`).
-- [ ] Implement `src/ingestion/weather.py` (KNMI EDR + Open-Meteo HARMONIE) and `src/ingestion/air_quality.py` (Luchtmeetnet + Samen Meten + RIVM GCN), preserving timestamps, missing-data states, and stale flags (>60 min).
-- [ ] Write pytest fixture tests covering wrong CRS rejection, partial API failures, stale weather handling, and empty/missing sensor reads.
+- [ ] Lock one Rotterdam industrial-residential pilot corridor (1 to 3 active `EEA IEPR` / `Emissieregistratie` facilities) with `3DBAG` buildings, `OSM` walkable street graph, `PDOK BGT`/`BAG v2` sensitive uses, `AHN4` terrain, and Ruisdael 13 `RIVM-DCMR` station baselines.
+- [ ] Configure declared, user-adjustable priority weights across children, elderly people, schools, hospitals, care homes, and pregnant outdoor workers.
+- [ ] Package the local **Blackout mode** fallback bundle (`3DBAG`, `OSM` graph, 1 to 3 emitters, wind rose, recent station history) with automatic `data X hours old` tracking and pytest failure-mode tests.
 
-### Task 2: 3D diagnostic wind solver and plume/heat coupling
+### Task 2: 3D wind solver, uncertainty intervals, and geometry cold spots
 
-- [ ] Implement `src/wind/voxel_solver.py`: convert 3DBAG building geometries and AHN terrain inside the queried bounding box into a 3D voxel mask, apply an atmospheric boundary-layer inflow profile from KNMI/HARMONIE wind speed and direction, and solve a fast divergence-free (`∇·u = 0`) projection via `SciPy` sparse/FFT Poisson solver with building wake/canyon attenuation.
-- [ ] Implement `src/wind/plume.py`: compute downwind concentration increments ($\text{NO}_2$, $\text{PM}_{2.5}$, $\text{PM}_{10}$) from upwind industrial sources over the 3D wind field and couple wind-stagnation zones with the 2 m PET heatmap.
-- [ ] Validate wind-corridor attenuation against synthetic canyon fixtures (zero divergence, wake slowdown behind taller blocks) and run spatial hold-out checks (`MAPE %`, `NRMSE %`, `Spearman ρ`) comparing modelled concentrations against Rotterdam Luchtmeetnet / Samen Meten stations.
+- [ ] Compute canyon `H/W` ratios and street wind angles alongside the divergence-free (`∇·u = 0`) 3D voxel wind solver (`NumPy`/`SciPy`) and inert-tracer (`NO2` / `PM2.5`) advection.
+- [ ] Separate **industrial increment above background** (`RIVM GCN`) from total concentration, integrate optional station calibration, and propagate `±` uncertainty bands across online and Blackout states.
+- [ ] Implement the wind-and-geometry **summer cold spots** module (`GET /api/cold-spots`, no industrial inputs) returning estimated `°C cooler ± interval`, plus spatial hold-out checks (`MAPE %`, `NRMSE %`, `Spearman ρ`).
 
-### Task 3: Compliance alerts, factory siting, and exposure advisories
+### Task 3: Municipality compliance/siting and Citizen exposure/routing
 
-- [ ] Implement `src/checkers/compliance.py`: evaluate station observations and modelled plumes against Dutch and EU 2030 limits, rank upwind `EEA IEPR` facilities by directional plume alignment and emission share, and output `Investigation Recommended` alerts.
-- [ ] Implement `src/checkers/siting.py`: accept a proposed factory GeoJSON polygon, height, and emission class; check downwind BAG v2 sensitive receptors under the Rotterdam wind rose, cumulative concentration thresholds, BGT zoning compatibility, and 3D wind-corridor blockage to return `Can Build`, `Restricted`, or `Cannot Build`.
-- [ ] Implement `src/checkers/exposure.py`: map current and +24 h three-tier zones (`Low`, `Caution for Sensitive Groups`, `Avoid Outdoor Work`) for general public, pregnant workers, and respiratory/cardiovascular groups.
-- [ ] Write regression tests for threshold boundary conditions, upwind attribution ranking, factory siting rejection triggers, and exposure tier transitions.
+- [ ] Extend `compliance` to apply declared population priority weights, compare street predictions against the 13 RIVM-DCMR stations, and report `±` bounds on `Investigation Recommended` alerts.
+- [ ] Extend `siting` to compare multiple candidate industrial sites ranked by population exposure and threshold exceedances while flagging avoid zones around schools, care homes, and hospitals.
+- [ ] Implement `POST /api/route/optimize` comparing the lowest-exposure street route against the shortest origin-to-destination route per sensitivity profile (`child`, `elderly`, `pregnant`, `general`) with segment explanations.
 
-### Task 4: FastAPI integration and end-to-end verification with the 3DBAG map
+### Task 4: FastAPI endpoints and 3DBAG map integration
 
-- [ ] Implement `src/api/app.py` with Pydantic request/response schemas, GeoJSON validation, bounded area limits (`<= 25 ha` or configured district cap for 3D voxel speed), and CORS configuration for the teammate's 3DBAG frontend.
-- [ ] Run end-to-end tests against sampled Rotterdam industrial corridors (e.g., Waalhaven/Maashaven/Pernis edge) across two distinct wind directions to confirm plumes, upwind company alerts, factory verdicts, and pregnant-worker advisories shift consistently with the wind vector.
-- [ ] Document startup (`uvicorn src.api.app:app`) and sample `curl`/GeoJSON payloads in `README.md`.
+- [ ] Expose all six endpoints (`wind-plume`, `compliance/alerts`, `siting/check`, `exposure/advisory`, `route/optimize`, `cold-spots`) with explicit `blackout_mode`, `data_age_hours`, and `confidence_interval` schemas.
+- [ ] Verify end-to-end across two opposite wind directions on the pilot corridor and run a live Wi-Fi-off Blackout demonstration showing widened uncertainty bounds and age warnings.
 
 ## Scientific and legal boundaries
 
-- **Investigation vs. fines:** Modelled plumes and citizen sensors rank upwind facilities for **Gemeente field inspection**; legal fines require calibrated official monitoring and statutory enforcement.
-- **Health advisories:** Pregnant-worker and sensitive-group recommendations are preventive environmental exposure guidance aligned with Dutch and EU limits, not individual medical advice.
-- **Solver scope:** The fast Python 3D diagnostic solver captures building blockage, mass conservation, and screening plumes for interactive response; it is not a full turbulent LES/RANS CFD certification tool.
+| Boundary | Rule |
+| --- | --- |
+| Investigation vs. fines | Modelled plumes and citizen sensors prioritize facilities for **Gemeente field inspection**; statutory fines require calibrated official monitoring and legal procedure. |
+| Health advisories | Pregnant-worker, child, elderly, and respiratory guidance is preventive environmental exposure advice tied to Dutch and EU thresholds, not individual medical advice. |
+| Solver and chemistry scope | The interactive 3D engine models inert-tracer dispersion and mass-consistent wind for scenario comparison; full CFD/LES (`DALES` / `OpenFOAM`) and coupled `NO2`/`O3` chemistry belong on the post-MVP roadmap. |
